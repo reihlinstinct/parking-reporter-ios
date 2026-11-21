@@ -1,7 +1,21 @@
 import XCTest
+import SwiftUI
+import UIKit
 @testable import ParkingReporter
 
 final class PlateDetectTests: XCTestCase {
+    func testNativeDelegateRejectsBeforeTextStorageMutation() {
+        var saved = "CD 123"
+        let binding = Binding<String>(get: { saved }, set: { saved = $0 })
+        let coordinator = PlateInputField.Coordinator(text: binding)
+        let field = UITextField(); field.text = saved
+        XCTAssertFalse(coordinator.textField(field, shouldChangeCharactersIn: NSRange(location: 6, length: 0), replacementString: "x"))
+        XCTAssertEqual(field.text, "CD 123"); XCTAssertEqual(saved, "CD 123")
+        XCTAssertTrue(coordinator.textField(field, shouldChangeCharactersIn: NSRange(location: 6, length: 0), replacementString: "4"))
+        field.text = "CD 1234"; coordinator.changed(field); XCTAssertEqual(saved, "CD 1234")
+        field.text = "CD 1234x"; coordinator.changed(field); XCTAssertEqual(field.text, "CD 1234")
+        XCTAssertFalse(coordinator.textField(field, shouldChangeCharactersIn: NSRange(location: 99, length: 0), replacementString: "4"))
+    }
     func testRegularAndUnicodeDigits() {
         for input in ["1234567", "12-345-67"] { XCTAssertEqual(PlateDetect.detect(input), DetectedPlate(number: "1234567", kind: .regular)) }
         for input in [" 123 45 678 ", "123-45-678", "۱۲۳۴۵۶۷۸", "١٢٣٤٥٦٧٨", "\u{200F}12345678\u{202C}"] {
