@@ -75,6 +75,11 @@ struct ContentView: View {
         .onChange(of: location) { draft.location = $0 }
         .onChange(of: reportTime) { draft.confirmedTime = $0 }
     }
+    private var plateInput: Binding<String> {
+        Binding(get: { plate }, set: { input in
+            if PlateDetect.allowed(input) { plate = input }
+        })
+    }
     private var capturePage: some View {
         VStack(spacing: 24) {
             Spacer()
@@ -118,7 +123,7 @@ struct ContentView: View {
                                 Image(systemName: editing ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").foregroundColor(editing ? .orange : accent)
                                 Text(language.text("לוחית", "Plate")).font(.subheadline.weight(.medium))
                                 if editing {
-                                    TextField(language.text("מספר לוחית", "Plate number"), text: $plate).keyboardType(.numberPad).font(.title3).environment(\.layoutDirection, .leftToRight)
+                                    TextField(language.text("מספר לוחית", "Plate number"), text: plateInput).keyboardType(.default).textInputAutocapitalization(.characters).disableAutocorrection(true).font(.title3).environment(\.layoutDirection, .leftToRight)
                                 } else {
                                     Text(plate).font(.system(.title3, design: .monospaced).weight(.semibold)).environment(\.layoutDirection, .leftToRight)
                                 }

@@ -16,12 +16,17 @@ enum ReportCategory: String, CaseIterable, Codable, Identifiable {
 struct CategoryReviewDraft: Equatable, Codable {
     private(set) var category: ReportCategory = .unknown
     private(set) var plate: String?
+    private(set) var plateKind: PlateKind?
+    var detectedPlate: DetectedPlate? {
+        guard let plate = plate else { return nil }
+        return DetectedPlate(number: plate, kind: plateKind ?? .regular)
+    }
     var location = ""
     var confirmedTime = ""
     var description = ""
     mutating func select(_ category: ReportCategory) {
         self.category = category
-        if !category.requiresPlate { plate = nil }
+        if !category.requiresPlate { plate = nil; plateKind = nil }
     }
     // Category change from the UI: a plate already on screen (for example recognized from the
     // photo while the category was still unknown) must reach the draft once the category needs it.
@@ -31,5 +36,12 @@ struct CategoryReviewDraft: Equatable, Codable {
     }
     // Automatic classifier suggestions must use the same category/field transition.
     mutating func suggest(_ category: ReportCategory) { select(category) }
-    mutating func correctPlate(_ value: String) { plate = category.requiresPlate ? value : nil }
+    mutating func correctPlate(_ value: String) {
+        guard category.requiresPlate else { plate = nil; plateKind = nil; return }
+        guard PlateDetect.allowed(value) else { return } // Invalid edits never strip letters into a regular plate.
+        let next = PlateDetect.detect(value)
+        if let old = detectedPlate { description = PlateDetect.textAfterChange(description, old: old, newKind: next.kind) }
+        plate = next.number
+        plateKind = next.kind == .regular ? nil : next.kind
+    }
 }
