@@ -31,9 +31,10 @@ import CryptoKit
 /// - the journal computes the outgoing photo digest itself on every
 ///   attempt and refuses a recovery whose saved state carries no photo
 ///   identity, instead of trusting a caller-supplied optional digest;
-/// - saved-state schema admission is fail-closed: an absent version is
-///   the helper's original shape, 1 is this schema, 2 is the multi-photo
-///   journal, anything else refuses;
+/// - saved-state schema admission is fail-closed: 1 is this schema, 2
+///   is the multi-photo journal, and anything else — including an absent
+///   version, which has no helper provenance (helper 0.6.0 always writes
+///   "version": 1) — refuses;
 /// - the contact upsert sits behind the durable "contacting" boundary
 ///   above, so an uncertain contact mutation is held and told apart
 ///   from a possible duplicate case ("creating").
@@ -115,13 +116,14 @@ final class SubmissionStateMachine {
             default:
                 throw MunicipalError.reviewNeeded("Unknown saved state; inspect the stored state before continuing.")
             }
-            // Fail-closed schema admission: an absent version is the
-            // helper's original state shape (cross-tool reconciliation),
-            // 1 is this schema, 2 is the multi-photo journal. Anything
-            // else — a future version, a wrongly typed field — is refused,
-            // never processed under rules written before it existed.
+            // Fail-closed schema admission, with the evidence named:
+            // helper 0.6.0 (pin 51dd5c0, src/parking_report/api106.py
+            // submit()) ALWAYS writes "version": 1 — its fresh-state
+            // literal carries it — so an absent version has no helper
+            // provenance and refuses like any other unsupported schema.
+            // 1 is this schema, 2 is the multi-photo journal.
             switch state.value("version") {
-            case .none, .some(.int(1)):
+            case .some(.int(1)):
                 break
             case .some(.int(2)):
                 throw MunicipalError.reviewNeeded("The saved state belongs to a multi-photo submission; this port continues single-photo submissions only.")
@@ -181,14 +183,32 @@ final class SubmissionStateMachine {
             if state.value("status")?.stringValue == "prepared" {
                 // The helper's contact dict carries the token into CreateCase.
                 //
-                // The durable contacting boundary: persist the intent
+                    // The durable contacting boundary: persist the intent
                 // BEFORE the POST, so an interrupted run finds the
                 // mutation's outcome uncertain and holds (never silently
-                // retries it). A login failure stays "prepared" — nothing
-                // was mutated, a retry is free. This is deliberately
+                // retries it). A login failure in THIS build stays
+                // "prepared" with a saved photo identity — provably
+                // pre-mutation, because this build never reaches login
+                // without one — and retries freely. This is deliberately
                 // stricter than the Android v1 source, whose upsert
                 // uncertainty is retried from "prepared"; the app owner
                 // verified that as a real shared risk on both platforms.
+                //
+                // Migration decision (for independent review): a version-1
+                // "prepared" state WITHOUT a saved photo identity comes
+                // from the helper or Android v1, and it cannot prove the
+                // contact POST never started — both writers persist
+                // "prepared" before login and only advance after the
+                // contact call returns (helper api106.py: transition()
+                // under `if state["status"] == "prepared"` precedes
+                // api.contact; Android v1 mirrors it). We proceed anyway:
+                // the call re-run is the city's create-or-update contact
+                // upsert, the same call the helper itself re-runs from
+                // this exact state on every user retry, converging on one
+                // contact record; no case can follow from it (the
+                // "creating" hold). The journal binds the outgoing bytes
+                // and crosses the contacting boundary, so from here the
+                // uncertainty is durable rather than invisible.
                 state = state.setting("status", .string("contacting"))
                 try store.write(state)
                 contact = contact.setting("Token", .string(token))

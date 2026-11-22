@@ -248,15 +248,39 @@ final class SubmissionJournalTests: XCTestCase {
         XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
     }
 
-    func testMissingVersionReadsAsTheHelperShape() async throws {
-        // The helper's original state files carry no version field; refusing
-        // them would break cross-tool reconciliation.
-        enqueueHappyPath()
+    func testAbsentVersionRefusesWithZeroNetwork() async throws {
+        // Helper 0.6.0 (pin 51dd5c0, api106.py submit()) always writes
+        // "version": 1, so an absent version has no helper provenance.
         let store = MemoryStore()
         store.state = .object([("status", .string("prepared"))])
         let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("an absent version must refuse")
+        } catch let error as MunicipalError {
+            guard case .reviewNeeded = error else { return XCTFail("expected reviewNeeded, got \(error)") }
+        }
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
+    }
+
+    /// Migration decision: a legacy version-1 "prepared" state (helper or
+    /// Android v1 — no saved photo identity) cannot prove the contact POST
+    /// never started, because both writers persist "prepared" before login
+    /// and advance only after the contact call returns. The journal binds
+    /// the outgoing bytes and crosses the contacting boundary, so the
+    //  re-run of the city's create-or-update contact call is durable.
+    func testLegacyPreparedWithoutPhotoIdentityCrossesTheContactingBoundary() async throws {
+        enqueueHappyPath()
+        let store = MemoryStore()
+        store.state = .object([
+            ("version", .int(1)), ("status", .string("prepared")),
+            ("file_name", .string("synthetic.jpg")),
+        ])
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
         let result = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
         guard case .submitted = result else { return XCTFail() }
+        XCTAssertEqual(store.writes, ["prepared", "contacting", "creating", "created", "attaching", "complete"])
+        XCTAssertEqual(store.state?.value("photo_sha256")?.stringValue, submissionPhotoDigest(jpeg))
     }
 
     func testUnsupportedOrMistypedVersionRefuses() async throws {
