@@ -2,21 +2,33 @@ import SwiftUI
 
 struct RootTabView: View {
     @StateObject private var settings = AppSettings()
+    @StateObject private var authGate: AuthenticationGate
+    @Environment(\.scenePhase) private var scenePhase
     private let arguments: [String]
     @State private var tab: Int
     private var language: ReviewLanguage { settings.language(arguments: arguments, preferred: Locale.preferredLanguages) }
-    init(arguments: [String] = ProcessInfo.processInfo.arguments) {
+    init(arguments: [String] = ProcessInfo.processInfo.arguments,
+         authentication: DeviceAuthenticating = LocalDeviceAuthentication()) {
         self.arguments = arguments
         _tab = State(initialValue: arguments.contains("--preview-history") ? 1 : arguments.contains("--preview-settings") ? 2 : 0)
+        _authGate = StateObject(wrappedValue: AuthenticationGate(provider: authentication))
     }
     var body: some View {
         Group {
             if settings.shouldShowOnboarding(arguments: arguments) {
-                OnboardingView(settings: settings, language: language) { settings.onboarded = true; settings.finishedThisSession = true }
+                OnboardingView(settings: settings, language: language, gate: authGate) { settings.onboarded = true; settings.finishedThisSession = true }
             } else { tabs }
         }
         .accentColor(AppTheme.accent)
         .environment(\.layoutDirection, language.direction)
+        // Tab switches and backgrounding retire any pending authentication callback (issue #85).
+        .onChange(of: tab) { _ in authGate.invalidate() }
+        .onChange(of: scenePhase) { phase in
+            // .inactive is transient (the authentication prompt or the app switcher);
+            // only a real background retires pending callbacks.
+            if phase == .active { authGate.sceneDidBecomeActive() }
+            else if phase == .background { authGate.sceneDidBackground() }
+        }
     }
     private var tabs: some View {
         TabView(selection: $tab) {
@@ -24,7 +36,7 @@ struct RootTabView: View {
                 .tabItem { Label(language.text("דיווח", "Report"), systemImage: "camera.fill") }.tag(0)
             HistoryView(language: language)
                 .tabItem { Label(language.text("הדיווחים שלי", "My reports"), systemImage: "list.bullet.rectangle") }.tag(1)
-            SettingsView(language: language, settings: settings)
+            SettingsView(language: language, settings: settings, gate: authGate)
                 .tabItem { Label(language.text("הגדרות", "Settings"), systemImage: "gearshape") }.tag(2)
         }
     }
@@ -89,6 +101,7 @@ struct LanguageListView: View {
 struct SettingsView: View {
     let language: ReviewLanguage
     @ObservedObject var settings: AppSettings
+    var gate: AuthenticationGate = AuthenticationGate(provider: LocalDeviceAuthentication())
     var body: some View {
         NavigationView {
             Form {
@@ -101,7 +114,7 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    NavigationLink(destination: ProfileView(language: language)) {
+                    NavigationLink(destination: ProfileView(language: language, gate: gate)) {
                         Label(language.text("פרטי המדווח", "Reporter details"), systemImage: "person.crop.circle")
                     }
                 }

@@ -30,6 +30,10 @@ Initial code is not a released app. CI and actual screenshot review must pass be
 
 Tink ObjC is minimally maintained. It is built from source at commit `72166ba925e693c4004d5099d2d31e10c655e216` (v1.8.0), whose minimum iOS version is 15.0. No hand-written hybrid crypto is used.
 
+## Android parity port
+
+The incremental current-Android port is tracked in #64 and [the checked baseline, route comparison and gap matrix](docs/ANDROID_PARITY_2026_11.md). The first slice ports bounded candidate-parser rules into the existing Vision path; full app parity is not yet reached. No Apple account, spending or live filing is needed for this code work.
+
 ## Product direction
 
 Use native Swift, on-device Apple Vision and Keychain storage. Keep the Android

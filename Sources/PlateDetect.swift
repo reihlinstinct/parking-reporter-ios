@@ -82,12 +82,14 @@ enum PlateDetect {
         guard text.unicodeScalars.allSatisfy({ digit($0) != nil || whitespace($0) || $0 == "-" }) else { return empty }
         let body = text.unicodeScalars.filter { !whitespace($0) }
         let digits = String(body.compactMap { digit($0) })
-        if let kind = kind { return mem ? empty : DetectedPlate(number: String(digits.prefix(12)), kind: kind) }
+        // Keep every normalized digit. An over-length value stays visible and is not ready;
+        // silently shortening it could identify a different vehicle.
+        if let kind = kind { return mem ? empty : DetectedPlate(number: digits, kind: kind) }
         let groups = String(String.UnicodeScalarView(body)).components(separatedBy: "-")
         let regularGrouping = (7...8).contains(digits.count) && groups.map { $0.utf16.count } == (digits.count == 7 ? [2, 3, 2] : [3, 2, 3])
         if mem || (groups.count > 1 && !regularGrouping) {
             let clean = groups.filter { !$0.isEmpty }.map { String($0.unicodeScalars.compactMap { digit($0) }) }.joined(separator: "-")
-            return DetectedPlate(number: String(clean.prefix(12)).trimmingCharacters(in: CharacterSet(charactersIn: "-")), kind: .police)
+            return DetectedPlate(number: clean, kind: .police)
         }
         return DetectedPlate(number: digits, kind: .regular)
     }
