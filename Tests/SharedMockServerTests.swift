@@ -201,7 +201,7 @@ final class SharedMockServerTests: XCTestCase {
         try await control.scenario("queued_case", endpoint: "CreateCase", count: 1)
         let token = try await client.login()
         let response = try await client.createCase(token: token, contact: contact, report: report)
-        let zeroGuid = "00000000-0000-0000-0000-" + "0000" + "00000000"
+        let zeroGuid = "00000000-" + "0000-" + "0000-" + "0000" + "00000000"
         XCTAssertEqual(response.value("CaseIdInCRM")?.stringValue, zeroGuid)
         let web = try XCTUnwrap(response.value("WebCaseIdInCRM")?.stringValue)
         XCTAssertFalse(web.isEmpty)
