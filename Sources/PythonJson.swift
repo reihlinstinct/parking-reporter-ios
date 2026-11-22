@@ -1,0 +1,304 @@
+import Foundation
+
+/// Deterministic JSON value model and codec, ported from Android
+/// `municipal/PythonJson.kt` (parking-reporter-app main 2bb9aa9), which is
+/// byte-identical to CPython `json.dumps(value, ensure_ascii=False)` with
+/// default separators (", " between items, ": " after keys).
+///
+/// The municipal 106 contract requires byte-identical request bodies
+/// (golden vectors are shared with the Android repo), so Foundation's
+/// JSONSerialization is never used on this path. Objects preserve insertion
+/// order, exactly like Python dicts and the Android LinkedHashMap payloads.
+///
+/// Issue #94. Synthetic data only; no live submission is enabled here.
+indirect enum PyValue: Equatable {
+    case null
+    case bool(Bool)
+    case int(Int64)
+    case double(Double)
+    case string(String)
+    case array([PyValue])
+    /// Insertion-ordered object; duplicate keys are possible while parsing
+    /// (last wins when looked up, like json.loads) but must never be written.
+    case object([(String, PyValue)])
+
+    /// Last-wins lookup, like json.loads into a dict.
+    func value(_ key: String) -> PyValue? {
+        guard case .object(let pairs) = self else { return nil }
+        for (k, v) in pairs.reversed() where k == key { return v }
+        return nil
+    }
+
+    /// Returns the object with the key's value replaced in place (like
+    /// LinkedHashMap.put on an existing key) or appended when absent.
+    func setting(_ key: String, _ value: PyValue) -> PyValue {
+        guard case .object(let pairs) = self else { return self }
+        var out = pairs
+        if let index = out.firstIndex(where: { $0.0 == key }) {
+            out[index] = (key, value)
+        } else {
+            out.append((key, value))
+        }
+        return .object(out)
+    }
+
+    var stringValue: String? { if case .string(let s) = self { return s }; return nil }
+    var boolValue: Bool? { if case .bool(let b) = self { return b }; return nil }
+    var intValue: Int64? {
+        switch self {
+        case .int(let i): return i
+        case .double(let d): return d.truncatingToInt64
+        default: return nil
+        }
+    }
+}
+
+private extension Double {
+    var truncatingToInt64: Int64? {
+        guard isFinite, rounded() == self, self >= -9.007199254740992e15, self <= 9.007199254740992e15 else { return nil }
+        return Int64(self)
+    }
+}
+
+enum PythonJson {
+
+    static func writeBytes(_ value: PyValue) -> [UInt8] { Array(dumps(value).utf8) }
+
+    static func dumps(_ value: PyValue) -> String {
+        var out = ""
+        writeValue(&out, value)
+        return out
+    }
+
+    private static func writeValue(_ out: inout String, _ value: PyValue) {
+        switch value {
+        case .null: out.append("null")
+        case .bool(let b): out.append(b ? "true" : "false")
+        case .int(let i): out.append(String(i))
+        case .double(let d):
+            // Payloads never carry doubles (the Android writer refuses them);
+            // keep a deterministic rendering for completeness.
+            if let i = d.truncatingToInt64 { out.append(String(i)) } else { out.append(String(d)) }
+        case .string(let s): writeString(&out, s)
+        case .object(let pairs):
+            out.append("{")
+            var first = true
+            for (key, entryValue) in pairs {
+                if !first { out.append(", ") }
+                first = false
+                writeString(&out, key)
+                out.append(": ")
+                writeValue(&out, entryValue)
+            }
+            out.append("}")
+        case .array(let items):
+            out.append("[")
+            var first = true
+            for item in items {
+                if !first { out.append(", ") }
+                first = false
+                writeValue(&out, item)
+            }
+            out.append("]")
+        }
+    }
+
+    /// Python json.dumps string escaping with ensure_ascii=False: quotes and
+    /// backslashes escaped, the usual control-character shortcuts, other
+    /// control characters as \u00xx (lowercase), everything else raw.
+    private static func writeString(_ out: inout String, _ value: String) {
+        out.append("\"")
+        for scalar in value.unicodeScalars {
+            switch scalar {
+            case "\"": out.append("\\\"")
+            case "\\": out.append("\\\\")
+            case "\u{08}": out.append("\\b")
+            case "\u{09}": out.append("\\t")
+            case "\u{0A}": out.append("\\n")
+            case "\u{0C}": out.append("\\f")
+            case "\u{0D}": out.append("\\r")
+            default:
+                if scalar.value < 0x20 {
+                    out.append(String(format: "\\u%04x", scalar.value))
+                } else {
+                    out.unicodeScalars.append(scalar)
+                }
+            }
+        }
+        out.append("\"")
+    }
+
+    /// Strict reader: the inverse of `dumps` for the value shapes submission
+    /// states and municipal responses carry. Rejects trailing data, like the
+    /// Android reader.
+    static func loads(_ text: String) throws -> PyValue {
+        var reader = Reader(text)
+        let value = try reader.readValue()
+        reader.skipWhitespace()
+        guard reader.atEnd() else { throw MunicipalError.input("Trailing data in JSON.") }
+        return value
+    }
+
+    static func loadBytes(_ bytes: [UInt8]) throws -> PyValue {
+        guard let text = String(bytes: bytes, encoding: .utf8) else {
+            throw MunicipalError.input("Response is not valid UTF-8.")
+        }
+        return try loads(text)
+    }
+
+    private struct Reader {
+        private let scalars: [Unicode.Scalar]
+        private var pos = 0
+
+        init(_ text: String) { scalars = Array(text.unicodeScalars) }
+
+        mutating func atEnd() -> Bool { pos >= scalars.count }
+        mutating func skipWhitespace() {
+            while pos < scalars.count, CharacterSet.whitespaces.contains(scalars[pos]) { pos += 1 }
+        }
+        private func peek() throws -> Unicode.Scalar {
+            guard pos < scalars.count else { throw MunicipalError.input("Unexpected end of JSON.") }
+            return scalars[pos]
+        }
+        private mutating func expect(_ c: Unicode.Scalar) throws {
+            guard pos < scalars.count, scalars[pos] == c else {
+                throw MunicipalError.input("Malformed JSON near offset \(pos).")
+            }
+            pos += 1
+        }
+
+        mutating func readValue() throws -> PyValue {
+            skipWhitespace()
+            switch try peek() {
+            case "{": return try readObject()
+            case "[": return try readArray()
+            case "\"": return .string(try readString())
+            case "t": return try readLiteral("true", .bool(true))
+            case "f": return try readLiteral("false", .bool(false))
+            case "n": return try readLiteral("null", .null)
+            default: return try readNumber()
+            }
+        }
+
+        private mutating func readObject() throws -> PyValue {
+            try expect("{")
+            var pairs: [(String, PyValue)] = []
+            skipWhitespace()
+            if (try? peek()) == "}" { pos += 1; return .object(pairs) }
+            while true {
+                skipWhitespace()
+                let key = try readString()
+                skipWhitespace()
+                try expect(":")
+                pairs.append((key, try readValue()))
+                skipWhitespace()
+                if (try? peek()) == "," { pos += 1; continue }
+                try expect("}")
+                return .object(pairs)
+            }
+        }
+
+        private mutating func readArray() throws -> PyValue {
+            try expect("[")
+            var items: [PyValue] = []
+            skipWhitespace()
+            if (try? peek()) == "]" { pos += 1; return .array(items) }
+            while true {
+                items.append(try readValue())
+                skipWhitespace()
+                if (try? peek()) == "," { pos += 1; continue }
+                try expect("]")
+                return .array(items)
+            }
+        }
+
+        private mutating func readString() throws -> String {
+            try expect("\"")
+            var out = String.UnicodeScalarView()
+            while true {
+                guard pos < scalars.count else { throw MunicipalError.input("Unterminated string in JSON.") }
+                let c = scalars[pos]; pos += 1
+                switch c {
+                case "\"":
+                    return String(out)
+                case "\\":
+                    guard pos < scalars.count else { throw MunicipalError.input("Bad escape in JSON.") }
+                    let e = scalars[pos]; pos += 1
+                    switch e {
+                    case "\"", "\\", "/": out.append(e)
+                    case "b": out.append("\u{08}")
+                    case "f": out.append("\u{0C}")
+                    case "n": out.append("\u{0A}")
+                    case "r": out.append("\u{0D}")
+                    case "t": out.append("\u{09}")
+                    case "u":
+                        guard pos + 4 <= scalars.count else { throw MunicipalError.input("Bad unicode escape in JSON.") }
+                        var code: UInt32 = 0
+                        for i in 0..<4 {
+                            guard let digit = scalars[pos + i].hexDigitValue() else {
+                                throw MunicipalError.input("Bad unicode escape in JSON.")
+                            }
+                            code = code * 16 + UInt32(digit)
+                        }
+                        pos += 4
+                        guard let scalar = Unicode.Scalar(code) else {
+                            throw MunicipalError.input("Bad unicode escape in JSON.")
+                        }
+                        out.append(scalar)
+                    default:
+                        throw MunicipalError.input("Bad escape in JSON.")
+                    }
+                default:
+                    out.append(c)
+                }
+            }
+        }
+
+        private mutating func readLiteral(_ word: String, _ value: PyValue) throws -> PyValue {
+            for expected in word.unicodeScalars {
+                guard pos < scalars.count, scalars[pos] == expected else {
+                    throw MunicipalError.input("Malformed JSON near offset \(pos).")
+                }
+                pos += 1
+            }
+            return value
+        }
+
+        private mutating func readNumber() throws -> PyValue {
+            let start = pos
+            if (try? peek()) == "-" { pos += 1 }
+            while pos < scalars.count, scalars[pos] >= "0", scalars[pos] <= "9" { pos += 1 }
+            let integerEnd = pos
+            if pos < scalars.count, scalars[pos] == "." {
+                pos += 1
+                while pos < scalars.count, scalars[pos] >= "0", scalars[pos] <= "9" { pos += 1 }
+            }
+            if pos < scalars.count, scalars[pos] == "e" || pos < scalars.count && scalars[pos] == "E" {
+                pos += 1
+                if pos < scalars.count, scalars[pos] == "+" || pos < scalars.count && scalars[pos] == "-" { pos += 1 }
+                while pos < scalars.count, scalars[pos] >= "0", scalars[pos] <= "9" { pos += 1 }
+            }
+            guard pos > start, !(pos == start + 1 && scalars[start] == "-") else {
+                throw MunicipalError.input("Malformed number in JSON.")
+            }
+            let raw = String(String.UnicodeScalarView(scalars[start..<pos]))
+            if pos == integerEnd {
+                guard let i = Int64(raw) else { throw MunicipalError.input("Integer out of range in JSON.") }
+                return .int(i)
+            }
+            guard let d = Double(raw) else { throw MunicipalError.input("Malformed number in JSON.") }
+            return .double(d)
+        }
+    }
+}
+
+private extension Unicode.Scalar {
+    func hexDigitValue() -> Int? {
+        switch self {
+        case "0"..."9": return Int(value - 48)
+        case "a"..."f": return Int(value - 87)
+        case "A"..."F": return Int(value - 55)
+        default: return nil
+        }
+    }
+}

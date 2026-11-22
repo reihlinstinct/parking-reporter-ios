@@ -1,0 +1,319 @@
+import XCTest
+
+/// Contract tests for the api106 transport port against a URLProtocol mock
+/// server, with the same golden request bodies the Android repo verifies
+/// (parking-reporter-app app/src/test/resources/municipal/, helper 0.6.0
+/// pinned 51dd5c02916b1ebbe62fdd2390132f9f58a39eb8). All values are
+/// synthetic; no real credentials, endpoints, plates, or photos appear here.
+///
+/// Issue #94.
+final class MunicipalClientContractTests: XCTestCase {
+
+    /// Shared synthetic vectors, byte-identical to the Android golden files
+    /// (no trailing newline in any of them).
+    private let goldenLogin = #"{"UserName": "synthetic-user", "Password": "synthetic-password"}"#
+    private let goldenContact = #"{"ContactIdInCRM": "", "ContactIdType": "100000000", "ContactIdNumber": "000000018", "FirstName": "ישראל", "LastName": "ישראלי", "MobilePhoneNumber": "0501234567", "Email": "synthetic@example.com", "CityCode": "3000", "CityName": "ירושלים", "StreetCode": "", "StreetName": "", "HouseNumber": "", "ApartmentNumber": "", "SecondPhoneNumber": "", "Postbox": "", "ZIPCODE": "", "AllowSendMarketingMaterial": false, "Token": "synthetic-token", "SignUpByApp": true}"#
+    private let goldenCreateCase = #"{"CaseDescription": "דיווח סינתטי לבדיקת התאמת מטען בלבד.", "CaseSubjectCode": "1145", "CaseStreetCode": "1630", "CaseStreetName": "הפלמח", "CaseHouseNumber": "900", "CaseAddressText": "הפלמח 900", "CoordinateX": 220000, "CoordinateY": 630500, "Language": 1, "ApplicationCaseNumber": "ApplicationCaseNumber_VAL", "Token": "synthetic-token", "contact": {"ContactIdInCRM": "synthetic-contact-id", "ContactIdType": "100000000", "ContactIdNumber": "000000018", "FirstName": "ישראל", "LastName": "ישראלי", "MobilePhoneNumber": "0501234567", "Email": "synthetic@example.com", "CityCode": "3000", "CityName": "ירושלים", "StreetCode": "", "StreetName": "", "HouseNumber": "", "ApartmentNumber": "", "SecondPhoneNumber": "", "Postbox": "", "ZIPCODE": "", "AllowSendMarketingMaterial": false, "Token": "synthetic-token"}}"#
+    private let goldenAttach = #"{"token": "synthetic-token", "caseIdInCRM": "synthetic-case-id", "webCaseIdInCRM": "synthetic-webcase-id", "fileName": "synthetic.jpg", "fileContent": "c3ludGhldGljLWpwZWctYnl0ZXMtbm90LWEtcGhvdG8="}"#
+
+    private let baseURL = "https://mock-municipal.invalid/CRMCityConnect/api/jerusalem/"
+
+    override func setUp() { MockMunicipalServer.reset() }
+
+    private func client(diagnostic: ((MunicipalDiagnostic) -> Void)? = nil) -> URLSessionMunicipalClient {
+        URLSessionMunicipalClient.forTesting(
+            baseURL: baseURL, subscriptionKey: "synthetic-key",
+            username: "synthetic-user", password: "synthetic-password",
+            protocolClasses: [MockMunicipalServer.self], diagnostic: diagnostic)
+    }
+
+    private let reporter = MunicipalPayloads.Reporter(
+        firstName: "ישראל", lastName: "ישראלי", phone: "+972501234567",
+        nationalId: "000000018", email: "synthetic@example.com")
+
+    private let reportFields = MunicipalPayloads.ReportFields(
+        description: "דיווח סינתטי לבדיקת התאמת מטען בלבד.", subjectCode: "1145",
+        streetCode: "1630", streetName: "הפלמח", houseNumber: "900",
+        coordinateX: 220000, coordinateY: 630500)
+
+    func testHappyPathSendsByteIdenticalGoldenBodies() async throws {
+        MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
+        MockMunicipalServer.enqueue(#"{"Success":true,"ContactIdInCRM":"synthetic-contact-id"}"#)
+        MockMunicipalServer.enqueue(#"{"Success":true,"CaseIdInCRM":"synthetic-case-id","WebCaseIdInCRM":"synthetic-webcase-id","CaseNumberInCRM":"2000-0000000"}"#)
+        MockMunicipalServer.enqueue(#"{"Success":true}"#)
+
+        let api = client()
+        let token = try await api.login()
+        XCTAssertEqual(token, "synthetic-token")
+        var contact = try MunicipalPayloads.buildContact(reporter)
+        let contactResponse = try await api.upsertContact(token: token, contact: contact)
+        contact = contact.setting("ContactIdInCRM", contactResponse.value("ContactIdInCRM") ?? .null)
+        contact = contact.setting("Token", .string(token))
+        let caseResponse = try await api.createCase(token: token, contact: contact,
+                                                    report: try MunicipalPayloads.buildReport(reportFields))
+        try await api.attachPhoto(token: token,
+                                  caseIdInCRM: caseResponse.value("CaseIdInCRM")?.stringValue ?? "",
+                                  webCaseIdInCRM: caseResponse.value("WebCaseIdInCRM")?.stringValue ?? "",
+                                  fileName: "synthetic.jpg",
+                                  jpeg: Array("synthetic-jpeg-bytes-not-a-photo".utf8))
+
+        let goldens = [goldenLogin, goldenContact, goldenCreateCase, goldenAttach]
+        let endpoints = ["Login", "createupdatecontact", "CreateCase", "AddFileToCase"]
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 4)
+        for i in endpoints.indices {
+            let request = try XCTUnwrap(MockMunicipalServer.takeRecorded())
+            XCTAssertEqual(request.method, "POST")
+            XCTAssertEqual(request.url.absoluteString, baseURL + endpoints[i])
+            XCTAssertEqual(request.headers["Content-Type"], "text/plain; charset=utf-8")
+            XCTAssertEqual(request.headers["User-Agent"], "App 106")
+            XCTAssertEqual(request.headers["Ocp-Apim-Subscription-Key"], "synthetic-key")
+            XCTAssertEqual(request.body, Array(goldens[i].utf8),
+                           "\(endpoints[i]) body must be byte-identical to the shared golden vector")
+        }
+    }
+
+    func testUnconfirmedSuccessIsRejected() async {
+        for body in [
+            #"{"Success":false,"Token":"synthetic-token"}"#,
+            #"{"Success":"true","Token":"synthetic-token"}"#,
+            #"{"Token":"synthetic-token"}"#,
+        ] {
+            MockMunicipalServer.reset()
+            MockMunicipalServer.enqueue(body)
+            do {
+                _ = try await client().login()
+                XCTFail("login must reject \(body)")
+            } catch let error as MunicipalError {
+                guard case .api = error else { return XCTFail("expected api error, got \(error)") }
+            } catch {
+                XCTFail("unexpected error \(error)")
+            }
+        }
+    }
+
+    func testMalformedAndNonObjectResponsesAreRejected() async {
+        for body in ["not json", #"[{"Success":true}]"#, ""] {
+            MockMunicipalServer.reset()
+            MockMunicipalServer.enqueue(body)
+            await XCTAssertThrowsMunicipalApiError(try await client().login())
+        }
+    }
+
+    func testHttpFailureIsTyped() async {
+        MockMunicipalServer.enqueue(#"{"Success":true}"#, status: 500)
+        await XCTAssertThrowsMunicipalApiError(try await client().login())
+    }
+
+    func testOversizedResponseIsRejected() async {
+        let big = String(repeating: "a", count: 16 * 1024 * 1024 + 1)
+        MockMunicipalServer.enqueue(big)
+        await XCTAssertThrowsMunicipalApiError(try await client().login())
+    }
+
+    func testNetworkFailureClassIsReportedWithoutSecrets() async {
+        MockMunicipalServer.enqueueError(URLError(.cannotConnectToHost))
+        var diagnostics: [MunicipalDiagnostic] = []
+        await XCTAssertThrowsMunicipalApiError(try await client(diagnostic: { diagnostics.append($0) }).login())
+        XCTAssertEqual(diagnostics.last?.errorClass, "ConnectFailure")
+    }
+
+    func testCatalogUsesReadOnlyGetAndRefusesRedirectsWithoutLeakingToken() async throws {
+        MockMunicipalServer.enqueue(#"[{"categoryName":"parent","children":[{"categoryName":"topic","subjectCode":"5164"}]}]"#)
+        let rows = try await client().subjectCategories(token: "synthetic-token")
+        XCTAssertEqual(rows.map { $0.code }, ["5164"])
+        XCTAssertEqual(rows.first?.path, ["parent", "topic"])
+        let request = try XCTUnwrap(MockMunicipalServer.takeRecorded())
+        XCTAssertEqual(request.method, "GET")
+        XCTAssertEqual(request.url.query, "token=synthetic-token")
+
+        MockMunicipalServer.enqueue(#"{"Success":true}"#, status: 302, headers: ["Location": "https://example.invalid/"])
+        do {
+            _ = try await client().subjectCategories(token: "synthetic-secret-token")
+            XCTFail("redirect must be refused")
+        } catch let error as MunicipalError {
+            let message = "\(error)"
+            XCTAssertFalse(message.contains("synthetic-secret-token"), "errors never contain tokens")
+        }
+        // No third request: the redirect was never followed.
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 2)
+    }
+
+    func testCatalogRejectsNumericSubjectCodeAndBadShapes() async {
+        for body in [
+            #"[{"categoryName":"topic","subjectCode":5164}]"#,
+            #"[{"categoryName":" ","subjectCode":"5164"}]"#,
+            #"[{"categoryName":"t","subjectCode":"51x4"}]"#,
+            #"[{"categoryName":"t","subjectCode":"5164","plateRequired":"yes"}]"#,
+        ] {
+            MockMunicipalServer.reset()
+            MockMunicipalServer.enqueue(body)
+            await XCTAssertThrowsMunicipalApiError(try await client().subjectCategories(token: "synthetic-token"))
+        }
+    }
+
+    func testCatalogReadsPlateFlagsAndNullContainers() async throws {
+        MockMunicipalServer.enqueue(#"[{"categoryName":"p","subjectCode":null,"children":[{"categoryName":"a","subjectCode":"100","plateRequired":true},{"categoryName":"b","subjectCode":"101","children":null}]}]"#)
+        let rows = try await client().subjectCategories(token: "synthetic-token")
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertEqual(rows[0].plateRequired, true)
+        XCTAssertNil(rows[1].plateRequired)
+    }
+
+    func testInvalidSessionTokenIsRejectedBeforeAnyRequest() async {
+        for token in ["", "  ", "has space", "has\nnewline"] {
+            await XCTAssertThrowsMunicipalInputError(try await client().subjectCategories(token: token))
+        }
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
+    }
+
+    func testEmptyCredentialsAreRejected() {
+        XCTAssertThrowsError(try URLSessionMunicipalClient(subscriptionKey: "", username: "u", password: "p"))
+        XCTAssertThrowsError(try URLSessionMunicipalClient(subscriptionKey: "k", username: "", password: "p"))
+        XCTAssertThrowsError(try URLSessionMunicipalClient(subscriptionKey: "k", username: "u", password: ""))
+    }
+
+    func testLoginWithoutTokenIsRejected() async {
+        MockMunicipalServer.enqueue(#"{"Success":true,"Token":""}"#)
+        await XCTAssertThrowsMunicipalApiError(try await client().login())
+    }
+
+    // MARK: helpers
+
+    private func XCTAssertThrowsMunicipalApiError(_ expression: @autoclosure () async throws -> Any,
+                                                  file: StaticString = #filePath, line: UInt = #line) async {
+        do {
+            _ = try await expression()
+            XCTFail("expected MunicipalError.api", file: file, line: line)
+        } catch let error as MunicipalError {
+            guard case .api = error else {
+                return XCTFail("expected MunicipalError.api, got \(error)", file: file, line: line)
+            }
+        } catch {
+            XCTFail("expected MunicipalError.api, got \(error)", file: file, line: line)
+        }
+    }
+
+    private func XCTAssertThrowsMunicipalInputError(_ expression: @autoclosure () async throws -> Any,
+                                                    file: StaticString = #filePath, line: UInt = #line) async {
+        do {
+            _ = try await expression()
+            XCTFail("expected MunicipalError.input", file: file, line: line)
+        } catch let error as MunicipalError {
+            guard case .input = error else {
+                return XCTFail("expected MunicipalError.input, got \(error)", file: file, line: line)
+            }
+        } catch {
+            XCTFail("expected MunicipalError.input, got \(error)", file: file, line: line)
+        }
+    }
+}
+
+/// URLProtocol-based mock server: queued canned responses, recorded
+/// requests. No sockets, no real network, no localhost URLs.
+final class MockMunicipalServer: URLProtocol {
+    struct Recorded {
+        let method: String
+        let url: URL
+        let headers: [String: String]
+        let body: [UInt8]
+    }
+
+    private struct Canned {
+        let status: Int
+        let headers: [String: String]
+        let body: [UInt8]
+        let error: URLError?
+    }
+
+    private static let gate = NSLock()
+    private static var queue: [Canned] = []
+    private static var recorded: [Recorded] = []
+
+    static func reset() {
+        gate.lock()
+        queue = []
+        recorded = []
+        gate.unlock()
+    }
+
+    static func enqueue(_ body: String, status: Int = 200, headers: [String: String] = [:]) {
+        gate.lock()
+        queue.append(Canned(status: status, headers: headers, body: Array(body.utf8), error: nil))
+        gate.unlock()
+    }
+
+    static func enqueueError(_ error: URLError) {
+        gate.lock()
+        queue.append(Canned(status: 0, headers: [:], body: [], error: error))
+        gate.unlock()
+    }
+
+    static var recordedCount: Int {
+        gate.lock()
+        defer { gate.unlock() }
+        return recorded.count
+    }
+
+    static func takeRecorded() -> Recorded? {
+        gate.lock()
+        defer { gate.unlock() }
+        return recorded.isEmpty ? nil : recorded.removeFirst()
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        var body = request.httpBody ?? Data()
+        if body.isEmpty, let stream = request.httpBodyStream {
+            stream.open()
+            var collected = Data()
+            let chunk = UnsafeMutablePointer<UInt8>.allocate(capacity: 65536)
+            defer { chunk.deallocate(); stream.close() }
+            while stream.hasBytesAvailable {
+                let read = stream.read(chunk, maxLength: 65536)
+                if read <= 0 { break }
+                collected.append(chunk, count: read)
+            }
+            body = collected
+        }
+        MockMunicipalServer.gate.lock()
+        MockMunicipalServer.recorded.append(Recorded(
+            method: request.httpMethod ?? "GET",
+            url: request.url ?? URL(fileURLWithPath: "/"),
+            headers: request.allHTTPHeaderFields ?? [:],
+            body: Array(body)))
+        let canned = MockMunicipalServer.queue.isEmpty ? nil : MockMunicipalServer.queue.removeFirst()
+        MockMunicipalServer.gate.unlock()
+
+        guard let canned = canned else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
+            return
+        }
+        if let error = canned.error {
+            client?.urlProtocol(self, didFailWithError: error)
+            return
+        }
+        let url = request.url ?? URL(fileURLWithPath: "/")
+        guard let response = HTTPURLResponse(url: url, statusCode: canned.status,
+                                             httpVersion: "HTTP/1.1", headerFields: canned.headers) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        if (300...399).contains(canned.status), let location = canned.headers["Location"],
+           let redirectURL = URL(string: location) {
+            // Signal a real redirect so the session consults its delegate;
+            // the client under test must refuse it.
+            let redirectRequest = URLRequest(url: redirectURL)
+            client?.urlProtocol(self, wasRedirectedTo: redirectRequest, redirectResponse: response)
+            return
+        }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        if !canned.body.isEmpty {
+            client?.urlProtocol(self, didLoad: Data(canned.body))
+        }
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
