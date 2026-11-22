@@ -302,4 +302,44 @@ final class SubmissionJournalTests: XCTestCase {
         XCTAssertThrowsError(try FileSubmissionStateStore.forReport(submissionsDir: dir, stableId: "../escape"))
         XCTAssertThrowsError(try FileSubmissionStateStore.forReport(submissionsDir: dir, stableId: ""))
     }
+
+    // MARK: - Explicit deletion claim (#84 boundary)
+
+    func testDeletionClaimRefusesWhileSubmissionInFlight() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try FileSubmissionStateStore.forReport(submissionsDir: dir, stableId: "report-del-1")
+        // While the submission claim is held, the deletion claim refuses.
+        try await store.withSubmissionLock {
+            XCTAssertThrowsError(
+                try FileSubmissionStateStore.withDeletionClaim(submissionsDir: dir, stableId: "report-del-1") { _ in }
+            ) { error in
+                guard case MunicipalError.reviewNeeded = error else {
+                    return XCTFail("expected reviewNeeded, got \(error)")
+                }
+            }
+        }
+        // Once the submission claim is released, the deletion claim is held
+        // across checking the durable state and deleting.
+        try store.write(.object([("version", .int(1)), ("status", .string("prepared"))]))
+        var sawExistingState = false
+        try FileSubmissionStateStore.withDeletionClaim(submissionsDir: dir, stableId: "report-del-1") { stateFile in
+            sawExistingState = FileManager.default.fileExists(atPath: stateFile.path)
+            try FileManager.default.removeItem(at: stateFile)
+        }
+        XCTAssertTrue(sawExistingState)
+        XCTAssertNil(try store.read())
+        // The claim is released even when the block throws.
+        struct Synthetic: Error {}
+        XCTAssertThrowsError(
+            try FileSubmissionStateStore.withDeletionClaim(submissionsDir: dir, stableId: "report-del-1") { _ in throw Synthetic() }
+        )
+        var ran = false
+        try FileSubmissionStateStore.withDeletionClaim(submissionsDir: dir, stableId: "report-del-1") { _ in ran = true }
+        XCTAssertTrue(ran)
+        // Same id validation as the submission path.
+        XCTAssertThrowsError(
+            try FileSubmissionStateStore.withDeletionClaim(submissionsDir: dir, stableId: "../escape") { _ in }
+        )
+    }
 }

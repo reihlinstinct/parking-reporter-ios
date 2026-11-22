@@ -279,6 +279,33 @@ final class FileSubmissionStateStore: SubmissionStateStore {
         static var table: Set<String> = []
     }
 
+    /// Synchronous per-report deletion claim for explicit report deletion
+    /// (the drafts/storage owner's #84). Shares the process-wide Claims
+    /// table with withSubmissionLock: a deletion is refused while a
+    /// submission for the same report is in flight, and the claim is held
+    /// across checking the durable state and deleting, so a journal-file
+    /// existence check alone can never race the first journal write. The
+    /// shared submissions directory stays injected. The block receives the
+    /// report's state-file URL; deleting it (or refusing to) is the
+    /// caller's decision, made inside the claim.
+    static func withDeletionClaim<T>(submissionsDir: URL, stableId: String, _ block: (URL) throws -> T) throws -> T {
+        let store = try forReport(submissionsDir: submissionsDir, stableId: stableId)
+        let key = store.file.standardizedFileURL.path
+        Claims.lock.lock()
+        let claimed = Claims.table.contains(key)
+        if !claimed { Claims.table.insert(key) }
+        Claims.lock.unlock()
+        guard !claimed else {
+            throw MunicipalError.reviewNeeded("A submission for this report is in flight. Wait for it to finish before deleting.")
+        }
+        defer {
+            Claims.lock.lock()
+            Claims.table.remove(key)
+            Claims.lock.unlock()
+        }
+        return try block(store.file)
+    }
+
     /// The state file for one report, keyed by the ledger's stable id.
     static func forReport(submissionsDir: URL, stableId: String) throws -> FileSubmissionStateStore {
         guard stableId.range(of: "^[A-Za-z0-9\\-]+$", options: .regularExpression) != nil else {
