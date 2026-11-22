@@ -14,7 +14,10 @@ final class ReportTextUITests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         editor.tap()
         editor.typeText("My own words.")
-        XCTAssertEqual(editor.value as? String, "My own words.")
+        // TextEditor value updates asynchronously: wait for the typed text to settle before asserting.
+        let settled = NSPredicate(format: "value == %@", "My own words.")
+        let settledExpectation = XCTNSPredicateExpectation(predicate: settled, object: editor)
+        XCTAssertEqual(XCTWaiter.wait(for: [settledExpectation], timeout: 10), .completed)
     }
     func testChoosingASubjectFillsTheTemplateText() {
         let app = launch(["--preview-en"])
