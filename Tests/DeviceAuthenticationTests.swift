@@ -6,16 +6,31 @@ final class FakeDeviceAuthentication: DeviceAuthenticating {
     var canAuthenticate = true
     private(set) var reasons: [String] = []
     private var completions: [(DeviceAuthOutcome) -> Void] = []
+    private var lastCompletion: ((DeviceAuthOutcome) -> Void)?
     var pendingCount: Int { completions.count }
 
     func authenticate(reason: String, completion: @escaping (DeviceAuthOutcome) -> Void) {
         reasons.append(reason)
         completions.append(completion)
     }
-    /// Delivers an outcome to the oldest outstanding prompt.
-    func deliver(_ outcome: DeviceAuthOutcome) {
-        XCTAssertFalse(completions.isEmpty, "no outstanding prompt to settle")
-        completions.removeFirst()(outcome)
+    /// Delivers an outcome to the oldest outstanding prompt, consuming it.
+    func deliver(_ outcome: DeviceAuthOutcome, file: StaticString = #filePath, line: UInt = #line) {
+        guard !completions.isEmpty else {
+            XCTFail("no outstanding prompt to settle", file: file, line: line)
+            return
+        }
+        let completion = completions.removeFirst()
+        lastCompletion = completion
+        completion(outcome)
+    }
+    /// Re-invokes the most recently settled prompt's completion, simulating a
+    /// replayed system callback; consumes nothing.
+    func replayLast(_ outcome: DeviceAuthOutcome, file: StaticString = #filePath, line: UInt = #line) {
+        guard let completion = lastCompletion else {
+            XCTFail("no settled prompt to replay", file: file, line: line)
+            return
+        }
+        completion(outcome)
     }
 }
 
@@ -42,7 +57,7 @@ final class DeviceAuthenticationTests: XCTestCase {
         flush()
         XCTAssertEqual(runs, 1)
         XCTAssertEqual(gate.lastEvent, AuthenticationGate.AuditEvent(action: .saveProfile, generation: 0, outcome: .success, ran: true))
-        fake.deliver(.success) // replayed delivery: no pending request left
+        fake.replayLast(.success) // replayed delivery: no pending request left
         flush()
         XCTAssertEqual(runs, 1, "a replayed callback must not run the action again")
     }
