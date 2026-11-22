@@ -51,6 +51,21 @@ indirect enum PyValue: Equatable {
         default: return nil
         }
     }
+
+    /// Tuples are not Equatable, so the object case cannot use synthesized conformance.
+    static func == (lhs: PyValue, rhs: PyValue) -> Bool {
+        switch (lhs, rhs) {
+        case (.null, .null): return true
+        case (.bool(let a), .bool(let b)): return a == b
+        case (.int(let a), .int(let b)): return a == b
+        case (.double(let a), .double(let b)): return a == b
+        case (.string(let a), .string(let b)): return a == b
+        case (.array(let a), .array(let b)): return a == b
+        case (.object(let a), .object(let b)):
+            return a.count == b.count && zip(a, b).allSatisfy { $0.0 == $1.0 && $0.1 == $1.1 }
+        default: return false
+        }
+    }
 }
 
 private extension Double {
