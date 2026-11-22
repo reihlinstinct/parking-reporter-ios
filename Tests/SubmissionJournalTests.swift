@@ -64,10 +64,11 @@ final class SubmissionJournalTests: XCTestCase {
         let result = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
         guard case .submitted(let receipt) = result else { return XCTFail() }
         XCTAssertEqual(receipt.value("CaseNumberInCRM")?.stringValue, "2000-0000000")
-        // contacting -> creating -> created -> attaching -> complete,
-        // each persisted before the next network call. This build never
-        // persists "prepared": its first write is "contacting".
-        XCTAssertEqual(store.writes, ["contacting", "creating", "created", "attaching", "complete"])
+        // intent -> contacting -> creating -> created -> attaching ->
+        // complete, each persisted before the next effect. This build
+        // never persists "prepared": its first write is "intent",
+        // durably established before ANY network call including login.
+        XCTAssertEqual(store.writes, ["intent", "contacting", "creating", "created", "attaching", "complete"])
         XCTAssertEqual(MockMunicipalServer.recordedCount, 4)
         // "complete" short-circuits: no network, no state change.
         let again = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
@@ -305,6 +306,60 @@ final class SubmissionJournalTests: XCTestCase {
         XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
     }
 
+    /// Issue #102's zero-network promise: when the FIRST durable write
+    /// fails, nothing was sent - not even the login - because the intent
+    /// boundary precedes every network call.
+    func testFailedIntentWriteSendsNothing() async throws {
+        enqueueHappyPath()
+        let store = MemoryStore()
+        store.writeError = MunicipalError.api("synthetic disk failure")
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("the write failure must propagate")
+        } catch { }
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
+        XCTAssertNil(store.state)
+    }
+
+    /// A persisted "intent" (written before a crashed login) resumes
+    /// through login and the normal chain, writing intent only once.
+    func testPersistedIntentResumesThroughLogin() async throws {
+        enqueueHappyPath()
+        let store = MemoryStore()
+        store.state = .object([
+            ("version", .int(1)), ("status", .string("intent")),
+            ("file_name", .string("synthetic.jpg")),
+            ("photo_sha256", .string(submissionPhotoDigest(jpeg))),
+        ])
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "unused.jpg" })
+        let result = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+        guard case .submitted = result else { return XCTFail() }
+        XCTAssertEqual(store.writes, ["contacting", "creating", "created", "attaching", "complete"])
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 4)
+        // The resumed attachment keeps the persisted file_name, never a fresh one.
+        XCTAssertEqual(store.state?.value("file_name")?.stringValue, "synthetic.jpg")
+    }
+
+    /// retryPhoto against a persisted "intent" refuses: no municipal
+    /// case can exist before the contact/case chain ran.
+    func testRetryPhotoRefusesPersistedIntent() async throws {
+        let store = MemoryStore()
+        store.state = .object([
+            ("version", .int(1)), ("status", .string("intent")),
+            ("file_name", .string("synthetic.jpg")),
+            ("photo_sha256", .string(submissionPhotoDigest(jpeg))),
+        ])
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg, retryPhoto: true)
+            XCTFail("retryPhoto without a case must refuse")
+        } catch let error as MunicipalError {
+            guard case .input = error else { return XCTFail("expected input, got \(error)") }
+        }
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
+    }
+
     /// Migration gate: this build never persists "prepared", so EVERY
     /// persisted "prepared" record is a foreign writer's and is held,
     /// whatever it carries: helper and Android v1 persist "prepared"
@@ -450,9 +505,10 @@ final class SubmissionJournalTests: XCTestCase {
         } catch let error as MunicipalError {
             guard case .api = error else { return XCTFail("expected api, got \(error)") }
         }
-        // A login failure persists nothing: this build's first write is
-        // "contacting", so the next attempt starts fresh.
-        XCTAssertNil(store.state)
+        // A login failure leaves only the durable intent: this build's
+        // first write is "intent", persisted before any network call,
+        // so the next attempt resumes from it instead of starting fresh.
+        XCTAssertEqual(store.state?.value("status")?.stringValue, "intent")
         // Now the login succeeds but the contact upsert's answer is lost.
         MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
         MockMunicipalServer.enqueueError(URLError(.networkConnectionLost))

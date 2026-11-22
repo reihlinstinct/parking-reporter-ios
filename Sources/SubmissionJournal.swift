@@ -127,7 +127,7 @@ final class SubmissionStateMachine {
                 ])
             }
             switch state.value("status")?.stringValue {
-            case "prepared", "contacting", "creating", "created", "attaching", "complete": break
+            case "prepared", "intent", "contacting", "creating", "created", "attaching", "complete": break
             default:
                 throw MunicipalError.reviewNeeded("Unknown saved state; inspect the stored state before continuing.")
             }
@@ -177,7 +177,7 @@ final class SubmissionStateMachine {
             if state.value("status")?.stringValue == "complete" {
                 return .alreadySubmitted(state.value("case") ?? .object([]))
             }
-            if retryPhoto && state.value("status")?.stringValue == "prepared" {
+            if retryPhoto && (state.value("status")?.stringValue == "prepared" || state.value("status")?.stringValue == "intent") {
                 throw MunicipalError.input("No existing municipal case in the saved state. retryPhoto will not create one.")
             }
             if state.value("status")?.stringValue == "attaching" && !retryPhoto {
@@ -208,7 +208,7 @@ final class SubmissionStateMachine {
                 throw MunicipalError.reviewNeeded("The saved submission has no recorded photo identity; the outgoing bytes cannot be verified against it.")
             }
             // Migration gate: this build NEVER persists "prepared" (its
-            // first write is "contacting", below), so any persisted
+            // first write is "intent", below), so any persisted
             // "prepared" record is a foreign writer's — the helper's or
             // old Android's — and cannot prove the contact POST never
             // started: both persist "prepared" before login and advance
@@ -224,18 +224,31 @@ final class SubmissionStateMachine {
                 throw MunicipalError.reviewNeeded("This saved state predates the durable submission boundary; its contact registration may already have run. No municipal case was created. Do not resubmit automatically: a new report would repeat the contact registration, whose idempotency is unverified (app #747). Check the municipal app first.")
             }
             state = state.setting("photo_sha256", .string(actualDigest))
-            let token = try await client.login()
             if state.value("status")?.stringValue == "prepared" {
+                // The durable intent boundary: the FIRST state this build
+                // persists, BEFORE any network call including login
+                // (issue #102: failure before durable intent sends
+                // nothing). Helper 0.6.0 and Android v1 persist
+                // "prepared" before login; this build persists "intent"
+                // instead, so the migration gate above still holds every
+                // foreign "prepared", and helper 0.6.0 refuses "intent"
+                // as an unknown status (api106.py's whitelist), so no
+                // old writer can launder it back into a replayable
+                // "prepared". An interruption after this write and
+                // before the contact POST has zero municipal effect:
+                // recovery re-runs the login at most.
+                state = state.setting("status", .string("intent"))
+                try store.write(state)
+            }
+            let token = try await client.login()
+            if state.value("status")?.stringValue == "intent" {
                 // The helper's contact dict carries the token into CreateCase.
                 //
-                // The durable contacting boundary: the FIRST state this
-                // build persists, immediately before the contact POST.
+                // The durable contacting boundary: persisted immediately
+                // before the contact POST, the first MUTATING effect.
                 // An interrupted run then holds as "contacting" (never a
-                // silent retry); a login failure persists nothing and the
-                // next attempt starts fresh; and helper 0.6.0 refuses
-                // "contacting" as an unknown status (api106.py's status
-                // whitelist), so an old writer cannot launder this
-                // build's state back into a replayable "prepared".
+                // silent retry); a login failure leaves only the durable
+                // intent and the next attempt resumes from it.
                 state = state.setting("status", .string("contacting"))
                 try store.write(state)
                 contact = contact.setting("Token", .string(token))
