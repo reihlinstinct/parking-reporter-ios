@@ -150,8 +150,8 @@ enum TemplateResolution: Equatable {
 
 enum TemplateMapping {
     static func norm(_ value: String) -> String {
-        var out = value.replacingOccurrences(of: #"[\u{05BE}\u{2010}-\u{2015}\u{2212}]"#, with: "-", options: .regularExpression)
-        out = out.replacingOccurrences(of: #"["'\u{05F3}\u{05F4}\u{201C}\u{201D}\u{2018}\u{2019}]"#, with: "", options: .regularExpression)
+        var out = value.replacingOccurrences(of: "[\u{05BE}\u{2010}-\u{2015}\u{2212}]", with: "-", options: .regularExpression)
+        out = out.replacingOccurrences(of: "[\"'\u{05F3}\u{05F4}\u{201C}\u{201D}\u{2018}\u{2019}]", with: "", options: .regularExpression)
         out = out.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
         return out.trimmingCharacters(in: .whitespaces).lowercased()
     }
