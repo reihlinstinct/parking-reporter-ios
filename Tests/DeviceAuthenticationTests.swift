@@ -71,6 +71,21 @@ final class DeviceAuthenticationTests: XCTestCase {
         XCTAssertEqual(gate.lastEvent, AuthenticationGate.AuditEvent(action: .saveProfile, generation: 0, outcome: .unavailable, ran: false))
     }
 
+    func testUnavailableRequestStillSupersedesPendingPrompt() {
+        // An older prompt is outstanding when a newer request finds the device
+        // cannot authenticate; the older callback must not run its action later.
+        var older = 0
+        gate.require(.openReporterDetails, reason: "r1") { older += 1 }
+        fake.canAuthenticate = false
+        let started = gate.require(.saveProfile, reason: "r2") { older += 1 }
+        XCTAssertFalse(started)
+        fake.deliver(.success) // the older prompt's callback arrives anyway
+        flush()
+        XCTAssertEqual(older, 0, "a request that could not prompt must still supersede the pending one")
+        XCTAssertEqual(gate.lastEvent?.outcome, .unavailable)
+        XCTAssertEqual(gate.lastEvent?.ran, false)
+    }
+
     func testStaleCallbackAfterNavigationDoesNothing() {
         var runs = 0
         gate.require(.openReporterDetails, reason: "r") { runs += 1 }

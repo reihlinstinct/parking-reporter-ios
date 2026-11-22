@@ -22,7 +22,10 @@ authentication. Onboarding saves go through the same gate as Settings.
 `AuthenticationGate.require` binds one prompt to one intended action:
 
 - a random token per request: only the newest pending request may settle,
-  exactly once (replayed callbacks do nothing);
+  exactly once (replayed callbacks do nothing). Every new request supersedes
+  the pending one first, even a request that cannot prompt because the device
+  has no credential, so an early return never leaves an older callback able
+  to run a superseded action;
 - the navigation generation at request time: a tab switch, leaving the
   screen or backgrounding bumps the generation, so a callback that arrives
   afterwards is stale and does nothing;

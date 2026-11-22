@@ -104,6 +104,10 @@ final class AuthenticationGate: ObservableObject {
     ///   caller must explain this instead of silently swallowing the tap.
     @discardableResult
     func require(_ action: ProtectedAction, reason: String, run: @escaping () -> Void) -> Bool {
+        // Every new request supersedes a pending one, even one that cannot prompt:
+        // an early return here would leave the older request able to settle, and a
+        // late success callback would then run the superseded action.
+        pending = nil
         guard provider.canAuthenticate else {
             lastEvent = AuditEvent(action: action, generation: generation, outcome: .unavailable, ran: false)
             return false
