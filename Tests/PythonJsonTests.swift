@@ -108,8 +108,7 @@ final class PythonJsonTests: XCTestCase {
             XCTAssertThrowsError(try PythonJson.loads("\"a\(raw)b\""), "accepted raw U+\(String(code, radix: 16))")
         }
         // The same characters are fine escaped.
-        XCTAssertEqual(try PythonJson.loads(#""a
-b""#), .string("a\nb"))
+        XCTAssertEqual(try PythonJson.loads(#""a\nb""#), .string("a\nb"))
         XCTAssertEqual(try PythonJson.loads(#"""# + "\u{7F}" + #"""#), .string("\u{7F}"))
     }
 
