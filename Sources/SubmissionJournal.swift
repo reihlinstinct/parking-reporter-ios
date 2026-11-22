@@ -299,24 +299,29 @@ final class SubmissionStateMachine {
     }
 }
 
-/// Keep the exact pair returned by CreateCase. A zero CRM ID is normal
-/// while the municipal web case is queued; AddFileToCase uses its nonzero
-/// web ID. Never substitute the web ID into the CRM field or invent either
-/// value.
+/// Keep the exact pair returned by CreateCase. AddFileToCase carries BOTH
+/// fields, so an attachable receipt holds both exactly as returned, and at
+/// least one is nonzero. A zero CRM ID is normal while the municipal web
+/// case is queued; AddFileToCase then uses the nonzero web ID. Never
+/// substitute the web ID into the CRM field or invent either value.
 enum MunicipalCaseReference {
     static func requireAttachable(_ receipt: PyValue) throws -> (crm: String, web: String) {
-        let crm = receipt.value("CaseIdInCRM")?.stringValue
-        let web = receipt.value("WebCaseIdInCRM")?.stringValue ?? ""
-        guard let crmValue = crm, !crmValue.trimmingCharacters(in: .whitespaces).isEmpty else {
+        // Both identifiers are required: the attach route sends the exact
+        // pair, so a missing or blank field can never pass admission and
+        // fail later, after login and a durable "attaching" write.
+        guard let crmValue = receipt.value("CaseIdInCRM")?.stringValue,
+              let webValue = receipt.value("WebCaseIdInCRM")?.stringValue,
+              !crmValue.trimmingCharacters(in: .whitespaces).isEmpty,
+              !webValue.trimmingCharacters(in: .whitespaces).isEmpty else {
             throw MunicipalError.input("Missing case reference.")
         }
         func usable(_ value: String) -> Bool {
             !value.trimmingCharacters(in: CharacterSet(charactersIn: "0- ")).isEmpty
         }
-        guard usable(crmValue) || usable(web) else {
+        guard usable(crmValue) || usable(webValue) else {
             throw MunicipalError.input("Missing case reference.")
         }
-        return (crmValue, web)
+        return (crmValue, webValue)
     }
 }
 

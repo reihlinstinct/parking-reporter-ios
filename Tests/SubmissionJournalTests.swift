@@ -324,6 +324,11 @@ final class SubmissionJournalTests: XCTestCase {
             ("created without file_name", .object([("version", .int(1)), ("status", .string("created")), ("case", goodReceipt), ("photo_sha256", .string(digest))])),
             ("attaching without file_name", .object([("version", .int(1)), ("status", .string("attaching")), ("case", goodReceipt), ("photo_sha256", .string(digest))])),
             ("created without case", .object([("version", .int(1)), ("status", .string("created")), ("file_name", .string("synthetic.jpg")), ("photo_sha256", .string(digest))])),
+            // Regression for Pally review 6011360524: a nonzero CRM id with
+            // a missing web id passed the early check, then login and a
+            // durable "attaching" write ran before the attach guard refused.
+            ("created with CRM id but no web id", .object([("version", .int(1)), ("status", .string("created")), ("file_name", .string("synthetic.jpg")), ("photo_sha256", .string(digest)), ("case", .object([("CaseIdInCRM", .string("synthetic-case-id"))]))])),
+            ("attaching with CRM id but no web id", .object([("version", .int(1)), ("status", .string("attaching")), ("file_name", .string("synthetic.jpg")), ("photo_sha256", .string(digest)), ("case", .object([("CaseIdInCRM", .string("synthetic-case-id"))]))])),
         ]
         for (name, corrupt) in cases {
             MockMunicipalServer.reset()
@@ -539,6 +544,17 @@ final class SubmissionJournalTests: XCTestCase {
             ("CaseIdInCRM", .string("0")), ("WebCaseIdInCRM", .string("000-")),
         ])))
         XCTAssertThrowsError(try MunicipalCaseReference.requireAttachable(.object([])))
+        // A missing web id with a nonzero CRM id is incomplete: the attach
+        // route carries both fields exactly.
+        XCTAssertThrowsError(try MunicipalCaseReference.requireAttachable(.object([
+            ("CaseIdInCRM", .string("12345")),
+        ])))
+        XCTAssertThrowsError(try MunicipalCaseReference.requireAttachable(.object([
+            ("WebCaseIdInCRM", .string("12345")),
+        ])))
+        XCTAssertThrowsError(try MunicipalCaseReference.requireAttachable(.object([
+            ("CaseIdInCRM", .string("12345")), ("WebCaseIdInCRM", .string("  ")),
+        ])))
     }
 
     func testHistoryIdentifier() {
