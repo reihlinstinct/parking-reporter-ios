@@ -65,12 +65,62 @@ final class PythonJsonTests: XCTestCase {
         XCTAssertThrowsError(try PythonJson.loads("+1"))
     }
 
+    func testReaderEnforcesJsonNumberGrammar() throws {
+        // Same accept/reject set as Python json.loads (verified against it):
+        // leading zeros, a bare point and a bare exponent marker are all
+        // malformed; a malformed response must never reach the client's
+        // Success admission check.
+        for bad in ["01", "-01", "00", "1.", "1e", "1e+", "1.e3", "-", "01.5"] {
+            XCTAssertThrowsError(try PythonJson.loads(bad), "accepted \(bad)")
+        }
+        XCTAssertEqual(try PythonJson.loads("-0"), .int(0))
+        XCTAssertEqual(try PythonJson.loads("0"), .int(0))
+        XCTAssertEqual(try PythonJson.loads("0.5"), .double(0.5))
+        XCTAssertEqual(try PythonJson.loads("1e1"), .double(10))
+        XCTAssertEqual(try PythonJson.loads("10"), .int(10))
+        XCTAssertEqual(try PythonJson.loads("-0.5e-2"), .double(-0.005))
+        // The Pally case: a malformed field must not parse alongside a
+        // well-formed Success.
+        XCTAssertThrowsError(try PythonJson.loads(#"{"Success":true,"extra":01}"#))
+    }
+
     func testReaderStringEscapes() throws {
         XCTAssertEqual(try PythonJson.loads(#""\n\t\b\f\r\"\\\/""#), .string("\n\t\u{08}\u{0C}\r\"\\/"))
         XCTAssertEqual(try PythonJson.loads(#""א""#), .string("א"))
         XCTAssertThrowsError(try PythonJson.loads(#""\x""#))
         XCTAssertThrowsError(try PythonJson.loads(#""unterminated"#))
         XCTAssertThrowsError(try PythonJson.loads(#""\uzzzz""#))
+    }
+
+    func testReaderJsonWhitespaceSet() throws {
+        // RFC 8259 / Python json: exactly space, tab, LF, CR.
+        XCTAssertEqual(try PythonJson.loads("\r\n\t {\"a\": 1} \n"), .object([("a", .int(1))]))
+        XCTAssertEqual(try PythonJson.loads("[1,\r\n2]"), .array([.int(1), .int(2)]))
+        for notWhitespace in ["\u{0B}", "\u{0C}", "\u{00A0}", "\u{2028}"] {
+            XCTAssertThrowsError(try PythonJson.loads(notWhitespace + "1"))
+            XCTAssertThrowsError(try PythonJson.loads("1" + notWhitespace))
+        }
+    }
+
+    func testReaderRejectsRawControlCharactersInStrings() {
+        for code in UInt32(0)..<UInt32(0x20) {
+            let raw = String(Unicode.Scalar(code)!)
+            XCTAssertThrowsError(try PythonJson.loads("\"a\(raw)b\""), "accepted raw U+\(String(code, radix: 16))")
+        }
+        // The same characters are fine escaped.
+        XCTAssertEqual(try PythonJson.loads(#""a\nb""#), .string("a\nb"))
+        XCTAssertEqual(try PythonJson.loads(#"""# + "\u{7F}" + #"""#), .string("\u{7F}"))
+    }
+
+    func testReaderCombinesEscapedSurrogatePairs() throws {
+        XCTAssertEqual(try PythonJson.loads(#""\ud83d\ude00""#), .string("\u{1F600}"))
+        XCTAssertEqual(try PythonJson.loads(#""\uD83D\uDE00""#), .string("\u{1F600}"))
+        // Lone surrogates are unrepresentable in a Swift String: rejected
+        // (Python json returns them; documented divergence).
+        XCTAssertThrowsError(try PythonJson.loads(#""\ud83dX""#))
+        XCTAssertThrowsError(try PythonJson.loads(#""\ude00""#))
+        XCTAssertThrowsError(try PythonJson.loads(#""\ud83d\ud83d""#))
+        XCTAssertThrowsError(try PythonJson.loads(#""\ud83d\u0041""#))
     }
 
     func testReaderRejectsInvalidUtf8Bytes() {
