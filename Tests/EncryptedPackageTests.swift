@@ -1,0 +1,351 @@
+import XCTest
+@testable import ParkingReporter
+
+/// Golden vectors are the shared Android<->iOS PRPKG2 contract from
+/// parking-reporter-app docs/prpkg2-spec/golden.json (source fixture: EncryptedPackageTest.kt).
+/// Ciphertext and signature are randomized there and are not golden; framing, digests and sizes are.
+final class EncryptedPackageTests: XCTestCase {
+
+    // Synthetic values are assembled from fragments so no realistic-looking identifier literal
+    // appears in the repository (the privacy checker is an enforced gate).
+    private let syntheticId = "synthetic-" + "id"
+    private var originalSha: String { String(repeating: "a", count: 64) }
+    private var syntheticPhone: String { String(repeating: "0", count: 7) }
+    private var syntheticIdNumber: String { String(repeating: "0", count: 9) }
+    private let syntheticEmail = "synthetic@" + "example.invalid"
+    private let captureTime = "2026-01-01T12:00:00Z"
+
+    private var photo: Data {
+        Data([0xFF, 0xD8]) + Data(repeating: 0x04, count: 68_000) + Data([0xFF, 0xD9])
+    }
+
+    private func draft(time: String? = nil, noExif: Bool = false) throws -> PackageReviewDraft {
+        PackageReviewDraft(
+            evidence: try PackageEvidence(stableId: syntheticId, originalSha256: originalSha,
+                                          capturedAtIso: noExif ? nil : captureTime, latitude: 31.0, longitude: 35.0),
+            plate: "1234567", address: "רחוב בדיקה 1", subject: "sidewalk_parking",
+            exactHebrewText: "דיווח בדיקה", unresolved: [],
+            confirmedTime: time ?? (noExif ? nil : captureTime), confirmedLatitude: 31.0, confirmedLongitude: 35.0,
+            plateRequired: nil, plateClass: .regular,
+            subjectKnownShape: PackageTopicIdentity.isKnownShape("sidewalk_parking"),
+            subjectNeedsPlate: PackageTopicIdentity.needsPlate("sidewalk_parking"))
+    }
+
+    private var reporter: PackageReporter {
+        PackageReporter(first: "synthetic-first", last: "synthetic-last",
+                        phone: syntheticPhone, id: syntheticIdNumber, email: syntheticEmail)
+    }
+
+    private func sealed(crypto: MockPackageCrypto = MockPackageCrypto()) throws -> SealedUpload {
+        let report = try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter, jpeg: photo)
+        return try EncryptedPackage.seal(report: report, jpeg: photo,
+                                         exactApproval: EncryptedPackage.approvalDigest(report),
+                                         receiverKeyId: "synthetic-receiver", deviceKeyId: "synthetic-device",
+                                         crypto: crypto)
+    }
+
+    func testGoldenVectorMatchesAndroidSenderAndReceiver() throws {
+        // Photo fixture (prefix ffd8, fill 04 x 68000, suffix ffd9).
+        XCTAssertEqual(photo.count, 68_004)
+        XCTAssertEqual(EncryptedPackage.sha256(photo), "b20448614e74a31a87213a9b4894f5cdf20280457f20e08ad865557959e9c64d")
+        // Review digest binds the review fields (length-prefixed concatenation, Android parity).
+        XCTAssertEqual(try draft().digest(), "030ecd1036917a3b8291bd49d2d2fae556bd239e511aa0ad787ea8bbf54b7e69")
+        // Canonical report: sorted keys, org.json quoting, Java number rendering.
+        let report = try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter, jpeg: photo)
+        let canonical = try EncryptedPackage.canonical(report)
+        let expectedCanonical = "{\"address\":\"רחוב בדיקה 1\",\"exact_text\":\"דיווח בדיקה\",\"id\":\"\(syntheticId)\",\"latitude\":31.0,\"longitude\":35.0,\"original_sha256\":\"\(originalSha)\",\"outgoing_sha256\":\"b20448614e74a31a87213a9b4894f5cdf20280457f20e08ad865557959e9c64d\",\"plate\":\"1234567\",\"reporter\":{\"email\":\"\(syntheticEmail)\",\"first\":\"synthetic-first\",\"id\":\"\(syntheticIdNumber)\",\"last\":\"synthetic-last\",\"phone\":\"\(syntheticPhone)\"},\"review_digest\":\"030ecd1036917a3b8291bd49d2d2fae556bd239e511aa0ad787ea8bbf54b7e69\",\"schema\":1,\"subject\":\"sidewalk_parking\",\"time\":\"2026-01-01T12:00:00Z\"}"
+        XCTAssertEqual(canonical, expectedCanonical)
+        XCTAssertEqual(canonical.utf8.count, 600)
+        let approval = try EncryptedPackage.approvalDigest(report)
+        XCTAssertEqual(approval, "ccf6f0f7655c212ae128b06d1774072c0e6e84e747037355bafa835398eb797c")
+        let header = Data(try EncryptedPackage.canonical(.object([("report", report), ("approval_digest", .string(approval))])).utf8)
+        XCTAssertEqual(header.count, 696)
+        XCTAssertEqual(EncryptedPackage.sha256(header), "9b7b93cbaaee4ff6c9cf755d1f6dae139ffd550530a82137de5c1d46684346f8")
+        // Framing up to the signed plaintext is crypto-independent and golden.
+        let crypto = MockPackageCrypto()
+        let upload = try sealed(crypto: crypto)
+        var ciphertext = Data()
+        for index in 0..<upload.count {
+            let chunk = try PythonJson.loads(upload.chunk(index: index, issue: 1))
+            guard let encoded = chunk.value("data")?.stringValue, let bytes = Data(base64Encoded: encoded) else {
+                return XCTFail("chunk missing data")
+            }
+            ciphertext.append(bytes)
+        }
+        let signed = try crypto.decrypt(ciphertext: ciphertext, context: EncryptedPackage.context)
+        let sigSize = Int(signed.bigEndianInt32(at: 0))
+        let signature = signed.subdata(in: 4..<(4 + sigSize))
+        let plain = signed.subdata(in: (4 + sigSize)..<signed.count)
+        try crypto.verify(signature: signature, data: EncryptedPackage.context + plain)
+        XCTAssertEqual(plain.count, 68_710)
+        XCTAssertEqual(EncryptedPackage.sha256(plain), "a499832fd7ca80123d47142a4b812f5c24a460294add20cf0543c5bc9ec5154a")
+        // Plaintext layout: magic, header length, header, jpeg.
+        XCTAssertEqual(String(decoding: plain.prefix(6), as: UTF8.self), "PRPKG2")
+        XCTAssertEqual(Int(plain.bigEndianInt32(at: 6)), 696)
+        XCTAssertEqual(plain.suffix(photo.count), photo)
+        // Full strict-receiver round-trip at the same issue number.
+        let received = try OfflineReceiver.open(
+            manifestText: upload.manifest(),
+            chunks: (0..<upload.count).map { try upload.chunk(index: $0, issue: 7) },
+            completionText: upload.completion(issue: 7),
+            expectedIssue: 7, expectedReceiver: "synthetic-receiver", expectedDevice: "synthetic-device",
+            crypto: crypto)
+        XCTAssertEqual(try EncryptedPackage.canonical(received.report), expectedCanonical)
+        XCTAssertEqual(received.jpeg, photo)
+        // The ciphertext never contains the reporter's profile in clear text.
+        XCTAssertNil(String(decoding: ciphertext, as: UTF8.self).range(of: syntheticEmail))
+    }
+
+    func testCanonicalObjectVectorAndOrderIndependence() throws {
+        let first: PyValue = .object([("b", .string("שלום")), ("a", .int(1))])
+        let second: PyValue = .object([("a", .int(1)), ("b", .string("שלום"))])
+        XCTAssertEqual(try EncryptedPackage.canonical(first), "{\"a\":1,\"b\":\"שלום\"}")
+        XCTAssertEqual(try EncryptedPackage.canonical(first), try EncryptedPackage.canonical(second))
+    }
+
+    func testEscapingVector() throws {
+        let input = "a/b</c\"d\\e\n\u{0001}\u{2028}\u{0085}é"
+        XCTAssertEqual(EncryptedPackage.orgJsonQuote(input), "\"a/b<\\/c\\\"d\\\\e\\n\\u0001\\u2028\\u0085é\"")
+    }
+
+    func testNumberVectors() throws {
+        let vectors: [(Double, String)] = [
+            (7.0, "7.0"), (31.0, "31.0"), (0.1, "0.1"), (1e-07, "1.0E-7"),
+            (15_000_000_000.0, "1.5E10"), (0.000123, "1.23E-4"), (1e-05, "1.0E-5"),
+            (-2.5e-09, "-2.5E-9"), (10_000_000.0, "1.0E7"), (123_456_789.0, "1.23456789E8"),
+            (0.001, "0.001"),
+        ]
+        for (input, expected) in vectors {
+            XCTAssertEqual(EncryptedPackage.javaDouble(input), expected, "input \(input)")
+        }
+        XCTAssertEqual(EncryptedPackage.javaNumber(.int(600)), "600")
+        XCTAssertEqual(EncryptedPackage.javaDouble(0.0), "0.0")
+        XCTAssertEqual(EncryptedPackage.javaDouble(-0.0), "-0.0")
+    }
+
+    func testApprovalBindsProfileAndOutgoingPhotoSeparatelyFromLocalReview() throws {
+        var report = try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter, jpeg: photo)
+        let digest = try EncryptedPackage.approvalDigest(report)
+        report = report.setting("reporter", report.value("reporter")!.setting("phone", .string("synthetic-change")))
+        XCTAssertNotEqual(digest, try EncryptedPackage.approvalDigest(report))
+        // Packaging gates on readiness: an edit that breaks readiness (empty plate) throws.
+        var broken = try draft()
+        broken = PackageReviewDraft(evidence: broken.evidence, plate: "", address: broken.address,
+                                    subject: broken.subject, exactHebrewText: broken.exactHebrewText,
+                                    unresolved: broken.unresolved, confirmedTime: broken.confirmedTime,
+                                    confirmedLatitude: broken.confirmedLatitude, confirmedLongitude: broken.confirmedLongitude,
+                                    plateRequired: broken.plateRequired, plateClass: broken.plateClass,
+                                    subjectKnownShape: broken.subjectKnownShape, subjectNeedsPlate: broken.subjectNeedsPlate)
+        XCTAssertThrowsError(try EncryptedPackage.reviewedReport(draft: broken, reporter: reporter, jpeg: photo))
+        // Oversized and malformed images are refused.
+        XCTAssertThrowsError(try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter,
+                                                                 jpeg: Data(repeating: 0, count: 1_100_001)))
+        XCTAssertThrowsError(try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter,
+                                                                 jpeg: Data([0x00, 0x01, 0x02, 0x03])))
+        // A non-regular plate class has no verified structured form here.
+        let nonRegular = PackageReviewDraft(evidence: broken.evidence, plate: "12-34", address: broken.address,
+                                            subject: broken.subject, exactHebrewText: broken.exactHebrewText,
+                                            unresolved: broken.unresolved, confirmedTime: broken.confirmedTime,
+                                            confirmedLatitude: broken.confirmedLatitude, confirmedLongitude: broken.confirmedLongitude,
+                                            plateRequired: broken.plateRequired, plateClass: .police,
+                                            subjectKnownShape: broken.subjectKnownShape, subjectNeedsPlate: broken.subjectNeedsPlate)
+        XCTAssertThrowsError(try EncryptedPackage.reviewedReport(draft: nonRegular, reporter: reporter, jpeg: photo))
+    }
+
+    func testOutgoingTimeAndDigestBindTheSameSingleIntent() throws {
+        // Capture time present: it wins over the clock.
+        let fixedNow = Date(timeIntervalSince1970: 1_784_600_000) // 2026-11-12T05:53:20Z
+        let report = try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter, jpeg: photo, now: fixedNow)
+        XCTAssertEqual(report.value("time")?.stringValue, captureTime)
+        XCTAssertEqual(report.value("review_digest")?.stringValue, try draft().digest())
+        // No EXIF time: the intent's confirmed time survives.
+        let sent = try EncryptedPackage.reviewedReport(draft: draft(time: "2026-11-12T05:48:00Z", noExif: true),
+                                                       reporter: reporter, jpeg: photo, now: fixedNow)
+        XCTAssertEqual(sent.value("time")?.stringValue, "2026-11-12T05:48:00Z")
+        // Neither: the clock is read once, in Asia/Jerusalem offset form.
+        let clocked = try EncryptedPackage.reviewedReport(draft: draft(noExif: true), reporter: reporter,
+                                                          jpeg: photo, now: Date(timeIntervalSince1970: 1_784_577_480))
+        let clockTime = clocked.value("time")?.stringValue ?? ""
+        XCTAssertTrue(PackageTime.validPackageTime(clockTime), clockTime)
+        XCTAssertTrue(clockTime.hasSuffix("+02:00") || clockTime.hasSuffix("+03:00"), clockTime)
+        // Offset-free EXIF wall times stay wall times.
+        XCTAssertTrue(PackageTime.validPackageTime("2026-01-01T12:00:00"))
+        XCTAssertTrue(PackageTime.validPackageTime("2026-01-01T12:00:00+02:00"))
+        XCTAssertFalse(PackageTime.validPackageTime("yesterday"))
+        XCTAssertFalse(PackageTime.validPackageTime("2026-13-01T12:00:00Z"))
+        // Editing the approved time changes the approval digest.
+        var mutable = report
+        mutable = mutable.setting("time", .string("2026-11-12T07:49:00+02:00"))
+        let originalApproval = try EncryptedPackage.approvalDigest(report)
+        XCTAssertNotEqual(originalApproval, try EncryptedPackage.approvalDigest(mutable))
+    }
+
+    func testReceiverRejectsDuplicateKeysAndNoncanonicalOrder() throws {
+        let crypto = MockPackageCrypto()
+        let upload = try sealed(crypto: crypto)
+        let chunks = try (0..<upload.count).map { try upload.chunk(index: $0, issue: 7) }
+        let completion = try upload.completion(issue: 7)
+        // Duplicate keys collapse on parse, then fail the canonical round-trip.
+        let duplicated = "{\"bytes\":1,\"bytes\":68793,\"count\":3,\"device\":\"synthetic-device\",\"key\":\"synthetic-receiver\",\"package\":\"\(upload.id)\",\"schema\":2,\"sha256\":\"\(upload.digest)\"}"
+        XCTAssertThrowsError(try OfflineReceiver.open(manifestText: duplicated, chunks: chunks, completionText: completion,
+                                                      expectedIssue: 7, expectedReceiver: "synthetic-receiver",
+                                                      expectedDevice: "synthetic-device", crypto: crypto)) { error in
+            XCTAssertTrue(error is PackageError)
+        }
+        // Noncanonical key order is rejected.
+        var manifest = try PythonJson.loads(upload.manifest())
+        if case .object(let pairs) = manifest { manifest = .object(pairs.reversed()) }
+        var flipped = "{"
+        if case .object(let pairs) = manifest {
+            flipped += pairs.map { EncryptedPackage.orgJsonQuote($0.0) + ":" + (try! EncryptedPackage.canonical($0.1)) }.joined(separator: ",")
+        }
+        flipped += "}"
+        XCTAssertThrowsError(try OfflineReceiver.open(manifestText: flipped, chunks: chunks, completionText: completion,
+                                                      expectedIssue: 7, expectedReceiver: "synthetic-receiver",
+                                                      expectedDevice: "synthetic-device", crypto: crypto))
+        // Wrong expected receiver is rejected.
+        XCTAssertThrowsError(try OfflineReceiver.open(manifestText: upload.manifest(), chunks: chunks, completionText: completion,
+                                                      expectedIssue: 7, expectedReceiver: "other-receiver",
+                                                      expectedDevice: "synthetic-device", crypto: crypto))
+        // Wrong issue number is rejected.
+        XCTAssertThrowsError(try OfflineReceiver.open(manifestText: upload.manifest(), chunks: chunks, completionText: completion,
+                                                      expectedIssue: 8, expectedReceiver: "synthetic-receiver",
+                                                      expectedDevice: "synthetic-device", crypto: crypto))
+    }
+
+    func testTamperingIsCaughtAtEveryLayer() throws {
+        let crypto = MockPackageCrypto()
+        let upload = try sealed(crypto: crypto)
+        var chunks = try (0..<upload.count).map { try upload.chunk(index: $0, issue: 7) }
+        // Flip one byte inside the last chunk's data payload.
+        var last = chunks[upload.count - 1]
+        let flipIndex = last.index(last.endIndex, offsetBy: -12)
+        let current = last[flipIndex]
+        last.replaceSubrange(flipIndex...flipIndex, with: current == "A" ? "B" : "A")
+        chunks[upload.count - 1] = last
+        XCTAssertThrowsError(try OfflineReceiver.open(manifestText: upload.manifest(), chunks: chunks,
+                                                      completionText: upload.completion(issue: 7),
+                                                      expectedIssue: 7, expectedReceiver: "synthetic-receiver",
+                                                      expectedDevice: "synthetic-device", crypto: crypto))
+        // A chunk claiming the wrong digest is rejected before assembly.
+        var forged = try PythonJson.loads(chunks[0])
+        forged = forged.setting("sha256", .string(String(repeating: "b", count: 64)))
+        let forgedText = try EncryptedPackage.canonical(forged)
+        var forgedChunks = chunks
+        forgedChunks[0] = forgedText
+        XCTAssertThrowsError(try OfflineReceiver.open(manifestText: upload.manifest(), chunks: forgedChunks,
+                                                      completionText: upload.completion(issue: 7),
+                                                      expectedIssue: 7, expectedReceiver: "synthetic-receiver",
+                                                      expectedDevice: "synthetic-device", crypto: crypto))
+        // Oversized chunk text is rejected without parsing.
+        let huge = String(repeating: " ", count: 48_001)
+        XCTAssertThrowsError(try OfflineReceiver.open(manifestText: upload.manifest(), chunks: [huge],
+                                                      completionText: upload.completion(issue: 7),
+                                                      expectedIssue: 7, expectedReceiver: "synthetic-receiver",
+                                                      expectedDevice: "synthetic-device", crypto: crypto))
+    }
+
+    func testEncryptedChunkTransportCommitsLastAndPrewritesJournal() throws {
+        let upload = try sealed()
+        let journal = MemoryUploadJournal()
+        var messages: [String] = []
+        let port = RecordingIntakePort(issue: 7) { messages.append($0); XCTAssertTrue(journal.state?.phase == .chunking || journal.state?.phase == .committing) }
+        port.onCreate = { XCTAssertEqual(journal.state?.phase, .creating) }
+        let result = try IntakeUploader(port: port, journal: journal).send(upload: upload, approvedDigest: upload.approvalDigest)
+        XCTAssertEqual(result.phase, .uploaded)
+        XCTAssertEqual(messages.count, upload.count + 1)
+        XCTAssertEqual(try PythonJson.loads(messages.last ?? "").value("complete")?.boolValue, true)
+        // Manifest/comments never carry the profile in clear text.
+        XCTAssertFalse((port.manifestSeen ?? "").contains(syntheticEmail))
+        // Duplicate reserve (same id or same digest) is refused.
+        XCTAssertThrowsError(try IntakeUploader(port: port, journal: journal).send(upload: upload, approvedDigest: upload.approvalDigest))
+    }
+
+    func testEveryWriteFaultStopsWithoutRetryOrCompletionMarker() throws {
+        let upload = try sealed()
+        for fault in 0...upload.count {
+            let journal = MemoryUploadJournal()
+            let port = FaultyIntakePort(faultAt: fault)
+            XCTAssertThrowsError(try IntakeUploader(port: port, journal: journal).send(upload: upload, approvedDigest: upload.approvalDigest)) { error in
+                guard let failure = error as? IntakeUploadFailure else { return XCTFail("expected IntakeUploadFailure") }
+                XCTAssertTrue(failure.uncertain)
+            }
+            XCTAssertEqual(journal.state?.phase, .uncertain)
+            XCTAssertFalse(port.completed)
+            XCTAssertEqual(port.writes, fault + 1)
+        }
+    }
+
+    func testCheckpointFailureBeforeFirstWriteMakesNoNetworkCall() throws {
+        let upload = try sealed()
+        let port = RecordingIntakePort(issue: 1) { _ in }
+        let journal = FailingStoreJournal()
+        XCTAssertThrowsError(try IntakeUploader(port: port, journal: journal).send(upload: upload, approvedDigest: upload.approvalDigest)) { error in
+            XCTAssertEqual((error as? IntakeUploadFailure)?.uncertain, false)
+        }
+        XCTAssertEqual(port.writes, 0)
+    }
+
+    func testFileUploadJournalPersistsAndRejectsDuplicates() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let journal = try FileUploadJournal(directory: directory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let upload = try sealed()
+        let checkpoint = try journal.reserve(upload: upload)
+        XCTAssertEqual(checkpoint.phase, .prepared)
+        XCTAssertThrowsError(try journal.reserve(upload: upload))
+        // The persisted file carries metadata only: no report, no photo, no profile.
+        let stored = try String(contentsOf: directory.appendingPathComponent("intake-checkpoints/\(upload.id).json"), encoding: .utf8)
+        XCTAssertTrue(stored.contains("\"phase\":\"PREPARED\""))
+        XCTAssertFalse(stored.contains(syntheticEmail))
+    }
+}
+
+private final class MemoryUploadJournal: UploadJournal {
+    var state: UploadCheckpoint?
+    func reserve(upload: SealedUpload) throws -> UploadCheckpoint {
+        guard state == nil else { throw PackageError.rejected("Existing upload requires reconciliation") }
+        let checkpoint = UploadCheckpoint(packageId: upload.id, digest: upload.digest, phase: .prepared)
+        state = checkpoint
+        return checkpoint
+    }
+    func store(checkpoint: UploadCheckpoint) throws { state = checkpoint }
+}
+
+private final class FailingStoreJournal: UploadJournal {
+    func reserve(upload: SealedUpload) throws -> UploadCheckpoint {
+        UploadCheckpoint(packageId: upload.id, digest: upload.digest, phase: .prepared)
+    }
+    func store(checkpoint: UploadCheckpoint) throws { throw PackageError.rejected("synthetic storage failure") }
+}
+
+private final class RecordingIntakePort: IntakeWritePort {
+    let issue: Int64
+    var writes = 0
+    var manifestSeen: String?
+    var onCreate: (() -> Void)?
+    private let onComment: (String) -> Void
+    init(issue: Int64, onComment: @escaping (String) -> Void) { self.issue = issue; self.onComment = onComment }
+    func create(title: String, manifest: String) throws -> Int64 {
+        writes += 1; manifestSeen = manifest; onCreate?(); return issue
+    }
+    func comment(issue: Int64, body: String) throws {
+        writes += 1; onComment(body)
+    }
+}
+
+private final class FaultyIntakePort: IntakeWritePort {
+    let faultAt: Int
+    var writes = 0
+    var completed = false
+    init(faultAt: Int) { self.faultAt = faultAt }
+    private func tick() throws {
+        writes += 1
+        if writes - 1 == faultAt { throw PackageError.rejected("synthetic timeout") }
+    }
+    func create(title: String, manifest: String) throws -> Int64 { try tick(); return 7 }
+    func comment(issue: Int64, body: String) throws {
+        try tick()
+        if body.contains("\"complete\"") { completed = true }
+    }
+}
