@@ -25,8 +25,11 @@ final class LocationReadTests: XCTestCase {
     func testLateFixNeverReplacesCoordinatesOnScreen() {
         let fix = DeviceFix(latitude: 31.7, longitude: 35.2)
         XCTAssertEqual(CurrentLocation.applyLateFix("", "", fix: fix), fix)
-        XCTAssertNil(CurrentLocation.applyLateFix("31.7", "", fix: fix))
-        XCTAssertNil(CurrentLocation.applyLateFix("", "35.2", fix: fix))
+        // Ported contract (Android CurrentLocation.kt): only BOTH fields holding numbers counts
+        // as located; a single typed field does not block the fix.
+        XCTAssertEqual(CurrentLocation.applyLateFix("31.7", "", fix: fix), fix)
+        XCTAssertEqual(CurrentLocation.applyLateFix("", "35.2", fix: fix), fix)
+        XCTAssertNil(CurrentLocation.applyLateFix("31.7", "35.2", fix: fix))
         XCTAssertNil(CurrentLocation.applyLateFix("", "", fix: nil))
     }
 }
