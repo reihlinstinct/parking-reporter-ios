@@ -50,7 +50,7 @@ final class SubmissionJournalTests: XCTestCase {
     private func enqueueHappyPath(caseNumber: String? = "2000-0000000") {
         MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
         MockMunicipalServer.enqueue(#"{"Success":true,"ContactIdInCRM":"synthetic-contact-id"}"#)
-        let number = caseNumber.map { #""CaseNumberInCRM":"\#($0)""# } ?? ""
+        let number = caseNumber.map { #","CaseNumberInCRM":"\#($0)""# } ?? ""
         MockMunicipalServer.enqueue(#"{"Success":true,"CaseIdInCRM":"synthetic-case-id","WebCaseIdInCRM":"synthetic-webcase-id"\#(number)}"#)
         MockMunicipalServer.enqueue(#"{"Success":true}"#)
     }
