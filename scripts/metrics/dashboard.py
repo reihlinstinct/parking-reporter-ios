@@ -144,7 +144,7 @@ def artifact_zip(repo, artifact, token):
 def android_coverage(repo, token):
     runs = api(repo, 'actions/workflows/android.yml/runs?branch=main&status=success&per_page=20', token)
     for run in runs['workflow_runs']:
-        if run['head_repository']['full_name'] != repo or run['head_branch'] != 'main' or run['event'] not in {'push', 'workflow_dispatch'}:
+        if run['head_repository']['full_name'] != repo or run['head_branch'] != 'main' or run['event'] not in {'push', 'workflow_dispatch', 'schedule'}:
             continue
         # Never attribute a fork, PR or future/non-integrated revision to main.
         if subprocess.run(['git', 'merge-base', '--is-ancestor', run['head_sha'], 'HEAD'], capture_output=True).returncode:
