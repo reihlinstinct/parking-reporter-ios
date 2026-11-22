@@ -47,7 +47,28 @@ final class PlateDetectTests: XCTestCase {
             XCTAssertFalse(DetectedPlate(number: "", kind: kind).ready)
             XCTAssertFalse(DetectedPlate(number: "1234567890123", kind: kind).ready)
         }
-        XCTAssertEqual(PlateDetect.detect("CD123456789012345").number, "123456789012")
+        XCTAssertEqual(PlateDetect.detect("CD123456789012345").number, "123456789012345")
+        XCTAssertFalse(PlateDetect.detect("CD123456789012345").ready)
+    }
+    func testOverlengthSpecialPlateNeverBecomesADifferentReadyVehicle() {
+        for input in ["CD123456789012345", "CC123456789012345", "11-22-33-44-55-66-77", "123456789012345 מ"] {
+            let found = PlateDetect.detect(input)
+            XCTAssertFalse(found.ready, input)
+            var draft = CategoryReviewDraft(); draft.select(.sidewalkParking); draft.correctPlate(input)
+            XCTAssertEqual(draft.plate, found.number)
+            XCTAssertFalse(draft.detectedPlate?.ready ?? true)
+        }
+        XCTAssertEqual(PlateDetect.detect("CC123456789012345").number, "123456789012345")
+        XCTAssertEqual(PlateDetect.detect("11-22-33-44-55-66-77").number, "11-22-33-44-55-66-77")
+    }
+    func testVisionSuggestionsAlreadyPassTheTypedInputAlphabetAndReadinessGate() {
+        let found = PlateRecognition.from([("letters without a plate", 0.99), ("1234567", 0.9), ("123-45-678", 0.9)])
+        XCTAssertEqual(found.candidates, ["1234567", "12345678"])
+        for candidate in found.candidates {
+            XCTAssertTrue(PlateDetect.allowed(candidate))
+            XCTAssertTrue(PlateDetect.detect(candidate).ready)
+            XCTAssertEqual(PlateDetect.detect(candidate).kind, .regular)
+        }
     }
     func testReportMarkersAndPoliceWholeTokenBoundaries() {
         let plate = DetectedPlate(number: "12-34", kind: .police)
