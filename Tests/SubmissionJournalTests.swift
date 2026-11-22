@@ -185,15 +185,120 @@ final class SubmissionJournalTests: XCTestCase {
         let digest = submissionPhotoDigest(jpeg)
         _ = try await machine.submit(store: store, contact: contact, report: report,
                                      jpeg: jpeg, photoSha256: digest)
-        // A different photo digest against the saved submission is refused.
-        store.state = store.state?.setting("status", .string("created"))
+        // Different bytes against the saved submission are refused, whether
+        // the caller supplies the new bytes' own digest or none at all.
+        let other = Array("different-synthetic-jpeg".utf8)
+        for supplied in [Optional(submissionPhotoDigest(other)), Optional<String>.none] {
+            store.state = store.state?.setting("status", .string("created"))
+            do {
+                _ = try await machine.submit(store: store, contact: contact, report: report,
+                                             jpeg: other, photoSha256: supplied)
+                XCTFail("mismatched evidence must refuse")
+            } catch let error as MunicipalError {
+                guard case .reviewNeeded = error else { return XCTFail("expected reviewNeeded, got \(error)") }
+            }
+        }
+    }
+
+    // MARK: - Evidence binding and schema admission
+
+    func testComputedDigestBindsRetryBytesEvenWhenCallerOmitsIt() async throws {
+        // First attempt without a caller digest; the attach is not confirmed.
+        MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
+        MockMunicipalServer.enqueue(#"{"Success":true,"ContactIdInCRM":"synthetic-contact-id"}"#)
+        MockMunicipalServer.enqueue(#"{"Success":true,"CaseIdInCRM":"synthetic-case-id","WebCaseIdInCRM":"synthetic-webcase-id"}"#)
+        MockMunicipalServer.enqueue("{}", status: 500)
+        let store = MemoryStore()
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
         do {
-            _ = try await machine.submit(store: store, contact: contact, report: report,
-                                         jpeg: jpeg, photoSha256: String(repeating: "0", count: 64))
-            XCTFail("mismatched evidence must refuse")
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("expected uncertainty")
         } catch let error as MunicipalError {
             guard case .reviewNeeded = error else { return XCTFail() }
         }
+        XCTAssertEqual(store.state?.value("status")?.stringValue, "attaching")
+        // The journal computed and saved the digest itself.
+        XCTAssertEqual(store.state?.value("photo_sha256")?.stringValue, submissionPhotoDigest(jpeg))
+        // A recovery attempt carrying different bytes is refused.
+        let other = Array("different-synthetic-jpeg".utf8)
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: other, retryPhoto: true)
+            XCTFail("different evidence must refuse")
+        } catch let error as MunicipalError {
+            guard case .reviewNeeded = error else { return XCTFail() }
+        }
+        // The same bytes pass and complete against the same case.
+        MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
+        MockMunicipalServer.enqueue(#"{"Success":true}"#)
+        let result = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg, retryPhoto: true)
+        guard case .submitted(let receipt) = result else { return XCTFail() }
+        XCTAssertEqual(receipt.value("CaseIdInCRM")?.stringValue, "synthetic-case-id")
+    }
+
+    func testSuppliedDigestMismatchingBytesIsACallerBug() async throws {
+        let store = MemoryStore()
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report,
+                                         jpeg: jpeg, photoSha256: String(repeating: "0", count: 64))
+            XCTFail("a digest that does not match the bytes must refuse before any network")
+        } catch let error as MunicipalError {
+            guard case .input = error else { return XCTFail("expected input, got \(error)") }
+        }
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
+    }
+
+    func testMissingVersionReadsAsTheHelperShape() async throws {
+        // The helper's original state files carry no version field; refusing
+        // them would break cross-tool reconciliation.
+        enqueueHappyPath()
+        let store = MemoryStore()
+        store.state = .object([("status", .string("prepared"))])
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        let result = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+        guard case .submitted = result else { return XCTFail() }
+    }
+
+    func testUnsupportedOrMistypedVersionRefuses() async throws {
+        for version in [PyValue.int(3), .string("1"), .bool(true)] {
+            let store = MemoryStore()
+            store.state = .object([("version", version), ("status", .string("prepared"))])
+            let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+            do {
+                _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+                XCTFail("version \(version) must refuse")
+            } catch let error as MunicipalError {
+                guard case .reviewNeeded = error else { return XCTFail("expected reviewNeeded, got \(error)") }
+            }
+        }
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
+    }
+
+    /// An upsert failure leaves the state "prepared" and its error
+    /// propagates unconverted; the retry re-attempts the create-or-update
+    /// contact call, and the duplicate-case guard holds: CreateCase is
+    /// posted exactly once across both attempts.
+    func testUpsertFailureLeavesPreparedAndRetryNeverDuplicatesACase() async throws {
+        MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
+        MockMunicipalServer.enqueue("{}", status: 500)
+        let store = MemoryStore()
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("the upsert failure must propagate")
+        } catch let error as MunicipalError {
+            guard case .api = error else { return XCTFail("expected api, got \(error)") }
+        }
+        XCTAssertEqual(store.state?.value("status")?.stringValue, "prepared")
+        enqueueHappyPath()
+        let result = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+        guard case .submitted = result else { return XCTFail() }
+        var endpoints: [String] = []
+        while let recorded = MockMunicipalServer.takeRecorded() {
+            endpoints.append(recorded.url.absoluteString)
+        }
+        XCTAssertEqual(endpoints.filter { $0.hasSuffix("createupdatecontact") }.count, 2)
+        XCTAssertEqual(endpoints.filter { $0.hasSuffix("CreateCase") }.count, 1)
     }
 
     func testUnknownSavedStatusRefuses() async throws {

@@ -67,10 +67,11 @@ final class SubmissionStateMachine {
     }
 
     /// Single-photo submit: the shown draft's text and the exact outgoing
-    /// JPEG bytes, bound to the saved state. `photoSha256` (when given) is
-    /// the caller-computed digest of the shown/approved photo; a mismatch
-    /// with the saved submission refuses rather than sends different
-    /// evidence.
+    /// JPEG bytes, bound to the saved state. The journal computes the
+    /// digest itself; `photoSha256` (when given) is the caller-computed
+    /// digest of the shown/approved photo and is verified against the
+    /// bytes. Any mismatch — caller digest vs bytes, or bytes vs the saved
+    /// submission — refuses rather than sends different evidence.
     @discardableResult
     func submit(
         store: SubmissionStateStore,
@@ -96,8 +97,18 @@ final class SubmissionStateMachine {
             default:
                 throw MunicipalError.reviewNeeded("Unknown saved state; inspect the stored state before continuing.")
             }
-            if case .int(2) = state.value("version") {
+            // Fail-closed schema admission: an absent version is the
+            // helper's original state shape (cross-tool reconciliation),
+            // 1 is this schema, 2 is the multi-photo journal. Anything
+            // else — a future version, a wrongly typed field — is refused,
+            // never processed under rules written before it existed.
+            switch state.value("version") {
+            case .none, .some(.int(1)):
+                break
+            case .some(.int(2)):
                 throw MunicipalError.reviewNeeded("The saved state belongs to a multi-photo submission; this port continues single-photo submissions only.")
+            default:
+                throw MunicipalError.reviewNeeded("Unsupported saved-state schema; inspect the stored state before continuing.")
             }
             if state.value("status")?.stringValue == "creating" {
                 throw MunicipalError.reviewNeeded("A previous case creation has an uncertain result. Check the municipal app; do not delete the state and resubmit.")
@@ -111,18 +122,43 @@ final class SubmissionStateMachine {
             if state.value("status")?.stringValue == "attaching" && !retryPhoto {
                 throw MunicipalError.reviewNeeded("The report exists but its photo was not confirmed. Use retryPhoto after checking the municipal app.")
             }
-            if let photoSha256 = photoSha256 {
-                if let previous = state.value("photo_sha256")?.stringValue, previous != photoSha256 {
-                    throw MunicipalError.reviewNeeded("Outgoing photo differs from the saved submission.")
-                }
-                state = state.setting("photo_sha256", .string(photoSha256))
+            // The journal binds the exact outgoing bytes on EVERY attempt:
+            // the digest is computed here from the bytes, never trusted from
+            // the caller (Android submitPhotos' invariant, applied to the
+            // single-photo route). A recovery attempt can never attach
+            // different evidence to the saved case, digest supplied or not.
+            // A state file written before this binding existed (no saved
+            // digest) adopts the retry's bytes once; it cannot be told apart
+            // from a first attempt, and the mismatch guard holds from then on.
+            let actualDigest = submissionPhotoDigest(jpeg)
+            if let photoSha256 = photoSha256, photoSha256 != actualDigest {
+                throw MunicipalError.input("Supplied photo digest does not match the outgoing bytes.")
             }
+            if let previous = state.value("photo_sha256")?.stringValue, previous != actualDigest {
+                throw MunicipalError.reviewNeeded("Outgoing photo differs from the saved submission.")
+            }
+            state = state.setting("photo_sha256", .string(actualDigest))
             if state.value("status")?.stringValue == "prepared" {
                 try store.write(state)
             }
             let token = try await client.login()
             if state.value("status")?.stringValue == "prepared" {
                 // The helper's contact dict carries the token into CreateCase.
+                //
+                // createupdatecontact runs while the state is "prepared", so
+                // a lost response after server-side acceptance is retried as
+                // a second POST. That is safe by the endpoint's own design:
+                // it is the create-OR-update call keyed by the contact
+                // identity, the same call the helper repeats on every single
+                // submission including returning users, so a retry converges
+                // on one contact instead of duplicating. The catastrophic
+                // duplicate — a second municipal CASE — cannot follow from
+                // it: CreateCase is guarded by the durable "creating" hold.
+                // Holding the upsert as uncertain would strand every
+                // transient first-call failure in manual review with no case
+                // to check (the municipal app shows cases, not contacts).
+                // Live-service idempotency beyond the endpoint's contract is
+                // the external-contract tracker's scope (app #747).
                 contact = contact.setting("Token", .string(token))
                 let contactResponse = try await client.upsertContact(token: token, contact: contact)
                 guard let contactId = contactResponse.value("ContactIdInCRM")?.stringValue,
