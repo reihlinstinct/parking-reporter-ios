@@ -9,6 +9,8 @@ import CryptoKit
 ///
 /// States (stored lowercase, like the helper's state files):
 /// prepared -> contacting -> creating -> created -> attaching -> complete.
+/// This build persists from "contacting" onward: "prepared" exists only
+/// in memory and in legacy helper/Android files.
 ///
 /// The rules that protect against duplicate municipal cases:
 /// - a saved "contacting" state means the previous createupdatecontact
@@ -38,10 +40,11 @@ import CryptoKit
 /// - the contact upsert sits behind the durable "contacting" boundary
 ///   above, so an uncertain contact mutation is held and told apart
 ///   from a possible duplicate case ("creating");
-/// - a persisted "prepared" state without the journal-boundary marker
-///   is held, digest-bearing or not: helper and Android v1 persist
-///   "prepared" (with photo_sha256 when supplied) before the contact
-///   call, so only the marker proves the POST never started (app #751).
+/// - this build never persists "prepared": its first write is
+///   "contacting", so every persisted "prepared" is a foreign writer's
+///   ambiguous record (digest- or marker-bearing or not) and is held;
+///   helper 0.6.0's own unknown-status refusal keeps it from laundering
+///   a "contacting" state back into a replayable "prepared" (app #751).
 ///
 /// This does not enable live Send: the coordinator is exercised against
 /// mock clients and the mock server only. Issue #97.
@@ -162,9 +165,10 @@ final class SubmissionStateMachine {
             // the caller (Android submitPhotos' invariant, applied to the
             // single-photo route). A recovery attempt can never attach
             // different evidence to the saved case, digest supplied or not.
-            // A state file written before this binding existed (no saved
-            // digest) adopts the retry's bytes once; it cannot be told apart
-            // from a first attempt, and the mismatch guard holds from then on.
+            // Only a fresh (unpersisted) state binds anew: a persisted
+            // "prepared" is held by the migration gate below and any other
+            // persisted status without a saved digest refuses, so no saved
+            // state ever adopts a retry's bytes silently.
             let actualDigest = submissionPhotoDigest(jpeg)
             if let photoSha256 = photoSha256, photoSha256 != actualDigest {
                 throw MunicipalError.input("Supplied photo digest does not match the outgoing bytes.")
@@ -180,68 +184,35 @@ final class SubmissionStateMachine {
             if savedDigest == nil && state.value("status")?.stringValue != "prepared" {
                 throw MunicipalError.reviewNeeded("The saved submission has no recorded photo identity; the outgoing bytes cannot be verified against it.")
             }
-            // Migration gate (conservative, pending the contact-upsert
-            // contract verification under app #747/#751): a PERSISTED
-            // "prepared" state without the journal-boundary marker is
-            // held, whatever else it carries. Helper and Android v1
-            // persist "prepared" — WITH photo_sha256 when the caller
-            // supplied one — before login and advance only after the
-            // contact call returns, so neither a saved digest nor
-            // anything else in such a record proves the contact POST
-            // never started (helper api106.py at pin 51dd5c0; Android
-            // SubmissionStateMachine.kt writes photo_sha256 into the
-            // prepared state). Only the marker distinguishes a state
-            // written by a build that persists "contacting" before the
-            // POST, which is the only proof of pre-mutation. Held states
-            // have no municipal case (CreateCase is never posted before
-            // "creating" is persisted); recovery is a deliberate new
-            // report, never an automatic resubmit.
-            // Exact-marker admission: only journal_boundary == 1 proves
-            // the boundary. A null, mistyped, or future marker value is
-            // no proof and the state is held like an unmarked one.
-            let hasBoundaryMarker: Bool
-            if case .int(1)? = state.value("journal_boundary") {
-                hasBoundaryMarker = true
-            } else {
-                hasBoundaryMarker = false
-            }
-            if persistedState != nil && state.value("status")?.stringValue == "prepared" && !hasBoundaryMarker {
+            // Migration gate: this build NEVER persists "prepared" (its
+            // first write is "contacting", below), so any persisted
+            // "prepared" record is a foreign writer's — the helper's or
+            // old Android's — and cannot prove the contact POST never
+            // started: both persist "prepared" before login and advance
+            // only after the contact call returns (helper api106.py at
+            // pin 51dd5c0; SubmissionStateMachine.kt at 2bb9aa9). A marker
+            // such a record carries proves nothing either: the helper
+            // preserves unknown fields through a round-trip (manager's
+            // pinned-helper reproduction, app #751). Hold it, whatever it
+            // carries. No municipal case can exist (CreateCase is never
+            // posted before "creating" is persisted); recovery is a
+            // deliberate new report, never an automatic resubmit.
+            if persistedState != nil && state.value("status")?.stringValue == "prepared" {
                 throw MunicipalError.reviewNeeded("This saved state predates the durable submission boundary; its contact registration may already have run. No municipal case was created. Inspect the state; a fresh report is the safe continuation.")
             }
-            // Stamp every state this build writes: the marker asserts the
-            // writer persists "contacting" before the contact POST, so a
-            // marked "prepared" state is provably pre-mutation and may
-            // retry freely. snake_case and additive, so readers tolerate
-            // the field — but that is NOT cross-reader safety: an older
-            // Android or helper ignores the marker and would still replay
-            // a marked "prepared" state its own unsafe way. The guarantee
-            // covers only readers that enforce it; cross-reader replay
-            // protection is the app owner's #751 scope.
-            state = state.setting("journal_boundary", .int(1))
             state = state.setting("photo_sha256", .string(actualDigest))
-            if state.value("status")?.stringValue == "prepared" {
-                try store.write(state)
-            }
             let token = try await client.login()
             if state.value("status")?.stringValue == "prepared" {
                 // The helper's contact dict carries the token into CreateCase.
                 //
-                    // The durable contacting boundary: persist the intent
-                // BEFORE the POST, so an interrupted run finds the
-                // mutation's outcome uncertain and holds (never silently
-                // retries it). A login failure in THIS build stays
-                // "prepared" with a saved photo identity — provably
-                // pre-mutation, because this build never reaches login
-                // without one — and retries freely. This is deliberately
-                // stricter than the Android v1 source, whose upsert
-                // uncertainty is retried from "prepared"; the app owner
-                // verified that as a real shared risk on both platforms.
-                //
-                // Reaching here with status "prepared" means either a
-                // fresh state or a boundary-marked one (provably
-                // pre-mutation): unmarked persisted states were refused
-                // above. The contacting boundary below is what makes
-                // that claim durable for every state this build writes.
+                // The durable contacting boundary: the FIRST state this
+                // build persists, immediately before the contact POST.
+                // An interrupted run then holds as "contacting" (never a
+                // silent retry); a login failure persists nothing and the
+                // next attempt starts fresh; and helper 0.6.0 refuses
+                // "contacting" as an unknown status (api106.py's status
+                // whitelist), so an old writer cannot launder this
+                // build's state back into a replayable "prepared".
                 state = state.setting("status", .string("contacting"))
                 try store.write(state)
                 contact = contact.setting("Token", .string(token))

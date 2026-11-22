@@ -64,9 +64,10 @@ final class SubmissionJournalTests: XCTestCase {
         let result = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
         guard case .submitted(let receipt) = result else { return XCTFail() }
         XCTAssertEqual(receipt.value("CaseNumberInCRM")?.stringValue, "2000-0000000")
-        // prepared -> contacting -> creating -> created -> attaching ->
-        // complete, each persisted before the next network call.
-        XCTAssertEqual(store.writes, ["prepared", "contacting", "creating", "created", "attaching", "complete"])
+        // contacting -> creating -> created -> attaching -> complete,
+        // each persisted before the next network call. This build never
+        // persists "prepared": its first write is "contacting".
+        XCTAssertEqual(store.writes, ["contacting", "creating", "created", "attaching", "complete"])
         XCTAssertEqual(MockMunicipalServer.recordedCount, 4)
         // "complete" short-circuits: no network, no state change.
         let again = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
@@ -168,14 +169,19 @@ final class SubmissionJournalTests: XCTestCase {
     // MARK: - Local failures stay local and fail closed
 
     func testFailedStatePersistenceAbortsBeforeNetwork() async throws {
+        // The first state write is "contacting", after login: a failed
+        // write must abort before the contact POST, so only the login
+        // (a non-mutating call) may have run.
+        MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
         let store = MemoryStore()
         store.writeError = MunicipalError.input("disk full (synthetic)")
         let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
         do {
             _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
-            XCTFail("failed receipt persistence must abort")
+            XCTFail("failed state persistence must abort")
         } catch {}
-        XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 1)
+        XCTAssertTrue(MockMunicipalServer.takeRecorded()?.url.absoluteString.hasSuffix("Login") ?? false)
     }
 
     func testPhotoBindingMismatchRefuses() async throws {
@@ -263,18 +269,17 @@ final class SubmissionJournalTests: XCTestCase {
         XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
     }
 
-    /// Migration gate: a PERSISTED legacy version-1 "prepared" state
-    /// without the journal-boundary marker is held, DIGEST-BEARING OR
-    /// NOT: helper and Android v1 persist "prepared" (with photo_sha256
-    /// when the caller supplied one) before login and advance only after
-    /// the contact call returns, so no field in such a record proves the
-    /// contact POST never started (helper api106.py at pin 51dd5c0;
-    /// app owner's counterevidence). Held before any network call,
-    /// pending the contact-upsert contract verification (app #747/#751).
-    func testLegacyPreparedWithoutBoundaryMarkerIsHeld() async throws {
-        // Unmarked (with and without a digest) and wrongly valued markers:
-        // only exactly journal_boundary == 1 proves the boundary.
-        let markers: [PyValue?] = [nil, .null, .string("1"), .int(2), .bool(true)]
+    /// Migration gate: this build never persists "prepared", so EVERY
+    /// persisted "prepared" record is a foreign writer's and is held,
+    /// whatever it carries: helper and Android v1 persist "prepared"
+    /// (with photo_sha256 when supplied) before login and advance only
+    /// after the contact call returns, so no field proves the contact
+    /// POST never started; a marker proves nothing either, because the
+    /// helper preserves unknown fields through a round-trip (manager's
+    /// pinned-helper reproduction against 5b198ef; app #751). Held
+    /// before any network call, with zero requests recorded.
+    func testPersistedPreparedIsHeldWhateverItCarries() async throws {
+        let markers: [PyValue?] = [nil, .null, .string("1"), .int(1), .int(2), .bool(true)]
         for marker in markers {
             for withDigest in [false, true] {
                 MockMunicipalServer.reset()
@@ -289,7 +294,7 @@ final class SubmissionJournalTests: XCTestCase {
                 let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
                 do {
                     _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
-                    XCTFail("a legacy prepared state must be held (marker: \(String(describing: marker)), digest: \(withDigest))")
+                    XCTFail("a persisted prepared state must be held (marker: \(String(describing: marker)), digest: \(withDigest))")
                 } catch let error as MunicipalError {
                     guard case .reviewNeeded(let message) = error else { return XCTFail("expected reviewNeeded, got \(error)") }
                     XCTAssertTrue(message.contains("contact registration may already have run"), message)
@@ -300,22 +305,37 @@ final class SubmissionJournalTests: XCTestCase {
         }
     }
 
-    /// A boundary-marked "prepared" state is provably pre-mutation: only
-    /// builds that persist "contacting" before the contact POST write the
-    /// marker, so the contact POST cannot have run. It retries freely.
-    func testBoundaryMarkedPreparedRetriesFreely() async throws {
-        enqueueHappyPath()
+    /// Regression for the manager's marker-laundering counterexample:
+    /// helper 0.6.0 (pin 51dd5c0) ran its submit() against a marked,
+    /// digest-bearing "prepared" state, timed out the contact response,
+    /// and persisted the state unchanged — the marker (and digest)
+    /// survived the old writer's round-trip, so marker presence cannot
+    /// prove provenance. The reader's resolution is not a marker rule
+    /// but this build's own writing rule: it never persists "prepared".
+    /// Feed the exact synthetic fixture from the reproduction here.
+    func testManagerRoundTripFixtureIsHeld() async throws {
+        // The reproduction's fixture shape, with this test jpeg's own
+        // digest in place of its synthetic bytes' digest (the manager's
+        // run used a matching digest; the point is the marker and the
+        // matching digest both survive an old writer's round-trip).
+        let fixture = """
+            {"version": 1, "status": "prepared", "file_name": "synthetic.jpg", \
+            "photo_sha256": "\(submissionPhotoDigest(jpeg))", "journal_boundary": 1}
+            """
+        let state = try PythonJson.loads(fixture)
         let store = MemoryStore()
-        store.state = .object([
-            ("version", .int(1)), ("status", .string("prepared")),
-            ("file_name", .string("synthetic.jpg")),
-            ("photo_sha256", .string(submissionPhotoDigest(jpeg))),
-            ("journal_boundary", .int(1)),
-        ])
+        store.state = state
         let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
-        let result = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
-        guard case .submitted = result else { return XCTFail() }
-        XCTAssertEqual(store.writes, ["prepared", "contacting", "creating", "created", "attaching", "complete"])
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("the round-tripped fixture state must be held")
+        } catch let error as MunicipalError {
+            guard case .reviewNeeded = error else { return XCTFail("expected reviewNeeded, got \(error)") }
+        }
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
+        // The state file is left exactly as found: the hold must not
+        // rewrite the foreign record.
+        XCTAssertEqual(store.writes, [])
     }
 
     func testUnsupportedOrMistypedVersionRefuses() async throws {
@@ -348,7 +368,9 @@ final class SubmissionJournalTests: XCTestCase {
         } catch let error as MunicipalError {
             guard case .api = error else { return XCTFail("expected api, got \(error)") }
         }
-        XCTAssertEqual(store.state?.value("status")?.stringValue, "prepared")
+        // A login failure persists nothing: this build's first write is
+        // "contacting", so the next attempt starts fresh.
+        XCTAssertNil(store.state)
         // Now the login succeeds but the contact upsert's answer is lost.
         MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
         MockMunicipalServer.enqueueError(URLError(.networkConnectionLost))
