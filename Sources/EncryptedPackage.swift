@@ -177,9 +177,27 @@ enum PackageTime {
             guard groups.range(at: index).location != NSNotFound else { return nil }
             return Int((value as NSString).substring(with: groups.range(at: index)))
         }
-        guard let month = part(2), let day = part(3), let hour = part(4), let minute = part(5) else { return false }
+        guard let year = part(1), let month = part(2), let day = part(3), let hour = part(4), let minute = part(5) else { return false }
         guard (1...12).contains(month), (1...31).contains(day), (0...23).contains(hour), (0...59).contains(minute) else { return false }
         if let second = part(6), !(0...59).contains(second) { return false }
+        // Real calendar dates only (leap years included): round-trip through the proleptic
+        // Gregorian calendar in UTC and require the same Y/M/D back.
+        var probe = DateComponents()
+        probe.calendar = Calendar(identifier: .gregorian)
+        probe.timeZone = TimeZone(identifier: "UTC")
+        probe.year = year; probe.month = month; probe.day = day
+        guard let date = probe.date else { return false }
+        let back = probe.calendar!.dateComponents([.year, .month, .day], from: date)
+        guard back.year == year, back.month == month, back.day == day else { return false }
+        // Offset zone range: real zones stay within +/-14:00.
+        if groups.range(at: 8).location != NSNotFound {
+            let zone = String((value as NSString).substring(with: groups.range(at: 8)))
+            if zone != "Z" {
+                let digits = zone.dropFirst().split(separator: ":").compactMap { Int($0) }
+                guard digits.count == 2, (0...14).contains(digits[0]), (0...59).contains(digits[1]),
+                      digits[0] < 14 || digits[1] == 0 else { return false }
+            }
+        }
         return true
     }
 }

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#endif
 
 /// Durable no-replay upload journal and mock-boundary transport (port of Android
 /// intake/FileUploadJournal.kt and intake/IntakeTransport.kt). The Android GitHubIntakePort is
@@ -61,6 +64,19 @@ final class FileUploadJournal: UploadJournal {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
+    /// Cross-instance/process coordination: an flock on a shared lock file, so two journal
+    /// instances on the same directory cannot interleave a check-and-reserve pair.
+    private func withExclusiveDirectoryAccess<T>(_ body: () throws -> T) throws -> T {
+        let lockURL = root.appendingPathComponent(".lock")
+        if !FileManager.default.fileExists(atPath: lockURL.path) {
+            FileManager.default.createFile(atPath: lockURL.path, contents: nil)
+        }
+        let handle = try FileHandle(forUpdating: lockURL)
+        flock(handle.fileDescriptor, LOCK_EX)
+        defer { flock(handle.fileDescriptor, LOCK_UN); try? handle.close() }
+        return try body()
+    }
+
     private func file(for id: String) throws -> URL {
         guard id.range(of: "^[a-zA-Z0-9_-]{1,80}$", options: .regularExpression) != nil else {
             throw PackageError.rejected("Bad package id")
@@ -71,25 +87,39 @@ final class FileUploadJournal: UploadJournal {
     func reserve(upload: SealedUpload) throws -> UploadCheckpoint {
         lock.lock()
         defer { lock.unlock() }
-        let target = try file(for: upload.id)
-        guard !FileManager.default.fileExists(atPath: target.path) else {
-            throw PackageError.rejected("Existing upload requires reconciliation")
-        }
-        // Global digest duplicates are blocked even under different package IDs.
-        for name in try FileManager.default.contentsOfDirectory(atPath: root.path) where name.hasSuffix(".json") {
-            let data = try Data(contentsOf: root.appendingPathComponent(name))
-            if let parsed = try? PythonJson.loads(String(decoding: data, as: UTF8.self)),
-               parsed.value("digest")?.stringValue == upload.digest {
+        return try withExclusiveDirectoryAccess {
+            let target = try file(for: upload.id)
+            guard !FileManager.default.fileExists(atPath: target.path) else {
                 throw PackageError.rejected("Existing upload requires reconciliation")
             }
+            // Global digest duplicates are blocked even under different package IDs.
+            for name in try FileManager.default.contentsOfDirectory(atPath: root.path) where name.hasSuffix(".json") {
+                let data = try Data(contentsOf: root.appendingPathComponent(name))
+                // Fail closed: an unreadable or malformed checkpoint could hide a digest,
+                // so no reservation may proceed past it.
+                guard let parsed = try? PythonJson.loads(String(decoding: data, as: UTF8.self)),
+                      let existing = parsed.value("digest")?.stringValue,
+                      existing.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else {
+                    throw PackageError.rejected("Existing upload requires reconciliation")
+                }
+                guard existing != upload.digest else {
+                    throw PackageError.rejected("Existing upload requires reconciliation")
+                }
+            }
+            let checkpoint = UploadCheckpoint(packageId: upload.id, digest: upload.digest, phase: .prepared)
+            try storeLocked(checkpoint: checkpoint)
+            return checkpoint
         }
-        let checkpoint = UploadCheckpoint(packageId: upload.id, digest: upload.digest, phase: .prepared)
-        try store(checkpoint: checkpoint)
-        return checkpoint
     }
 
     /// Atomic persist: write a sibling temp file, then replace. Failure stops writes.
     func store(checkpoint: UploadCheckpoint) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        try withExclusiveDirectoryAccess { try storeLocked(checkpoint: checkpoint) }
+    }
+
+    private func storeLocked(checkpoint: UploadCheckpoint) throws {
         let target = try file(for: checkpoint.packageId)
         let json = PythonJson.dumps(.object([
             ("package", .string(checkpoint.packageId)),

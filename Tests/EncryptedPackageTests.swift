@@ -193,6 +193,14 @@ final class EncryptedPackageTests: XCTestCase {
         // Offset-free EXIF wall times stay wall times.
         XCTAssertTrue(PackageTime.validPackageTime("2026-01-01T12:00:00"))
         XCTAssertTrue(PackageTime.validPackageTime("2026-01-01T12:00:00+02:00"))
+        // Calendar-real dates and real offset ranges only.
+        XCTAssertFalse(PackageTime.validPackageTime("2026-02-31T12:00:00Z"))
+        XCTAssertFalse(PackageTime.validPackageTime("2026-02-29T12:00:00Z"))
+        XCTAssertTrue(PackageTime.validPackageTime("2028-02-29T12:00:00Z"))
+        XCTAssertTrue(PackageTime.validPackageTime("2026-01-01T12:00:00+14:00"))
+        XCTAssertFalse(PackageTime.validPackageTime("2026-01-01T12:00:00+14:01"))
+        XCTAssertFalse(PackageTime.validPackageTime("2026-01-01T12:00:00+24:00"))
+        XCTAssertFalse(PackageTime.validPackageTime("2026-01-01T12:00:00+02:60"))
         XCTAssertFalse(PackageTime.validPackageTime("yesterday"))
         XCTAssertFalse(PackageTime.validPackageTime("2026-13-01T12:00:00Z"))
         // Editing the approved time changes the approval digest.
@@ -285,7 +293,7 @@ final class EncryptedPackageTests: XCTestCase {
 
     func testEveryWriteFaultStopsWithoutRetryOrCompletionMarker() throws {
         let upload = try sealed()
-        for fault in 0...upload.count {
+        for fault in 0...(upload.count + 1) {  // create + chunks + the completion marker write
             let journal = MemoryUploadJournal()
             let port = FaultyIntakePort(faultAt: fault)
             XCTAssertThrowsError(try IntakeUploader(port: port, journal: journal).send(upload: upload, approvedDigest: upload.approvalDigest)) { error in
@@ -320,6 +328,41 @@ final class EncryptedPackageTests: XCTestCase {
         let stored = try String(contentsOf: directory.appendingPathComponent("intake-checkpoints/\(upload.id).json"), encoding: .utf8)
         XCTAssertTrue(stored.contains("\"phase\":\"PREPARED\""))
         XCTAssertFalse(stored.contains(syntheticEmail))
+    }
+
+    func testMalformedCheckpointFailsClosedAndCannotHideADigest() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let journal = try FileUploadJournal(directory: directory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let checkpoints = directory.appendingPathComponent("intake-checkpoints")
+        // A corrupt checkpoint must refuse every later reservation, including a second ID
+        // for the same digest (it could be hiding exactly that digest).
+        try "not json".write(to: checkpoints.appendingPathComponent("corrupt.json"), atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try journal.reserve(upload: sealed()))
+        // A well-formed JSON checkpoint without a validated digest is equally unreadable.
+        try? FileManager.default.removeItem(at: checkpoints.appendingPathComponent("corrupt.json"))
+        try "{\"phase\":\"PREPARED\"}".write(to: checkpoints.appendingPathComponent("nodigest.json"), atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try journal.reserve(upload: sealed()))
+    }
+
+    func testConcurrentInstancesReserveExactlyOnce() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let first = try FileUploadJournal(directory: directory)
+        let second = try FileUploadJournal(directory: directory)
+        let upload = try sealed()
+        var results = [Bool](repeating: false, count: 2)
+        let queue = DispatchQueue(label: "synthetic-reserve", attributes: .concurrent)
+        let group = DispatchGroup()
+        for (index, journal) in [first, second].enumerated() {
+            group.enter()
+            queue.async {
+                results[index] = (try? journal.reserve(upload: upload)) != nil
+                group.leave()
+            }
+        }
+        group.wait()
+        XCTAssertEqual(results.filter { $0 }.count, 1)  // same ID+digest: exactly one reservation
     }
 }
 
