@@ -31,6 +31,12 @@ final class CategoryPickerUITests: XCTestCase {
     func testBlankQueryShowsRecentsAfterChoice() {
         let app = launch(["--preview-en"])
         openPicker(app)
+        // A blank query lists at most maxResults rows and off-screen List rows are not in the
+        // accessibility hierarchy; filter so the row is on screen on every runner.
+        let search = app.textFields["picker-search-input"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        search.typeText("מדרכה")
         let row = app.buttons["picker-row-1145"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
