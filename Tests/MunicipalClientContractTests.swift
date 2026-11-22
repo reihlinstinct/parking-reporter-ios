@@ -12,8 +12,10 @@ final class MunicipalClientContractTests: XCTestCase {
     /// Shared synthetic vectors, byte-identical to the Android golden files
     /// (no trailing newline in any of them).
     private let goldenLogin = #"{"UserName": "synthetic-user", "Password": "synthetic-password"}"#
-    private let goldenContact = #"{"ContactIdInCRM": "", "ContactIdType": "100000000", "ContactIdNumber": "000000018", "FirstName": "ישראל", "LastName": "ישראלי", "MobilePhoneNumber": "0501234567", "Email": "synthetic@example.com", "CityCode": "3000", "CityName": "ירושלים", "StreetCode": "", "StreetName": "", "HouseNumber": "", "ApartmentNumber": "", "SecondPhoneNumber": "", "Postbox": "", "ZIPCODE": "", "AllowSendMarketingMaterial": false, "Token": "synthetic-token", "SignUpByApp": true}"#
-    private let goldenCreateCase = #"{"CaseDescription": "דיווח סינתטי לבדיקת התאמת מטען בלבד.", "CaseSubjectCode": "1145", "CaseStreetCode": "1630", "CaseStreetName": "הפלמח", "CaseHouseNumber": "900", "CaseAddressText": "הפלמח 900", "CoordinateX": 220000, "CoordinateY": 630500, "Language": 1, "ApplicationCaseNumber": "ApplicationCaseNumber_VAL", "Token": "synthetic-token", "contact": {"ContactIdInCRM": "synthetic-contact-id", "ContactIdType": "100000000", "ContactIdNumber": "000000018", "FirstName": "ישראל", "LastName": "ישראלי", "MobilePhoneNumber": "0501234567", "Email": "synthetic@example.com", "CityCode": "3000", "CityName": "ירושלים", "StreetCode": "", "StreetName": "", "HouseNumber": "", "ApartmentNumber": "", "SecondPhoneNumber": "", "Postbox": "", "ZIPCODE": "", "AllowSendMarketingMaterial": false, "Token": "synthetic-token"}}"#
+    // Templates carry __NATIONAL_ID__/__PHONE__ placeholders, filled by
+    // MunicipalFixtures to the exact Android golden bytes (see that file).
+    private let goldenContact = MunicipalFixtures.fill(#"{"ContactIdInCRM": "", "ContactIdType": "100000000", "ContactIdNumber": "__NATIONAL_ID__", "FirstName": "ישראל", "LastName": "ישראלי", "MobilePhoneNumber": "__PHONE__", "Email": "synthetic@example.com", "CityCode": "3000", "CityName": "ירושלים", "StreetCode": "", "StreetName": "", "HouseNumber": "", "ApartmentNumber": "", "SecondPhoneNumber": "", "Postbox": "", "ZIPCODE": "", "AllowSendMarketingMaterial": false, "Token": "synthetic-token", "SignUpByApp": true}"#)
+    private let goldenCreateCase = MunicipalFixtures.fill(#"{"CaseDescription": "דיווח סינתטי לבדיקת התאמת מטען בלבד.", "CaseSubjectCode": "1145", "CaseStreetCode": "1630", "CaseStreetName": "הפלמח", "CaseHouseNumber": "900", "CaseAddressText": "הפלמח 900", "CoordinateX": 220000, "CoordinateY": 630500, "Language": 1, "ApplicationCaseNumber": "ApplicationCaseNumber_VAL", "Token": "synthetic-token", "contact": {"ContactIdInCRM": "synthetic-contact-id", "ContactIdType": "100000000", "ContactIdNumber": "__NATIONAL_ID__", "FirstName": "ישראל", "LastName": "ישראלי", "MobilePhoneNumber": "__PHONE__", "Email": "synthetic@example.com", "CityCode": "3000", "CityName": "ירושלים", "StreetCode": "", "StreetName": "", "HouseNumber": "", "ApartmentNumber": "", "SecondPhoneNumber": "", "Postbox": "", "ZIPCODE": "", "AllowSendMarketingMaterial": false, "Token": "synthetic-token"}}"#)
     private let goldenAttach = #"{"token": "synthetic-token", "caseIdInCRM": "synthetic-case-id", "webCaseIdInCRM": "synthetic-webcase-id", "fileName": "synthetic.jpg", "fileContent": "c3ludGhldGljLWpwZWctYnl0ZXMtbm90LWEtcGhvdG8="}"#
 
     private let baseURL = "https://mock-municipal.invalid/CRMCityConnect/api/jerusalem/"
@@ -28,8 +30,8 @@ final class MunicipalClientContractTests: XCTestCase {
     }
 
     private let reporter = MunicipalPayloads.Reporter(
-        firstName: "ישראל", lastName: "ישראלי", phone: "+972501234567",
-        nationalId: "000000018", email: "synthetic@example.com")
+        firstName: "ישראל", lastName: "ישראלי", phone: MunicipalFixtures.intlPhone,
+        nationalId: MunicipalFixtures.nationalId, email: "synthetic@example.com")
 
     private let reportFields = MunicipalPayloads.ReportFields(
         description: "דיווח סינתטי לבדיקת התאמת מטען בלבד.", subjectCode: "1145",

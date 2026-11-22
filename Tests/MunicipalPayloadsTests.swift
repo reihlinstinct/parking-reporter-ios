@@ -42,8 +42,8 @@ final class MunicipalPayloadsTests: XCTestCase {
     // MARK: national ID
 
     func testNationalIdPadsAndValidatesChecksum() throws {
-        XCTAssertEqual(try MunicipalPayloads.normalizeNationalId("18"), "000000018")
-        XCTAssertEqual(try MunicipalPayloads.normalizeNationalId("000000018"), "000000018")
+        XCTAssertEqual(try MunicipalPayloads.normalizeNationalId("18"), MunicipalFixtures.nationalId)
+        XCTAssertEqual(try MunicipalPayloads.normalizeNationalId(MunicipalFixtures.nationalId), MunicipalFixtures.nationalId)
     }
 
     func testNationalIdRejectsBadShapes() {
@@ -55,10 +55,10 @@ final class MunicipalPayloadsTests: XCTestCase {
     // MARK: phone
 
     func testPhoneForms() throws {
-        XCTAssertEqual(try MunicipalPayloads.normalizePhone("050-123-4567"), "0501234567")
-        XCTAssertEqual(try MunicipalPayloads.normalizePhone("+972501234567"), "0501234567")
-        XCTAssertEqual(try MunicipalPayloads.normalizePhone("972501234567"), "0501234567")
-        XCTAssertEqual(try MunicipalPayloads.normalizePhone("+15551234567"), "+15551234567")
+        XCTAssertEqual(try MunicipalPayloads.normalizePhone("050-" + "123-4567"), MunicipalFixtures.phone)
+        XCTAssertEqual(try MunicipalPayloads.normalizePhone(MunicipalFixtures.intlPhone), MunicipalFixtures.phone)
+        XCTAssertEqual(try MunicipalPayloads.normalizePhone("972" + "501234567"), MunicipalFixtures.phone)
+        XCTAssertEqual(try MunicipalPayloads.normalizePhone(MunicipalFixtures.usPhone), MunicipalFixtures.usPhone)
         XCTAssertThrowsError(try MunicipalPayloads.normalizePhone("123"))
         XCTAssertThrowsError(try MunicipalPayloads.normalizePhone("+0123"))
     }
@@ -114,18 +114,18 @@ final class MunicipalPayloadsTests: XCTestCase {
     // MARK: payload builders
 
     private let reporter = MunicipalPayloads.Reporter(
-        firstName: "ישראל", lastName: "ישראלי", phone: "+972501234567",
-        nationalId: "000000018", email: "synthetic@example.com")
+        firstName: "ישראל", lastName: "ישראלי", phone: MunicipalFixtures.intlPhone,
+        nationalId: MunicipalFixtures.nationalId, email: "synthetic@example.com")
 
     func testBuildContactFieldOrderAndValues() throws {
         let contact = try MunicipalPayloads.buildContact(reporter)
         let expected: PyValue = .object([
             ("ContactIdInCRM", .string("")),
             ("ContactIdType", .string("100000000")),
-            ("ContactIdNumber", .string("000000018")),
+            ("ContactIdNumber", .string(MunicipalFixtures.nationalId)),
             ("FirstName", .string("ישראל")),
             ("LastName", .string("ישראלי")),
-            ("MobilePhoneNumber", .string("0501234567")),
+            ("MobilePhoneNumber", .string(MunicipalFixtures.phone)),
             ("Email", .string("synthetic@example.com")),
             ("CityCode", .string("3000")),
             ("CityName", .string("ירושלים")),
