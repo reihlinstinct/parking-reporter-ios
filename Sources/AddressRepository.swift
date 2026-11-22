@@ -36,8 +36,9 @@ final class AddressRepository {
         }
         // Like Android's noBackupFilesDir: caches never enter a device backup.
         var values = URLResourceValues()
-        values.isExcludedFromBackupKey = true
-        try? directory.setResourceValues(values)
+        values.isExcludedFromBackup = true
+        var cacheDirectory = directory
+        try? cacheDirectory.setResourceValues(values)
     }
 
     /// Bundled pinned index bytes of the shipped app.
