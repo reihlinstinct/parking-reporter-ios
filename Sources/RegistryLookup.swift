@@ -142,7 +142,7 @@ struct VehicleRecord: Equatable, CustomStringConvertible {
     }
 }
 
-enum LookupErrorKind: Equatable {
+enum LookupErrorKind: Error, Equatable {
     /// Input is not a 7–8 digit plate. No request was made.
     case invalidPlate
     /// The client-side rate limit denied the request. No request was made.
