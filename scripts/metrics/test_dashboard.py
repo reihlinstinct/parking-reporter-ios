@@ -93,8 +93,34 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn('pull_request_target', workflow)
         self.assertNotIn('secrets.', workflow)
         self.assertIn('timeout-minutes: 3', workflow)
+        allowed = '["workflow_dispatch","schedule","workflow_run"]' if root.name == 'android' else '["push","workflow_dispatch","schedule"]'
+        # Directory names vary in CI; derive platform from the checked workflow command.
+        if '--platform android' in workflow:
+            allowed = '["workflow_dispatch","schedule","workflow_run"]'
+        else:
+            allowed = '["push","workflow_dispatch","schedule"]'
+        self.assertIn("contains(fromJSON('" + allowed + "'), github.event_name)", workflow)
         self.assertNotIn('issues:\n', workflow)
         self.assertNotIn('head_sha }}', workflow)
+
+    def test_executable_publication_policy(self):
+        repo = 'reihlinstinct/parking-reporter-app'
+        base = {'repository':{'full_name':repo, 'private':False}}
+        main = 'refs/heads/main'
+        self.assertTrue(d.publication_allowed('android', repo, 'schedule', main, base))
+        self.assertTrue(d.publication_allowed('ios', repo, 'push', main, base))
+        for event in ('pull_request', 'pull_request_target', 'issues', 'unknown', 'push'):
+            self.assertFalse(d.publication_allowed('android', repo, event, main, base))
+        for ref in ('refs/heads/feature', 'refs/pull/1/merge', '', 'refs/tags/v1'):
+            self.assertFalse(d.publication_allowed('android', repo, 'workflow_dispatch', ref, base))
+        for source in ({}, {'full_name':'other/repo','private':False}, {'full_name':repo,'private':True}):
+            self.assertFalse(d.publication_allowed('android', repo, 'schedule', main, {'repository':source}))
+        event = dict(base, workflow_run={'conclusion':'success', 'event':'push', 'head_branch':'main', 'head_repository':{'full_name':repo}})
+        self.assertTrue(d.publication_allowed('android', repo, 'workflow_run', main, event))
+        for key,value in [('conclusion','failure'), ('event','pull_request'), ('head_branch','feature'), ('head_repository',{'full_name':'fork/repo'})]:
+            broken = dict(event, workflow_run=dict(event['workflow_run'], **{key:value}))
+            self.assertFalse(d.publication_allowed('android', repo, 'workflow_run', main, broken))
+        self.assertFalse(d.publication_allowed('ios', repo, 'workflow_run', main, event))
 
     def test_new_write_baseline_is_one_exact_finding(self):
         import json

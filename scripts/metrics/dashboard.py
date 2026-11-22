@@ -277,6 +277,22 @@ def publish(repo, token, data, svg):
     return commit['html_url']
 
 
+def publication_allowed(platform, repository, event_name, ref, event):
+    """Defense in depth behind the workflow's event/ref permission boundary."""
+    allowed = {'workflow_dispatch', 'schedule', 'workflow_run'} if platform == 'android' else {'push', 'workflow_dispatch', 'schedule'}
+    if event_name not in allowed or ref != 'refs/heads/main':
+        return False
+    source = event.get('repository', {})
+    if source.get('full_name') != repository or source.get('private') is not False:
+        return False
+    if event_name == 'workflow_run':
+        run = event.get('workflow_run', {})
+        return (run.get('conclusion') == 'success' and run.get('event') in {'push', 'workflow_dispatch', 'schedule'}
+                and run.get('head_branch') == 'main'
+                and run.get('head_repository', {}).get('full_name') == repository)
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo', required=True, choices=['reihlinstinct/parking-reporter-app', 'reihlinstinct/parking-reporter-ios'])
@@ -287,6 +303,11 @@ def main():
     expected = 'android' if args.repo.endswith('-app') else 'ios'
     if args.platform != expected:
         parser.error('Repository/platform mismatch')
+    if args.publish:
+        event_path = os.environ.get('GITHUB_EVENT_PATH')
+        event = json.loads(Path(event_path).read_text()) if event_path else {}
+        if not publication_allowed(args.platform, args.repo, os.environ.get('GITHUB_EVENT_NAME'), os.environ.get('GITHUB_REF'), event):
+            parser.error('Publication requires an allowed public-repository main event')
     token = os.environ.get('GITHUB_TOKEN')
     old = previous(args.repo, token)
     data = measure(args.repo, args.platform, token, old)

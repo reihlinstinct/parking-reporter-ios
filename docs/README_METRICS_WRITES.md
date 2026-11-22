@@ -22,8 +22,9 @@ branch-protection change is introduced. The job uses its ephemeral GitHub token.
 
 ## Trusted execution and events
 
-Publication refuses pull-request events, private repositories and non-main
-workflow refs. Checkout explicitly selects `main`, fetches complete ancestry,
+Publication uses an explicit event allowlist and refuses pull-request events,
+unknown events, private repositories and non-main workflow refs. The command
+rechecks the same policy against runtime event metadata before publishing. Checkout explicitly selects `main`, fetches complete ancestry,
 and disables persistent credentials. No PR head or artifact supplies executable
 code. A pull request can run the read-only tests but cannot enter `publish`.
 
@@ -52,7 +53,9 @@ changes; per-issue event runners are deliberately absent.
 `job-write`, `publish`, `contents: write`. No existing entry changes. The guard
 still rejects broader, top-level, renamed-job and additional write findings.
 
-Collector tests check the exact exception, main-ref condition and trusted
+Collector tests exercise executable policy tables rejecting unknown/PR events,
+non-main refs, wrong repositories, private repositories and invalid workflow runs.
+They also check the exact exception, main-ref condition and trusted
 checkout, absence of PR-target/secret wiring, bounded jobs, and the publisher's
 actual two-file tree/non-force data-branch update calls. Existing security guard
 unit tests and the unchanged guard remain part of normal CI qualification.
