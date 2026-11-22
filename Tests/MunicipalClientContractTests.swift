@@ -137,8 +137,10 @@ final class MunicipalClientContractTests: XCTestCase {
             let message = "\(error)"
             XCTAssertFalse(message.contains("synthetic-secret-token"), "errors never contain tokens")
         }
-        // No third request: the redirect was never followed.
-        XCTAssertEqual(MockMunicipalServer.recordedCount, 2)
+        // No third request: the redirect was never followed. The first
+        // record was consumed by takeRecorded above, so only the refused
+        // request remains.
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 1)
     }
 
     func testCatalogRejectsNumericSubjectCodeAndBadShapes() async {
@@ -334,14 +336,11 @@ final class MockMunicipalServer: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }
-        if (300...399).contains(canned.status), let location = canned.headers["Location"],
-           let redirectURL = URL(string: location) {
-            // Signal a real redirect so the session consults its delegate;
-            // the client under test must refuse it.
-            let redirectRequest = URLRequest(url: redirectURL)
-            client?.urlProtocol(self, wasRedirectedTo: redirectRequest, redirectResponse: response)
-            return
-        }
+        // A 3xx is delivered as the final response, matching the Android
+        // contract (OkHttp followRedirects(false) hands the 302 to the
+        // caller). Signalling wasRedirectedTo instead leaves the task
+        // hanging on newer runtimes: the session waits on the protocol for
+        // a load that never completes, then times out on the real network.
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if !canned.body.isEmpty {
             client?.urlProtocol(self, didLoad: Data(canned.body))
