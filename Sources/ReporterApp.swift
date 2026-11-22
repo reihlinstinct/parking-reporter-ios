@@ -89,6 +89,10 @@ struct ContentView: View {
             draft.select(value, screenPlate: plate)
             if !value.requiresPlate { plate = ""; editing = false }
             else { editing = plate.isEmpty || recognition.needsCorrection }
+            // Legacy-category path: apply the mapped template like the municipal
+            // picker does, or the description stays empty until a fact changes.
+            if !userEditedDescription { draft.description = "" }
+            reapplyTemplate()
         }
         .onChange(of: plate) { draft.correctPlate($0); reapplyTemplate() }
         .onChange(of: location) { draft.location = $0; reapplyTemplate() }
