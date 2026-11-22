@@ -75,6 +75,42 @@ final class SubmissionJournalTests: XCTestCase {
         XCTAssertEqual(MockMunicipalServer.recordedCount, 4)
     }
 
+    /// Regression for Pally review 6011506272: the fresh CreateCase
+    /// response passes the same fail-closed pair validator as persisted
+    /// admission. A both-zero or blank/newline pair is never persisted as
+    /// created or attached; because CreateCase may have succeeded
+    /// server-side, the state holds as an uncertain "creating", which any
+    /// later attempt refuses (never an automatic second case).
+    func testInvalidFreshCasePairIsHeldNotAttached() async throws {
+        for (name, ids) in [
+            ("both zero", #""CaseIdInCRM":"0","WebCaseIdInCRM":"0""#),
+            ("space-only web id", #""CaseIdInCRM":"synthetic-case-id","WebCaseIdInCRM":"  ""#),
+            ("newline-only CRM id", #""CaseIdInCRM":"\n","WebCaseIdInCRM":"synthetic-webcase-id""#),
+        ] {
+            MockMunicipalServer.reset()
+            MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
+            MockMunicipalServer.enqueue(#"{"Success":true,"ContactIdInCRM":"synthetic-contact-id"}"#)
+            MockMunicipalServer.enqueue("{\"Success\":true,\(ids)}")
+            let store = MemoryStore()
+            let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+            do {
+                _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+                XCTFail("\(name): an invalid pair must be held, not attached")
+            } catch let error as MunicipalError {
+                guard case .reviewNeeded(let message) = error else { return XCTFail("\(name): expected reviewNeeded, got \(error)") }
+                XCTAssertTrue(message.contains("uncertain"), "\(name): \(message)")
+            }
+            // Held as an uncertain creation; no attachment was attempted.
+            XCTAssertEqual(store.state?.value("status")?.stringValue, "creating", name)
+            var endpoints: [String] = []
+            while let recorded = MockMunicipalServer.takeRecorded() {
+                endpoints.append(recorded.url.absoluteString)
+            }
+            XCTAssertEqual(endpoints.filter { $0.hasSuffix("CreateCase") }.count, 1, name)
+            XCTAssertEqual(endpoints.filter { $0.hasSuffix("AddFileToCase") }.count, 0, name)
+        }
+    }
+
     func testMissingNumericCaseNumberIsNotRejection() async throws {
         enqueueHappyPath(caseNumber: nil)
         let store = MemoryStore()
@@ -329,6 +365,9 @@ final class SubmissionJournalTests: XCTestCase {
             // durable "attaching" write ran before the attach guard refused.
             ("created with CRM id but no web id", .object([("version", .int(1)), ("status", .string("created")), ("file_name", .string("synthetic.jpg")), ("photo_sha256", .string(digest)), ("case", .object([("CaseIdInCRM", .string("synthetic-case-id"))]))])),
             ("attaching with CRM id but no web id", .object([("version", .int(1)), ("status", .string("attaching")), ("file_name", .string("synthetic.jpg")), ("photo_sha256", .string(digest)), ("case", .object([("CaseIdInCRM", .string("synthetic-case-id"))]))])),
+            // Newline-only identifiers are not a usable pair either.
+            ("created with newline-only CRM id", .object([("version", .int(1)), ("status", .string("created")), ("file_name", .string("synthetic.jpg")), ("photo_sha256", .string(digest)), ("case", .object([("CaseIdInCRM", .string("\n")), ("WebCaseIdInCRM", .string("synthetic-webcase-id"))]))])),
+            ("attaching with newline-only web id", .object([("version", .int(1)), ("status", .string("attaching")), ("file_name", .string("synthetic.jpg")), ("photo_sha256", .string(digest)), ("case", .object([("CaseIdInCRM", .string("synthetic-case-id")), ("WebCaseIdInCRM", .string("\n"))]))])),
         ]
         for (name, corrupt) in cases {
             MockMunicipalServer.reset()
@@ -554,6 +593,13 @@ final class SubmissionJournalTests: XCTestCase {
         ])))
         XCTAssertThrowsError(try MunicipalCaseReference.requireAttachable(.object([
             ("CaseIdInCRM", .string("12345")), ("WebCaseIdInCRM", .string("  ")),
+        ])))
+        // Newline-only identifiers are blank, not usable.
+        XCTAssertThrowsError(try MunicipalCaseReference.requireAttachable(.object([
+            ("CaseIdInCRM", .string("\n")), ("WebCaseIdInCRM", .string("12345")),
+        ])))
+        XCTAssertThrowsError(try MunicipalCaseReference.requireAttachable(.object([
+            ("CaseIdInCRM", .string("\n")), ("WebCaseIdInCRM", .string(" \n ")),
         ])))
     }
 

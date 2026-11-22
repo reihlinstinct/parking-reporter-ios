@@ -249,12 +249,19 @@ final class SubmissionStateMachine {
                 try store.write(state)
                 do {
                     let response = try await client.createCase(token: token, contact: contact, report: report)
-                    guard let caseId = response.value("CaseIdInCRM")?.stringValue, !caseId.isEmpty,
-                          let webCaseId = response.value("WebCaseIdInCRM")?.stringValue, !webCaseId.isEmpty else {
+                    guard let pair = try? MunicipalCaseReference.requireAttachable(response) else {
                         // A missing numeric case number is never a rejection,
-                        // but a missing case reference is a failed receipt.
+                        // but a missing or unusable case reference is a failed
+                        // receipt. The fresh response passes the same
+                        // fail-closed pair validator as persisted-state
+                        // admission, before the receipt is ever persisted or
+                        // attached. CreateCase may still have succeeded
+                        // server-side, so the catch below holds this as an
+                        // uncertain creation, never a replay.
                         throw MunicipalError.api("Missing case reference.")
                     }
+                    let caseId = pair.crm
+                    let webCaseId = pair.web
                     var receipt: [(String, PyValue)] = [
                         ("CaseIdInCRM", .string(caseId)),
                         ("WebCaseIdInCRM", .string(webCaseId)),
@@ -308,15 +315,17 @@ enum MunicipalCaseReference {
     static func requireAttachable(_ receipt: PyValue) throws -> (crm: String, web: String) {
         // Both identifiers are required: the attach route sends the exact
         // pair, so a missing or blank field can never pass admission and
-        // fail later, after login and a durable "attaching" write.
+        // fail later, after login and a durable "attaching" write. Blank
+        // means whitespace OR newlines: CharacterSet.whitespaces alone
+        // would admit a newline-only identifier.
         guard let crmValue = receipt.value("CaseIdInCRM")?.stringValue,
               let webValue = receipt.value("WebCaseIdInCRM")?.stringValue,
-              !crmValue.trimmingCharacters(in: .whitespaces).isEmpty,
-              !webValue.trimmingCharacters(in: .whitespaces).isEmpty else {
+              !crmValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !webValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw MunicipalError.input("Missing case reference.")
         }
         func usable(_ value: String) -> Bool {
-            !value.trimmingCharacters(in: CharacterSet(charactersIn: "0- ")).isEmpty
+            !value.trimmingCharacters(in: CharacterSet(charactersIn: "0-").union(.whitespacesAndNewlines)).isEmpty
         }
         guard usable(crmValue) || usable(webValue) else {
             throw MunicipalError.input("Missing case reference.")
