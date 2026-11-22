@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 @testable import ParkingReporter
 
 /// Tests for the read-only registry status port. All values are synthetic;
@@ -13,6 +14,11 @@ final class RegistryLookupTests: XCTestCase {
     }
 
     private let mockBase = "https://mock-municipal.invalid"
+
+    private func fallbackCache(directory: URL, now: @escaping () -> Date) -> RegistryFallbackCache {
+        RegistryFallbackCache(directory: directory, now: now,
+            filenameKey: { SymmetricKey(data: Data(repeating: 0x41, count: 32)) })
+    }
 
     private func vehicleClient(clock: MutableClock, interval: Int64 = 0) throws -> VehicleRegistryClient {
         VehicleRegistryClient(
@@ -286,7 +292,7 @@ final class RegistryLookupTests: XCTestCase {
     func testFallbackCacheRoundtrip() throws {
         var now = Date(timeIntervalSince1970: 1_769_000_000)
         let dir = try tempDirectory()
-        let cache = RegistryFallbackCache(directory: dir, now: { now })
+        let cache = fallbackCache(directory: dir, now: { now })
         let plate = PlateNumber.parse("1234567")!
         cache.put(plate, tag: tagResult, vehicle: vehicleResult(), checkedAt: now)
         let cached = try XCTUnwrap(cache.get(plate))
@@ -308,7 +314,7 @@ final class RegistryLookupTests: XCTestCase {
 
     func testFallbackCacheLicenceBoundExpiry() throws {
         var now = Date(timeIntervalSince1970: 1_769_000_000)
-        let cache = RegistryFallbackCache(directory: try tempDirectory(), now: { now })
+        let cache = fallbackCache(directory: try tempDirectory(), now: { now })
         let plate = PlateNumber.parse("1234567")!
         // Licence ends before the 7-day cap: the licence date bounds expiry.
         cache.put(plate, tag: tagResult, vehicle: vehicleResult(until: "2026-02-01"), checkedAt: now)
@@ -321,7 +327,7 @@ final class RegistryLookupTests: XCTestCase {
 
     func testFallbackCacheNeverPersistsErrors() throws {
         let now = Date(timeIntervalSince1970: 1_769_000_000)
-        let cache = RegistryFallbackCache(directory: try tempDirectory(), now: { now })
+        let cache = fallbackCache(directory: try tempDirectory(), now: { now })
         let plate = PlateNumber.parse("1234567")!
         // Errors are never persisted as negative answers.
         cache.put(plate, tag: .error(.network), vehicle: vehicleResult(), checkedAt: now)
@@ -335,7 +341,7 @@ final class RegistryLookupTests: XCTestCase {
     func testFallbackCacheFailClosedOnMissingInactiveFlag() throws {
         let now = Date(timeIntervalSince1970: 1_769_000_000)
         let dir = try tempDirectory()
-        let cache = RegistryFallbackCache(directory: dir, now: { now })
+        let cache = fallbackCache(directory: dir, now: { now })
         let plate = PlateNumber.parse("1234567")!
         cache.put(plate, tag: tagResult, vehicle: vehicleResult(), checkedAt: now)
         let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)
