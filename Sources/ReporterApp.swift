@@ -43,9 +43,19 @@ struct ContentView: View {
     @State private var review = false
     @State private var category: ReportCategory = .unknown
     @State private var draft = CategoryReviewDraft()
+    @State private var catalog: MunicipalSubjectCatalog?
+    @State private var subjectLabel = ""
+    @State private var subjectPath = ""
+    @State private var topicPicker = false
+    @State private var recents = RecentCategories()
+    @State private var templateState = TemplateSession.State()
+    @State private var templateNeedsReview = false
+    @State private var userEditedDescription = false
     @State private var location = ""
+    @State private var addressRepository: AddressRepository?
     @State private var reportTime = ""
     @State private var detailEditor: DetailField?
+    @State private var addressEditor = false
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
     @State private var privacy = false
     private let accent = AppTheme.accent
@@ -74,6 +84,17 @@ struct ContentView: View {
             _reportTime = State(initialValue: evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? "")
             _askPhotoLocation = State(initialValue: true)
         }
+        var seeded = CategoryReviewDraft()
+        seeded.select(category)
+        _draft = State(initialValue: seeded)
+        _catalog = State(initialValue: args.contains("--preview-no-catalog") ? nil : try? MunicipalSubjectCatalog.bundled())
+        _addressRepository = State(initialValue: Self.makeRepository(preview: demo))
+    }
+    private static func makeRepository(preview: Bool) -> AddressRepository? {
+        guard let indexData = try? AddressRepository.bundledIndexData(),
+              let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+                .appendingPathComponent("address-cache", isDirectory: true) else { return nil }
+        return try? AddressRepository(directory: dir, indexData: indexData, fetcher: AddressRepository.liveFetcher())
     }
     var body: some View {
         NavigationView {
@@ -106,27 +127,62 @@ struct ContentView: View {
                 Text(language.text("זהו המיקום שבתמונה, לא מיקומכם הנוכחי. אפשר לדלג ולהזין את מיקום הדיווח בעצמכם.", "Location comes from the photo, not your current position. You can skip it and enter the report location yourself."))
             }
             .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
+            .sheet(isPresented: $topicPicker) {
+                if let catalog = catalog {
+                    CategoryPickerView(language: language, topics: catalog.subjects,
+                                       selectedCode: draft.municipalSubjectCode, recentCodes: recents.recents(),
+                                       ranker: LocalTopicRanker(aliases: TopicAliases.bundled()),
+                                       choose: { row in chooseSubject(row) }, dismiss: { topicPicker = false })
+                        .onAppear { retireSubjectIfRemoved() }
+                } else {
+                    CategoryPickerUnavailableView(language: language, dismiss: { topicPicker = false })
+                }
+            }
+            .sheet(isPresented: $addressEditor) {
+                AddressEditorView(language: language, photoLatitude: nil, photoLongitude: nil,
+                                  capturedAtIso: reportTime.isEmpty ? nil : reportTime,
+                                  addressDataAvailable: addressRepository != nil,
+                                  lookup: { street, house in
+                                      guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
+                                      return try repository.loadForStreets([street]).findConfirmedAddress(street: street, house: house)
+                                  },
+                                  crossingLookup: { streetA, streetB in
+                                      guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
+                                      return try repository.loadForStreets([streetA, streetB]).findIntersectionAddress(streetA: streetA, streetB: streetB)
+                                  },
+                                  suggest: { text in
+                                      // Repository-level suggestions: the pinned index picks the shards.
+                                      (try? addressRepository?.suggestStreets(text)) ?? []
+                                  },
+                                  apply: { model in
+                                      if model.hasConfirmedCoordinates {
+                                          location = model.address
+                                          draft.confirmedLatitude = model.confirmedLatitude
+                                          draft.confirmedLongitude = model.confirmedLongitude
+                                      }
+                                  },
+                                  dismiss: { addressEditor = false })
+            }
             .sheet(item: $detailEditor) { field in
                 NavigationView {
                     Form {
-                        if field == .category {
-                            Picker(language.text("סוג דיווח", "Category"), selection: $category) {
-                                ForEach(ReportCategory.allCases) { value in Text(value.title(language)).tag(value) }
-                            }
-                        }
-                        if field == .location { TextField(language.text("מיקום", "Location"), text: $location) }
                         if field == .time { TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime) }
                     }.navigationTitle(language.text("עריכת פרט", "Edit detail")).toolbar { Button(language.text("סיום", "Done")) { detailEditor = nil } }
                 }.environment(\.layoutDirection, language.direction)
             }
         }.navigationViewStyle(.stack).accentColor(accent).environment(\.layoutDirection, language.direction)
         .onChange(of: category) { value in
+            guard value != .unknown else { return }
             draft.select(value, screenPlate: plate)
             if !value.requiresPlate { plate = ""; editing = false }
             else { editing = plate.isEmpty || recognition.needsCorrection }
+            // Legacy-category path: apply the mapped template like the municipal
+            // picker does, or the description stays empty until a fact changes.
+            if !userEditedDescription { draft.clearUntouchedDescription() }
+            reapplyTemplate()
         }
-        .onChange(of: plate) { draft.correctPlate($0) }
-        .onChange(of: location) { draft.location = $0 }
+        .onChange(of: plate) { draft.correctPlate($0); reapplyTemplate() }
+        .onChange(of: location) { draft.location = $0; reapplyTemplate() }
         .onChange(of: reportTime) { draft.confirmedTime = $0 }
         .onDisappear { permissionGeneration = UUID() }
     }
@@ -175,7 +231,7 @@ struct ContentView: View {
                             ? language.text("ה-JPEG נבדק", "JPEG reviewed")
                             : language.text("בדיקת JPEG לשליחה", "Review outgoing JPEG")) { showOutgoingReview = true }.frame(minHeight:44)
                     }
-                    if image != nil && category.requiresPlate {
+                    if image != nil && draft.needsPlate {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 10) {
                                 Image(systemName: editing ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").foregroundColor(editing ? .orange : accent)
@@ -195,7 +251,7 @@ struct ContentView: View {
                     if busy { ProgressView(language.text("מזהה טקסט במכשיר...", "Reading text locally...")) }
                     if !status.isEmpty { Text(status).font(.footnote).foregroundColor(.secondary) }
                     VStack(spacing: 0) {
-                        detailRow(language.text("סוג דיווח", "Category"), value: category == .unknown ? "" : category.title(language), field: .category)
+                        detailRow(language.text("סוג דיווח", "Category"), value: categoryValue, field: .category)
                         Divider()
                         detailRow(language.text("מיקום", "Location"), value: location, field: .location)
                         Divider()
@@ -209,6 +265,18 @@ struct ContentView: View {
                         }
                     }
                     Text(language.text("בדקו את סוג הדיווח, המיקום ומועד הצילום. נתוני התמונה הם הצעה, לא הוכחה לעבירה.", "Check the category, location and photo time. Photo metadata is a suggestion, not proof of an offence.")).font(.caption).foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(language.text("נוסח הדיווח", "Report text")).font(.caption).foregroundColor(.secondary)
+                        TextEditor(text: Binding(get: { draft.description }, set: { draft.applyUserEdit($0); userEditedDescription = true }))
+                            .frame(minHeight: 96)
+                            .padding(4)
+                            .background(Color(.secondarySystemGroupedBackground)).cornerRadius(10)
+                            .accessibilityIdentifier("report-text-editor")
+                        if templateNeedsReview {
+                            Text(language.text("הקטגוריה השתנתה אצל העירייה; הנוסח לא הוחלף.", "The category changed at the municipality; the text was not replaced."))
+                                .font(.caption).foregroundColor(.orange)
+                        }
+                    }
                     Button(language.text("צילום מחדש", "Retake photo")) { review = false }.frame(minHeight: 44)
                     Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
                 }.padding(16)
@@ -228,9 +296,9 @@ struct ContentView: View {
             }
             Spacer()
             if field == .category {
-                Menu {
-                    ForEach(ReportCategory.allCases) { value in Button(value.title(language)) { category = value } }
-                } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel(language.text("תיקון סוג דיווח", "Correct category"))
+                Button { topicPicker = true } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel(language.text("תיקון סוג דיווח", "Correct category")).accessibilityIdentifier("open-topic-picker")
+            } else if field == .location {
+                Button { addressEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title).accessibilityIdentifier("open-address-editor")
             } else {
                 Button { detailEditor = field } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title)
             }
@@ -253,6 +321,51 @@ struct ContentView: View {
         guard !busy else { return }
         permissionGeneration = UUID(); pickerGeneration = ticket; pickerDismissed = false
         picker = PhotoPickerSession(id: ticket, kind: kind)
+    }
+    // Deterministic template application: only facts actually present in the draft drive text.
+    // The session never overwrites a user-edited description.
+    private func reapplyTemplate() {
+        let topic = draft.subjectCode.flatMap { code in catalog?.byCode(code).first }
+            ?? category.municipalSubjectCode.flatMap { code in catalog?.byCode(code).first }
+        let result = TemplateSession.apply(topic, userMapping: [], facts: ReviewTemplateFacts.build(draft),
+                                           currentText: draft.description, state: templateState)
+        if result.text != draft.description {
+            draft.description = result.text
+            // The bundled templates are Hebrew, but the session can retain the user's words:
+            // stamp Hebrew only when the whole text is engine-owned. Mixed or retained text is
+            // unknown until language detection/confirmation ships (separately qualified future work).
+            draft.descriptionLanguage = result.engineOwnedText && !result.text.isEmpty ? ReviewLanguage.hebrew.rawValue : nil
+        }
+        templateState = result.state
+        templateNeedsReview = result.needsReview != nil
+    }
+    private var categoryValue: String {
+        if draft.subjectCode != nil { return subjectLabel.isEmpty ? (draft.subjectCode ?? "") : subjectLabel }
+        return category == .unknown ? "" : category.title(language)
+    }
+    // Picker selection: typed plate transition through the draft, recents recorded, no inference.
+    private func chooseSubject(_ row: CategoryPickerRow) {
+        guard let catalog = catalog else { topicPicker = false; return }
+        let requires = (try? MunicipalPlatePolicy.required(code: row.code, topics: catalog.subjects)) ?? false
+        category = .unknown
+        draft.selectSubject(code: row.code, requiresPlate: requires, screenPlate: plate)
+        subjectLabel = row.displayName
+        subjectPath = row.displayPath
+        recents.record(row.code)
+        if !requires { plate = ""; editing = false }
+        else { editing = plate.isEmpty || recognition.needsCorrection }
+        topicPicker = false
+        // Category change: text the user really typed stays for the session to freeze; text that
+        // only arrived with the draft is cleared so an old plate never reaches a no-plate category.
+        if !userEditedDescription { draft.clearUntouchedDescription() }
+        reapplyTemplate()
+    }
+    // A saved selection whose code left the catalog stays visible and unchanged; only its plate
+    // requirement turns dormant, mirroring MunicipalPlatePolicy's removed-code rule.
+    private func retireSubjectIfRemoved() {
+        guard let code = draft.subjectCode, let catalog = catalog,
+              catalog.subjects.allSatisfy({ $0.code != code }) else { return }
+        draft.subjectRemovedFromCatalog()
     }
     private func requestCamera() {
         guard !busy else { return }
@@ -303,6 +416,7 @@ struct ContentView: View {
                 storedOriginal = photo; previewEvidence = nil; image = preview
                 plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
                 status = ""; category = .unknown; draft = CategoryReviewDraft(); location = ""
+                subjectLabel = ""; subjectPath = ""; templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
                 reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
                 confirmedPhotoCoordinates = nil
                 needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
