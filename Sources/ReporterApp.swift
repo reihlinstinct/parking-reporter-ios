@@ -58,6 +58,8 @@ struct ContentView: View {
     @State private var location = ""
     @State private var addressRepository: AddressRepository?
     @State private var reportTime = ""
+    /// Photo capture time from the asset/camera, never user-editable: it gates the device-location read.
+    @State private var captureTime = ""
     @State private var detailEditor: DetailField?
     @State private var addressEditor = false
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
@@ -153,7 +155,7 @@ struct ContentView: View {
             }
             .sheet(isPresented: $addressEditor) {
                 AddressEditorView(language: language, photoLatitude: nil, photoLongitude: nil,
-                                  capturedAtIso: reportTime.isEmpty ? nil : reportTime,
+                                  capturedAtIso: captureTime.isEmpty ? nil : captureTime,
                                   addressDataAvailable: addressRepository != nil,
                                   lookup: { street, house in
                                       guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
@@ -472,6 +474,7 @@ struct ContentView: View {
         case .success(let value?): photo = value
         }
         busy = true
+
         let token = UUID(); revision = token
         DispatchQueue.global(qos: .userInitiated).async {
             let preview: UIImage
@@ -496,6 +499,8 @@ struct ContentView: View {
                 workflowReportID = UUID().uuidString; workflowExport = nil; workflowReview = nil
                 subjectLabel = ""; subjectPath = ""; templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
                 reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
+                // Non-editable freshness input: EXIF capture time from the retained original (unknown -> gate closed, like Android).
+                captureTime = photo.evidence.capturedWallTime ?? ""
                 confirmedPhotoCoordinates = nil
                 needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
                 if let previous = previous, previous.evidence.id != photo.evidence.id { discardImport(previous) }

@@ -44,6 +44,9 @@ struct AddressReviewModel: Equatable {
     }
 
     var hasConfirmedCoordinates: Bool { confirmedLatitude != nil && confirmedLongitude != nil }
+    /// Address entry stays available until an address is confirmed, independently of coordinates:
+    /// a device fix never supplies an address, so it must not close the manual path (Android parity).
+    var hasConfirmedAddress: Bool { !address.isEmpty }
 
     /// Returns a token for an async lookup. Only a result delivered with the current token may
     /// land; any text, category or report change invalidates older tokens.
@@ -116,13 +119,16 @@ struct AddressReviewModel: Equatable {
     }
 
     /// A device fix applies only to empty fields and never replaces confirmed coordinates.
+    /// It supplies no address, so the location stays flagged until an address is confirmed
+    /// (Android ReviewScreen.applyDeviceFix: -missing_gps +location_needs_confirmation).
     mutating func applyDeviceFix(_ fix: DeviceFix) {
         guard !hasConfirmedCoordinates else { return }
         deviceFix = fix
         confirmedLatitude = fix.latitude
         confirmedLongitude = fix.longitude
         confirmedSource = .device
-        warnings.subtract([.missingGps, .locationNeedsConfirmation])
+        warnings.subtract([.missingGps])
+        warnings.insert(.locationNeedsConfirmation)
     }
 
     func deniedLocationLeavesManualPath() -> Bool { !hasConfirmedCoordinates }
