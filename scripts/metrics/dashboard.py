@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only measurements and SVG rendering. Standard library only; never runs app code."""
+"""Read-only measurements and SVG rendering. Python standard library + pinned cloc; never runs app code."""
 import argparse
 import hashlib
 import html
@@ -36,18 +36,44 @@ def api(repo, path, token=None, data=None, method=None):
     return request('https://api.github.com/repos/' + repo + '/' + path, token, data, method)
 
 
-def source_counts():
-    """Tracked source files, nonblank physical lines INCLUDING comments. Not cloc."""
-    totals = {'application': 0, 'tests': 0}
-    for name in git('ls-files').splitlines():
-        path = Path(name)
-        if path.suffix not in SOURCE_EXT or not path.is_file():
+CLOC_URL = 'https://raw.githubusercontent.com/AlDanial/cloc/v2.08/cloc'
+CLOC_SHA256 = '0a551a86c7785880bcaa0fdfe6107c064abfbebc7cc26b7eaeac423fe2c0d49e'
+
+
+def cloc_path():
+    # Pin both the version and bytes. Do not execute a changed upstream download.
+    import tempfile
+    path = Path(tempfile.gettempdir()) / 'readme-metrics-cloc-2.08.pl'
+    if not path.exists():
+        with urllib.request.urlopen(CLOC_URL, timeout=30) as response:
+            blob = response.read(2_000_001)
+        if len(blob) > 2_000_000 or hashlib.sha256(blob).hexdigest() != CLOC_SHA256:
+            raise ValueError('Pinned cloc download mismatch')
+        path.write_bytes(blob)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != CLOC_SHA256:
+        raise ValueError('Cached cloc checksum mismatch')
+    return path
+
+
+def source_counts(platform):
+    """cloc 2.08, tracked production/app-test code only, matching the source report."""
+    import tempfile
+    production = ('app/src/main/',) if platform == 'android' else ('Sources/',)
+    tests = ('app/src/test/', 'app/src/androidTest/') if platform == 'android' else ('Tests/',)
+    suffixes = {'.kt', '.java'} if platform == 'android' else {'.swift'}
+    tracked = git('ls-files').splitlines()
+    totals = {}
+    cloc = cloc_path()
+    for key, prefixes in [('application', production), ('tests', tests)]:
+        names = [n for n in tracked if n.startswith(prefixes) and Path(n).suffix in suffixes]
+        if not names:
+            totals[key] = 0
             continue
-        if any(p in {'build', '.gradle', 'vendor', 'Pods', '.build'} for p in path.parts):
-            continue
-        test = any(p.lower() in {'test', 'tests', 'androidtest', 'uitests'} for p in path.parts)
-        lines = sum(bool(line.strip()) for line in path.read_text(encoding='utf-8').splitlines())
-        totals['tests' if test else 'application'] += lines
+        with tempfile.TemporaryDirectory() as directory:
+            listing = Path(directory) / 'files.txt'
+            listing.write_text('\n'.join(names) + '\n')
+            result = subprocess.check_output(['perl', str(cloc), '--json', '--quiet', '--list-file=' + str(listing)], text=True)
+        totals[key] = json.loads(result)['SUM']['code']
     return totals
 
 
@@ -116,9 +142,9 @@ def artifact_zip(repo, artifact, token):
 
 
 def android_coverage(repo, token):
-    runs = api(repo, 'actions/workflows/android.yml/runs?branch=main&event=push&status=success&per_page=20', token)
+    runs = api(repo, 'actions/workflows/android.yml/runs?branch=main&status=success&per_page=20', token)
     for run in runs['workflow_runs']:
-        if run['head_repository']['full_name'] != repo or run['head_branch'] != 'main' or run['event'] != 'push':
+        if run['head_repository']['full_name'] != repo or run['head_branch'] != 'main' or run['event'] not in {'push', 'workflow_dispatch'}:
             continue
         # Never attribute a fork, PR or future/non-integrated revision to main.
         if subprocess.run(['git', 'merge-base', '--is-ancestor', run['head_sha'], 'HEAD'], capture_output=True).returncode:
@@ -156,7 +182,7 @@ def previous(repo, token):
 def measure(repo, platform, token, old):
     revision = git('rev-parse', 'HEAD')
     now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-    source = source_counts()
+    source = source_counts(platform)
     issues = issue_counts(repo, token)
     coverage = android_coverage(repo, token) if platform == 'android' else None
     if coverage is None and platform == 'android':
@@ -168,7 +194,7 @@ def measure(repo, platform, token, old):
     else:
         history.append(point)
     return dict(schema=1, repository=repo, platform=platform, revision=revision, updated_at=now,
-                source=source, source_scope='Tracked Kotlin/Java/Swift/ObjC; nonblank physical lines INCLUDING comments; excludes build/vendor; not cloc',
+                source=source, source_scope=('cloc 2.08: app/src/main Kotlin/Java; tests app/src/test + androidTest' if platform == 'android' else 'cloc 2.08: Sources Swift; tests Tests Swift') + '; tracked code only; excludes comments/blank/data/debug/tools/config/docs',
                 issues=issues, coverage=coverage, history=history[-180:])
 
 
@@ -184,11 +210,11 @@ def render(data):
            text(28, 64, 'Main ' + data['revision'][:10] + ' | Snapshot ' + data['updated_at'].replace('T', ' ')),
            '<path d="M28 82H872" stroke="#eae9ea"/>',
            text(28, 112, 'Source size', 18, '#251f21', 600),
-           text(28, 145, format(data['source']['application'], ',') + ' app / support lines', 22, '#251f21', 600),
+           text(28, 145, format(data['source']['application'], ',') + ' production code lines', 22, '#251f21', 600),
            text(28, 170, format(data['source']['tests'], ',') + ' test lines'),
-           text(28, 194, 'Nonblank physical source lines, including comments. Not cloc.', 13),
-           text(28, 214, 'Tracked Kotlin / Java / Swift / ObjC. Build and vendor excluded.', 13),
-           text(28, 250, 'Source trend', 18, '#251f21', 600)]
+           text(28, 194, 'cloc 2.08: excludes blank lines and comment-only lines.', 13),
+           text(28, 214, ('app/src/main Kotlin / Java; excludes debug, data and tools.' if data['platform'] == 'android' else 'Sources Swift only; excludes data, tools and extensions.'), 13),
+           text(28, 250, ('Source trend' if len(data['history']) > 1 else 'Initial source baseline'), 18, '#251f21', 600)]
     history = data['history']
     highest = max([p['application'] + p['tests'] for p in history] + [1])
     low, top, width, height = 70, 275, 755, 100
@@ -200,8 +226,8 @@ def render(data):
             out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{color}"/>')
     out += [text(28, 283, format(highest, ','), 11), text(49, 379, '0', 11),
             text(70, 398, history[0]['date'], 12), text(730, 398, history[-1]['date'], 12),
-            text(70, 422, 'App / support', 13, '#251f21'), text(190, 422, 'Tests', 13, '#588577'),
-            text(330, 422, 'Daily snapshots; history begins at first collection.', 13),
+            text(70, 422, 'Production', 13, '#251f21'), text(190, 422, 'Tests', 13, '#588577'),
+            text(260, 422, ('Daily snapshots; history begins at first collection.' if len(history) > 1 else 'One measured baseline. Trend grows with future daily snapshots.'), 13),
             '<path d="M28 442H872" stroke="#eae9ea"/>', text(28, 472, 'Line coverage', 18, '#251f21', 600)]
     c = data.get('coverage')
     if c:

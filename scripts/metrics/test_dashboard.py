@@ -60,19 +60,12 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(result['coverage'], previous)
         self.assertNotEqual(result['coverage']['revision'], result['revision'])
 
-    def test_source_scope_counts_nonblank_comments_and_tests(self):
-        import os
-        cwd = os.getcwd()
-        with tempfile.TemporaryDirectory() as tmp:
-            try:
-                os.chdir(tmp)
-                Path('src/test').mkdir(parents=True)
-                Path('src/App.kt').write_text('// comment\n\nfun main() {}\n')
-                Path('src/test/AppTest.kt').write_text('// test\n')
-                with patch.object(d, 'git', return_value='src/App.kt\nsrc/test/AppTest.kt'):
-                    self.assertEqual(d.source_counts(), {'application':2,'tests':1})
-            finally:
-                os.chdir(cwd)
+    def test_source_scope_is_production_and_app_tests_only(self):
+        import json
+        with patch.object(d, 'git', return_value='app/src/main/java/App.kt\napp/src/test/java/Test.java\napp/src/debug/java/Debug.kt\napi-bridge/src/main/java/Bridge.java\napp/src/main/assets/data.json'), patch.object(d, 'cloc_path', return_value=Path('/tmp/cloc.pl')), patch.object(d.subprocess, 'check_output', return_value=json.dumps({'SUM':{'code':12}})) as run:
+            self.assertEqual(d.source_counts('android'), {'application':12,'tests':12})
+            self.assertEqual(run.call_count, 2)
+
 
 
 if __name__ == '__main__':
