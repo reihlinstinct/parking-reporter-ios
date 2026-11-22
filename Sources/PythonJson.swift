@@ -169,7 +169,11 @@ enum PythonJson {
 
         mutating func atEnd() -> Bool { pos >= scalars.count }
         mutating func skipWhitespace() {
-            while pos < scalars.count, CharacterSet.whitespaces.contains(scalars[pos]) { pos += 1 }
+            // JSON whitespace is exactly space, tab, LF and CR (RFC 8259
+            // section 2, same as Python json). Nothing else, however
+            // Unicode-classifyable: no VT, FF or NBSP.
+            while pos < scalars.count,
+                  scalars[pos] == " " || scalars[pos] == "\t" || scalars[pos] == "\n" || scalars[pos] == "\r" { pos += 1 }
         }
         private func peek() throws -> Unicode.Scalar {
             guard pos < scalars.count else { throw MunicipalError.input("Unexpected end of JSON.") }
@@ -247,26 +251,56 @@ enum PythonJson {
                     case "r": out.append("\u{0D}")
                     case "t": out.append("\u{09}")
                     case "u":
-                        guard pos + 4 <= scalars.count else { throw MunicipalError.input("Bad unicode escape in JSON.") }
-                        var code: UInt32 = 0
-                        for i in 0..<4 {
-                            guard let digit = scalars[pos + i].hexDigitValue() else {
+                        let code = try readHex4()
+                        if (0xD800...0xDBFF).contains(code) {
+                            // High surrogate: only a low-surrogate escape
+                            // may follow, and the pair combines (like
+                            // Python json). Lone surrogates, which Python
+                            // returns as-is, are unrepresentable in a Swift
+                            // String and are rejected instead.
+                            guard pos + 1 < scalars.count, scalars[pos] == "\\", scalars[pos + 1] == "u" else {
                                 throw MunicipalError.input("Bad unicode escape in JSON.")
                             }
-                            code = code * 16 + UInt32(digit)
-                        }
-                        pos += 4
-                        guard let scalar = Unicode.Scalar(code) else {
+                            pos += 2
+                            let low = try readHex4()
+                            guard (0xDC00...0xDFFF).contains(low),
+                                  let scalar = Unicode.Scalar(0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)) else {
+                                throw MunicipalError.input("Bad unicode escape in JSON.")
+                            }
+                            out.append(scalar)
+                        } else if (0xDC00...0xDFFF).contains(code) {
                             throw MunicipalError.input("Bad unicode escape in JSON.")
+                        } else {
+                            guard let scalar = Unicode.Scalar(code) else {
+                                throw MunicipalError.input("Bad unicode escape in JSON.")
+                            }
+                            out.append(scalar)
                         }
-                        out.append(scalar)
                     default:
                         throw MunicipalError.input("Bad escape in JSON.")
                     }
                 default:
+                    // Control characters must be escaped (RFC 8259 section
+                    // 7, same as Python json).
+                    guard c.value >= 0x20 else {
+                        throw MunicipalError.input("Unescaped control character in JSON string.")
+                    }
                     out.append(c)
                 }
             }
+        }
+
+        private mutating func readHex4() throws -> UInt32 {
+            guard pos + 4 <= scalars.count else { throw MunicipalError.input("Bad unicode escape in JSON.") }
+            var code: UInt32 = 0
+            for i in 0..<4 {
+                guard let digit = scalars[pos + i].hexDigitValue() else {
+                    throw MunicipalError.input("Bad unicode escape in JSON.")
+                }
+                code = code * 16 + UInt32(digit)
+            }
+            pos += 4
+            return code
         }
 
         private mutating func readLiteral(_ word: String, _ value: PyValue) throws -> PyValue {
@@ -282,18 +316,33 @@ enum PythonJson {
         private mutating func readNumber() throws -> PyValue {
             let start = pos
             if (try? peek()) == "-" { pos += 1 }
+            let integerStart = pos
             while pos < scalars.count, scalars[pos] >= "0", scalars[pos] <= "9" { pos += 1 }
             let integerEnd = pos
+            var hasFraction = false
+            var fractionDigits = 0
             if pos < scalars.count, scalars[pos] == "." {
+                hasFraction = true
                 pos += 1
-                while pos < scalars.count, scalars[pos] >= "0", scalars[pos] <= "9" { pos += 1 }
+                while pos < scalars.count, scalars[pos] >= "0", scalars[pos] <= "9" { pos += 1; fractionDigits += 1 }
             }
+            var hasExponent = false
+            var exponentDigits = 0
             if pos < scalars.count, scalars[pos] == "e" || pos < scalars.count && scalars[pos] == "E" {
+                hasExponent = true
                 pos += 1
                 if pos < scalars.count, scalars[pos] == "+" || pos < scalars.count && scalars[pos] == "-" { pos += 1 }
-                while pos < scalars.count, scalars[pos] >= "0", scalars[pos] <= "9" { pos += 1 }
+                while pos < scalars.count, scalars[pos] >= "0", scalars[pos] <= "9" { pos += 1; exponentDigits += 1 }
             }
-            guard pos > start, !(pos == start + 1 && scalars[start] == "-") else {
+            // JSON number grammar, same rejections as Python json.loads: an
+            // integer part is required, leading zeros are forbidden ("01",
+            // "-01", "00"), a point needs fraction digits ("1.") and an
+            // exponent marker needs exponent digits ("1e", "1e+").
+            guard integerEnd > integerStart,
+                  !(integerEnd - integerStart > 1 && scalars[integerStart] == "0"),
+                  !hasFraction || fractionDigits > 0,
+                  !hasExponent || exponentDigits > 0,
+                  !(pos == start + 1 && scalars[start] == "-") else {
                 throw MunicipalError.input("Malformed number in JSON.")
             }
             let raw = String(String.UnicodeScalarView(scalars[start..<pos]))
