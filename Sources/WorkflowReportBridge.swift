@@ -54,7 +54,8 @@ enum WorkflowDigest {
 /// The full report review retains actual, source-bound original and derivative bytes.
 /// No profile/credentials, encryption key, GitHub token or network client belongs here.
 /// The existing protected runner supplies its already-approved reporter identity.
-struct WorkflowReportReview {
+struct WorkflowReportReview: Identifiable {
+    var id: UUID { original.id }
     let fields: WorkflowReportFields
     let original: PhotoEvidence
     let prepared: PreparedOutgoingEvidence

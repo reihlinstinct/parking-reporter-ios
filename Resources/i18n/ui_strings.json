@@ -571,12 +571,6 @@
       "ru": "Данные были очищены при переходе приложения в фоновый режим. Разблокируйте, чтобы загрузить их снова.",
       "am": "መተግበሪያው ወደ ኋላ ሲሄድ ዝርዝሮቹ ጠርገዋል። እንደገና ለመጫን ይክፈቱ።"
     },
-    "Category, location and photo time are not analyzed in this version yet. Complete and verify the details; recognition is not proof of an offence.": {
-      "fr": "La catégorie, le lieu et l'heure de la photo ne sont pas encore analysés dans cette version. Complétez et vérifiez les informations ; une reconnaissance n'est pas une preuve d'infraction.",
-      "ar": "لا يتم تحليل الفئة والموقع ووقت الصورة في هذا الإصدار بعد. أكمل التفاصيل وتحقق منها؛ التعرف ليس دليلاً على مخالفة.",
-      "ru": "Категория, место и время фото в этой версии пока не анализируются. Заполните и проверьте данные; распознавание не доказывает нарушение.",
-      "am": "ምድብ፣ ቦታ እና የፎቶ ሰዓት በዚህ ስሪት ገና አልተተነተኑም። ዝርዝሮቹን ይሙሉ እና ያረጋግጡ፤ ማወቅ የጥሰት ማስረጃ አይደለም።"
-    },
     "Use current location": {
       "fr": "Utiliser la position actuelle",
       "ar": "استخدام الموقع الحالي",
@@ -672,6 +666,54 @@
       "ar": "تأكيد العنوان",
       "ru": "Подтвердить адрес",
       "am": "አድራሻ አረጋግጥ"
+    },
+    "Review package for local export": {
+      "fr": "Vérifier le dossier pour un export local",
+      "ar": "مراجعة الحزمة للتصدير المحلي",
+      "ru": "Проверить пакет для локального экспорта",
+      "am": "ለአካባቢ ማውጣት ጥቅሉን ይገምግሙ"
+    },
+    "Review full report": {
+      "fr": "Vérifier le signalement complet",
+      "ar": "مراجعة البلاغ الكامل",
+      "ru": "Проверить полный отчёт",
+      "am": "ሙሉውን ሪፖርት ይገምግሙ"
+    },
+    "Reviewed, save locally": {
+      "fr": "Vérifié, enregistrer sur cet appareil",
+      "ar": "تمت المراجعة، احفظ على الجهاز",
+      "ru": "Проверено, сохранить на устройстве",
+      "am": "ተገምግሟል፣ በመሣሪያው ላይ አስቀምጥ"
+    },
+    "Review for local export only. No report will be sent.": {
+      "fr": "Vérification pour export local uniquement. Aucun signalement ne sera envoyé.",
+      "ar": "المراجعة للتصدير المحلي فقط. لن يتم إرسال أي بلاغ.",
+      "ru": "Проверка только для локального экспорта. Отчёт не будет отправлен.",
+      "am": "ግምገማው ለአካባቢ ማውጣት ብቻ ነው። ምንም ሪፖርት አይላክም።"
+    },
+    "Complete and review category, address, text and photo before export.": {
+      "fr": "Complétez et vérifiez la catégorie, l’adresse, le texte et la photo avant l’export.",
+      "ar": "أكمل وراجع الفئة والعنوان والنص والصورة قبل التصدير.",
+      "ru": "Перед экспортом заполните и проверьте категорию, адрес, текст и фото.",
+      "am": "ከማውጣት በፊት ምድቡን፣ አድራሻውን፣ ጽሑፉን እና ፎቶውን ያሟሉ እና ይገምግሙ።"
+    },
+    "Package saved on this device only. No report was sent.": {
+      "fr": "Dossier enregistré uniquement sur cet appareil. Aucun signalement envoyé.",
+      "ar": "تم حفظ الحزمة على هذا الجهاز فقط. لم يتم إرسال أي بلاغ.",
+      "ru": "Пакет сохранён только на этом устройстве. Отчёт не отправлен.",
+      "am": "ጥቅሉ በዚህ መሣሪያ ላይ ብቻ ተቀምጧል። ምንም ሪፖርት አልተላከም።"
+    },
+    "Details changed or export failed. Review again; no report was sent.": {
+      "fr": "Les détails ont changé ou l’export a échoué. Vérifiez à nouveau ; aucun signalement envoyé.",
+      "ar": "تغيّرت التفاصيل أو فشل التصدير. راجع مرة أخرى؛ لم يتم إرسال أي بلاغ.",
+      "ru": "Данные изменились или экспорт не удался. Проверьте ещё раз. Отчёт не отправлен.",
+      "am": "ዝርዝሮቹ ተቀይረዋል ወይም ማውጣቱ አልተሳካም። እንደገና ይገምግሙ፤ ምንም ሪፖርት አልተላከም።"
+    },
+    "Reporter identity, filing approval and duplicate protection must be checked separately in the existing workflow. Export does not mean the municipality received a report.": {
+      "fr": "L’identité du déclarant, l’autorisation d’envoi et les doublons doivent être vérifiés séparément dans le circuit existant. L’export ne signifie pas que la ville a reçu un signalement.",
+      "ar": "يجب التحقق من هوية المبلّغ والموافقة على الإرسال ومنع التكرار بشكل منفصل في المسار الحالي. التصدير لا يعني أن البلدية استلمت البلاغ.",
+      "ru": "Личность отправителя, разрешение на подачу и защиту от повторов нужно проверить отдельно в существующем процессе. Экспорт не означает получение отчёта муниципалитетом.",
+      "am": "የላኪው ማንነት፣ የማቅረብ ፈቃድ እና ድግግሞሽ መከላከል ባለው ሂደት ውስጥ በተለየ መልኩ መረጋገጥ አለባቸው። ማውጣት ማለት ማዘጋጃ ቤቱ ሪፖርቱን ተቀብሏል ማለት አይደለም።"
     }
   }
 }

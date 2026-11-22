@@ -37,6 +37,10 @@ struct ContentView: View {
     @State private var reviewedOutgoingSHA256: String?
     @State private var outgoingPreparationFailed = false
     @State private var showOutgoingReview = false
+    @State private var workflowFixtureStarted = false
+    @State private var workflowReview: WorkflowReportReview?
+    @State private var workflowReportID = UUID().uuidString
+    @State private var workflowExport: URL?
     @State private var busy = false
     @State private var editing: Bool
     @State private var revision = UUID()
@@ -91,6 +95,11 @@ struct ContentView: View {
         _addressRepository = State(initialValue: Self.makeRepository(preview: demo))
     }
     private static func makeRepository(preview: Bool) -> AddressRepository? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains(WorkflowSyntheticFixture.argument) {
+            return try? WorkflowSyntheticFixture.repository()
+        }
+        #endif
         guard let indexData = try? AddressRepository.bundledIndexData(),
               let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
                 .appendingPathComponent("address-cache", isDirectory: true) else { return nil }
@@ -109,6 +118,10 @@ struct ContentView: View {
             }) { selected in
                 if selected.kind == .camera { CameraPicker { accept($0, ticket: selected.id) } }
                 else { PhotoPicker { accept($0, ticket: selected.id) } }
+            }
+            .sheet(item: $workflowReview) { snapshot in
+                WorkflowReportReviewView(review: snapshot, categoryTitle: categoryValue, language: language,
+                    approve: { approval in exportWorkflowReport(approval) }, cancel: { workflowReview = nil })
             }
             .sheet(isPresented: $showOutgoingReview) {
                 if let prepared = preparedOutgoing {
@@ -184,6 +197,7 @@ struct ContentView: View {
         .onChange(of: plate) { draft.correctPlate($0); reapplyTemplate() }
         .onChange(of: location) { draft.location = $0; reapplyTemplate() }
         .onChange(of: reportTime) { draft.confirmedTime = $0 }
+        .onAppear { importWorkflowSyntheticInputIfRequested() }
         .onDisappear { permissionGeneration = UUID() }
     }
     private var capturePage: some View {
@@ -277,6 +291,11 @@ struct ContentView: View {
                                 .font(.caption).foregroundColor(.orange)
                         }
                     }
+                    Button(language.text("בדיקת חבילה לייצוא מקומי", "Review package for local export")) {
+                        do { workflowReview = try currentWorkflowReview() }
+                        catch { status = language.text("יש להשלים ולבדוק קטגוריה, כתובת, נוסח ותמונה לפני ייצוא.", "Complete and review category, address, text and photo before export.") }
+                    }.frame(minHeight: 44).disabled(busy || storedOriginal == nil)
+                        .accessibilityIdentifier("workflow-review-export")
                     Button(language.text("צילום מחדש", "Retake photo")) { review = false }.frame(minHeight: 44)
                     Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
                 }.padding(16)
@@ -303,6 +322,64 @@ struct ContentView: View {
                 Button { detailEditor = field } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title)
             }
         }.frame(minHeight: 56)
+    }
+    private func importWorkflowSyntheticInputIfRequested() {
+        #if DEBUG
+        guard !workflowFixtureStarted,
+              ProcessInfo.processInfo.arguments.contains(WorkflowSyntheticFixture.argument) else { return }
+        workflowFixtureStarted = true
+        do {
+            let photo = try WorkflowSyntheticFixture.photo()
+            let ticket = UUID()
+            // Exercise the SAME retained-original importer and async OCR callback path
+            // as a successful photo picker. Only the synthetic input replaces the picker.
+            pickerGeneration = ticket; pickerDismissed = true
+            picker = PhotoPickerSession(id: ticket, kind: .library)
+            accept(.success(photo), ticket: ticket)
+        } catch { status = language.text("לא ניתן לקרוא את התמונה. נסו תמונה אחרת.", "Could not read the photo. Try another photo.") }
+        #endif
+    }
+    private func currentWorkflowReview() throws -> WorkflowReportReview {
+        guard let original = storedOriginal?.evidence, let prepared = preparedOutgoing,
+              let subject = draft.municipalSubjectCode, let catalog = catalog,
+              catalog.byCode(subject).count == 1, !templateNeedsReview,
+              let latitude = draft.confirmedLatitude, let longitude = draft.confirmedLongitude,
+              !draft.location.isEmpty, !draft.description.isEmpty else { throw WorkflowBridgeError.reviewRequired }
+        let required = try MunicipalPlatePolicy.required(code: subject, topics: catalog.subjects)
+        if required {
+            guard let plate = draft.detectedPlate, PlateClasses.ready(plate.number, plate.kind) else {
+                throw WorkflowBridgeError.reviewRequired
+            }
+        }
+        let coordinates = try Itm.toItm(latitude: latitude, longitude: longitude)
+        let fields = WorkflowReportFields(reportID: workflowReportID, text: draft.description,
+            subjectCode: subject, streetCode: "", streetName: "", houseNumber: "",
+            locationDescription: draft.location, coordinateX: coordinates.x, coordinateY: coordinates.y,
+            plate: required ? draft.detectedPlate?.number : nil,
+            plateClass: required ? draft.detectedPlate?.kind.rawValue : nil)
+        return try WorkflowReportReview(fields: fields, original: original, prepared: prepared, unresolved: [])
+    }
+    private func exportWorkflowReport(_ approval: WorkflowReportApproval) {
+        do {
+            // Recompose CURRENT fields. An edit while review was shown cannot export
+            // a stale text/category/address/photo under the old confirmation.
+            let current = try currentWorkflowReview()
+            try current.require(approval)
+            let support = try FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true)
+            let parent = support.appendingPathComponent("approved-report-exports", isDirectory: true)
+            try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.complete, .posixPermissions: 0o700])
+            var protected = parent
+            var values = URLResourceValues(); values.isExcludedFromBackup = true
+            try protected.setResourceValues(values)
+            workflowExport = try WorkflowReportExporter.write(review: current, approval: approval, parent: parent)
+            workflowReview = nil
+            status = language.text("החבילה נשמרה במכשיר בלבד. שום דיווח לא נשלח.", "Package saved on this device only. No report was sent.")
+        } catch {
+            workflowReview = nil
+            status = language.text("הפרטים השתנו או שלא ניתן לייצא. בדקו שוב; שום דיווח לא נשלח.", "Details changed or export failed. Review again; no report was sent.")
+        }
     }
     private var evidenceCleanupWarning: some View {
         Group {
@@ -416,6 +493,7 @@ struct ContentView: View {
                 storedOriginal = photo; previewEvidence = nil; image = preview
                 plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
                 status = ""; category = .unknown; draft = CategoryReviewDraft(); location = ""
+                workflowReportID = UUID().uuidString; workflowExport = nil; workflowReview = nil
                 subjectLabel = ""; subjectPath = ""; templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
                 reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
                 confirmedPhotoCoordinates = nil
