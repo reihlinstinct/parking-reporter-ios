@@ -86,7 +86,7 @@ final class PassportDisclosureTests: XCTestCase {
         let text = PassportSupport.reconcileDisclosure("דיווח", passportProfile())
         XCTAssertTrue(PassportSupport.hasReviewedDisclosure(text, passportProfile()))
         let lines = text.components(separatedBy: "\n")
-        XCTAssertTrue(PassportSupport.hasReviewedDisclosure([lines[0], lines[1], lines[3], lines[2]].joined(separator: "\n")), "disclosure line order is not significant")
+        XCTAssertTrue(PassportSupport.hasReviewedDisclosure([lines[0], lines[1], lines[3], lines[2]].joined(separator: "\n"), passportProfile()), "disclosure line order is not significant")
         XCTAssertFalse(PassportSupport.hasReviewedDisclosure("דיווח", passportProfile()), "missing disclosure")
         XCTAssertFalse(PassportSupport.hasReviewedDisclosure(text + "\nהדיווח נשלח על ידי בעל/ת דרכון שמספרו xxxxxOLD", passportProfile()), "extra stale line")
         var other = passportProfile(); other.passportNumber = "OTHER-Q7R"
