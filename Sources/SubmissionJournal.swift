@@ -15,9 +15,9 @@ import CryptoKit
 /// The rules that protect against duplicate municipal cases:
 /// - a saved "contacting" state means the previous createupdatecontact
 ///   result is uncertain: refuse, never resubmit. No municipal case can
-///   exist yet — the risk is limited to the city's create-or-update
-///   contact record, which converges on the next successful submission —
-///   but the journal never silently retries an unconfirmed mutation;
+///   exist yet; whether a repeated contact upsert converges is unverified
+///   pending the contact contract (app #747), so the journal never
+///   silently retries an unconfirmed mutation;
 /// - a saved "creating" state means the previous CreateCase result is
 ///   uncertain: refuse, never resubmit;
 /// - a saved "attaching" state means the case exists but its photo was not
@@ -112,12 +112,19 @@ final class SubmissionStateMachine {
         let result = try await store.withSubmissionLock { () async throws -> SubmissionResult in
             var contact = contact
             let persistedState = try store.read()
-            var state = persistedState ?? PyValue.object([
-                ("version", .int(1)),
-                ("status", .string("prepared")),
-            ])
-            if state.value("file_name") == nil {
-                state = state.setting("file_name", .string(fileNameGenerator()))
+            var state: PyValue
+            if let persistedState {
+                state = persistedState
+            } else {
+                // A fresh journal names its attachment exactly once, here.
+                // A persisted state must carry its own file_name: inventing
+                // one for a saved created/attaching state would silently
+                // re-brand the evidence the saved case was created with.
+                state = PyValue.object([
+                    ("version", .int(1)),
+                    ("status", .string("prepared")),
+                    ("file_name", .string(fileNameGenerator())),
+                ])
             }
             switch state.value("status")?.stringValue {
             case "prepared", "contacting", "creating", "created", "attaching", "complete": break
@@ -138,17 +145,33 @@ final class SubmissionStateMachine {
             default:
                 throw MunicipalError.reviewNeeded("Unsupported saved-state schema; inspect the stored state before continuing.")
             }
+            // Fail-closed field admission for persisted recovery states:
+            // everything the status needs must still be there, or the state
+            // is corrupt and held — a "complete" without a usable case
+            // receipt is never reported as submitted, and a created/attaching
+            // state without its file_name is never recovered under a freshly
+            // invented attachment identity. Runs before any write or login.
+            if let savedStatus = state.value("status")?.stringValue,
+               savedStatus == "created" || savedStatus == "attaching" || savedStatus == "complete" {
+                let fileName = state.value("file_name")?.stringValue ?? ""
+                let receipt = state.value("case")
+                let attachable = receipt.flatMap { try? MunicipalCaseReference.requireAttachable($0) }
+                guard attachable != nil, !fileName.isEmpty else {
+                    throw MunicipalError.reviewNeeded("The saved submission state is incomplete or corrupt. Inspect the stored state before continuing.")
+                }
+            }
             if state.value("status")?.stringValue == "creating" {
                 throw MunicipalError.reviewNeeded("A previous case creation has an uncertain result. Check the municipal app; do not delete the state and resubmit.")
             }
             if state.value("status")?.stringValue == "contacting" {
                 // Distinct from "creating": no municipal case can exist
                 // yet. The only possible server-side effect is the city's
-                // create-or-update contact record, which converges on a
-                // later successful submission — but this journal never
-                // silently retries an unconfirmed mutation. Recovery is a
-                // deliberate new report (the drafts/storage owner's flow),
-                // never an automatic resubmit.
+                // create-or-update contact record; whether a repeated
+                // upsert converges is unverified pending the contact
+                // contract (app #747), so this journal never silently
+                // retries an unconfirmed mutation. Recovery is a deliberate
+                // user decision after checking the municipal app, never an
+                // automatic resubmit.
                 throw MunicipalError.reviewNeeded("A previous contact registration has an uncertain result. No municipal case was created. Do not delete the state and resubmit automatically.")
             }
             if state.value("status")?.stringValue == "complete" {
@@ -198,7 +221,7 @@ final class SubmissionStateMachine {
             // posted before "creating" is persisted); recovery is a
             // deliberate new report, never an automatic resubmit.
             if persistedState != nil && state.value("status")?.stringValue == "prepared" {
-                throw MunicipalError.reviewNeeded("This saved state predates the durable submission boundary; its contact registration may already have run. No municipal case was created. Inspect the state; a fresh report is the safe continuation.")
+                throw MunicipalError.reviewNeeded("This saved state predates the durable submission boundary; its contact registration may already have run. No municipal case was created. Do not resubmit automatically: a new report would repeat the contact registration, whose idempotency is unverified (app #747). Check the municipal app first.")
             }
             state = state.setting("photo_sha256", .string(actualDigest))
             let token = try await client.login()

@@ -299,9 +299,47 @@ final class SubmissionJournalTests: XCTestCase {
                     guard case .reviewNeeded(let message) = error else { return XCTFail("expected reviewNeeded, got \(error)") }
                     XCTAssertTrue(message.contains("contact registration may already have run"), message)
                     XCTAssertTrue(message.contains("No municipal case was created"), message)
+                    // The hold never claims a fresh report is safe: the
+                    // contact upsert's idempotency is unverified (app #747).
+                    XCTAssertFalse(message.contains("safe continuation"), message)
                 }
                 XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
             }
+        }
+    }
+
+    /// Corrupt-but-valid-object states are held before any login or write:
+    /// a "complete" without a usable case receipt is never reported as
+    /// submitted, and a created/attaching state missing its file_name is
+    /// never recovered under a freshly invented attachment identity.
+    func testIncompletePersistedStatesAreHeld() async throws {
+        let goodReceipt: PyValue = .object([
+            ("CaseIdInCRM", .string("synthetic-case-id")),
+            ("WebCaseIdInCRM", .string("synthetic-webcase-id")),
+        ])
+        let digest = submissionPhotoDigest(jpeg)
+        let cases: [(String, PyValue)] = [
+            ("complete without case", .object([("version", .int(1)), ("status", .string("complete")), ("file_name", .string("synthetic.jpg"))])),
+            ("complete with empty receipt", .object([("version", .int(1)), ("status", .string("complete")), ("file_name", .string("synthetic.jpg")), ("case", .object([]))])),
+            ("created without file_name", .object([("version", .int(1)), ("status", .string("created")), ("case", goodReceipt), ("photo_sha256", .string(digest))])),
+            ("attaching without file_name", .object([("version", .int(1)), ("status", .string("attaching")), ("case", goodReceipt), ("photo_sha256", .string(digest))])),
+            ("created without case", .object([("version", .int(1)), ("status", .string("created")), ("file_name", .string("synthetic.jpg")), ("photo_sha256", .string(digest))])),
+        ]
+        for (name, corrupt) in cases {
+            MockMunicipalServer.reset()
+            let store = MemoryStore()
+            store.state = corrupt
+            let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+            do {
+                _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+                XCTFail("\(name) must be held, not admitted")
+            } catch let error as MunicipalError {
+                guard case .reviewNeeded(let message) = error else { return XCTFail("\(name): expected reviewNeeded, got \(error)") }
+                XCTAssertTrue(message.contains("incomplete or corrupt"), "\(name): \(message)")
+            }
+            XCTAssertEqual(MockMunicipalServer.recordedCount, 0, name)
+            // The corrupt record is left exactly as found: never rewritten.
+            XCTAssertEqual(store.writes, [], name)
         }
     }
 
