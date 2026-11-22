@@ -137,8 +137,10 @@ final class MunicipalClientContractTests: XCTestCase {
             let message = "\(error)"
             XCTAssertFalse(message.contains("synthetic-secret-token"), "errors never contain tokens")
         }
-        // No third request: the redirect was never followed.
-        XCTAssertEqual(MockMunicipalServer.recordedCount, 2)
+        // No third request: the redirect was never followed. The first
+        // record was consumed by takeRecorded above, so only the refused
+        // request remains.
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 1)
     }
 
     func testCatalogRejectsNumericSubjectCodeAndBadShapes() async {
@@ -152,6 +154,37 @@ final class MunicipalClientContractTests: XCTestCase {
             MockMunicipalServer.enqueue(body)
             await XCTAssertThrowsMunicipalApiError(try await client().subjectCategories(token: "synthetic-token"))
         }
+    }
+
+    /// Depth boundary, ported from Android CityTopicCache.kt:61-72: the
+    /// depth guard runs when a child list is VISITED, so a depth-16 leaf
+    /// with no children key (or null) is accepted while the same leaf with
+    /// an empty child list is rejected, and so is any depth-17 node. The
+    /// empty-list rejection is Android parity, kept deliberately.
+    func testCatalogDepthBoundaryMatchesAndroid() throws {
+        func chain(_ depth: Int, leafChildren: PyValue??) -> PyValue {
+            var node: [(String, PyValue)] = [("categoryName", .string("d\(depth)")),
+                                             ("subjectCode", .string(String(repeating: "9", count: 5) + "\(depth)"))]
+            if let leafChildren = leafChildren { node.append(("children", leafChildren ?? .null)) }
+            var current = PyValue.object(node)
+            if depth > 1 {
+                for d in stride(from: depth - 1, through: 1, by: -1) {
+                    current = .object([("categoryName", .string("d\(d)")), ("children", .array([current]))])
+                }
+            }
+            return .array([current])
+        }
+        // Depth-16 leaf without a children key: accepted.
+        let accepted = try MunicipalCatalog.flatten(chain(16, leafChildren: nil))
+        XCTAssertEqual(accepted.count, 1)
+        XCTAssertEqual(accepted[0].path.count, 16)
+        // Depth-16 leaf with explicit null children: accepted.
+        XCTAssertEqual(try MunicipalCatalog.flatten(chain(16, leafChildren: .some(.null))).count, 1)
+        // Depth-16 leaf with an empty child list: rejected (Android parity:
+        // the guard fires when the empty array is visited).
+        XCTAssertThrowsError(try MunicipalCatalog.flatten(chain(16, leafChildren: .some(.array([])))))
+        // A depth-17 node: rejected.
+        XCTAssertThrowsError(try MunicipalCatalog.flatten(chain(17, leafChildren: nil)))
     }
 
     func testCatalogReadsPlateFlagsAndNullContainers() async throws {
@@ -303,14 +336,14 @@ final class MockMunicipalServer: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }
-        if (300...399).contains(canned.status), let location = canned.headers["Location"],
-           let redirectURL = URL(string: location) {
-            // Signal a real redirect so the session consults its delegate;
-            // the client under test must refuse it.
-            let redirectRequest = URLRequest(url: redirectURL)
-            client?.urlProtocol(self, wasRedirectedTo: redirectRequest, redirectResponse: response)
-            return
-        }
+        // A 3xx is delivered as the final response, matching the Android
+        // contract (OkHttp followRedirects(false) hands the 302 to the
+        // caller). Signalling wasRedirectedTo instead leaves the task
+        // hanging on newer runtimes: the session waits on the protocol for
+        // a load that never completes, then times out on the real network.
+        // Limitation: this does not exercise BoundedTransport's redirect
+        // delegate callback (P3 coverage gap, issue #122; production still
+        // refuses redirects in the delegate for GET and POST).
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if !canned.body.isEmpty {
             client?.urlProtocol(self, didLoad: Data(canned.body))
