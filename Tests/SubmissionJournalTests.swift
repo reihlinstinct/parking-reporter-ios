@@ -341,6 +341,36 @@ final class SubmissionJournalTests: XCTestCase {
         XCTAssertEqual(store.state?.value("file_name")?.stringValue, "synthetic.jpg")
     }
 
+    /// Fail-closed admission: a persisted "intent" whose attachment
+    /// identity is missing, empty, or the wrong type is held before ANY
+    /// write or network call — never resumed through login and the chain.
+    func testPersistedIntentRequiresUsableFileName() async throws {
+        enqueueHappyPath()
+        let malformed: [PyValue] = [
+            .object([("version", .int(1)), ("status", .string("intent")),
+                     ("photo_sha256", .string(submissionPhotoDigest(jpeg)))]),
+            .object([("version", .int(1)), ("status", .string("intent")),
+                     ("file_name", .string("")),
+                     ("photo_sha256", .string(submissionPhotoDigest(jpeg)))]),
+            .object([("version", .int(1)), ("status", .string("intent")),
+                     ("file_name", .int(42)),
+                     ("photo_sha256", .string(submissionPhotoDigest(jpeg)))]),
+        ]
+        for state in malformed {
+            let store = MemoryStore()
+            store.state = state
+            let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+            do {
+                _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+                XCTFail("a malformed persisted intent must be held")
+            } catch let error as MunicipalError {
+                guard case .reviewNeeded = error else { return XCTFail("expected reviewNeeded, got \(error)") }
+            }
+            XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
+            XCTAssertTrue(store.writes.isEmpty)
+        }
+    }
+
     /// retryPhoto against a persisted "intent" refuses: no municipal
     /// case can exist before the contact/case chain ran.
     func testRetryPhotoRefusesPersistedIntent() async throws {

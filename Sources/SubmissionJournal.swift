@@ -151,6 +151,18 @@ final class SubmissionStateMachine {
             // receipt is never reported as submitted, and a created/attaching
             // state without its file_name is never recovered under a freshly
             // invented attachment identity. Runs before any write or login.
+            if state.value("status")?.stringValue == "intent" {
+                // A persisted intent resumes through login and the whole
+                // contact/case chain, so its attachment identity must be
+                // validated here, before any write or network call — the
+                // late file_name binding at the attach step would otherwise
+                // admit a missing/empty/non-string name after login, the
+                // contact POST and case creation already happened.
+                let fileName = state.value("file_name")?.stringValue ?? ""
+                guard !fileName.isEmpty else {
+                    throw MunicipalError.reviewNeeded("The saved submission state is incomplete or corrupt. Inspect the stored state before continuing.")
+                }
+            }
             if let savedStatus = state.value("status")?.stringValue,
                savedStatus == "created" || savedStatus == "attaching" || savedStatus == "complete" {
                 let fileName = state.value("file_name")?.stringValue ?? ""
