@@ -4,6 +4,8 @@ struct OnboardingView: View {
     @ObservedObject var settings: AppSettings
     let language: ReviewLanguage
     var finish: () -> Void
+    @ObservedObject var gate: AuthenticationGate = AuthenticationGate(provider: LocalDeviceAuthentication())
+    @Environment(\.scenePhase) private var scenePhase
     @State private var step = 0
     @State private var profile = ReporterProfile()
     @State private var attempted = false
@@ -16,6 +18,10 @@ struct OnboardingView: View {
             Group { if step == 0 { welcome } else { setup } }
                 .navigationBarTitleDisplayMode(.inline)
         }.navigationViewStyle(.stack).accentColor(AppTheme.accent)
+        // Never leave typed reporter details on screen for the app switcher (issue #85).
+        .onChange(of: scenePhase) { phase in
+            if phase == .background { profile = ReporterProfile(); attempted = false }
+        }
     }
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -68,6 +74,14 @@ struct OnboardingView: View {
         guard ReporterValidation.validName(profile.first), ReporterValidation.validName(profile.last),
               ReporterValidation.validPhone(profile.phone), ReporterValidation.validID(profile.identifier),
               ReporterValidation.validEmail(profile.email) else { return }
-        do { try store.save(ReporterValidation.normalized(profile)); finish() } catch { saveFailed = true }
+        // First-run setup saves the same sensitive profile: fresh authentication first (issue #85).
+        let started = gate.require(.saveProfile,
+                                   reason: language.text("בטלו נעילה כדי לשמור את פרטי המדווח", "Unlock to save reporter details")) {
+            do { try store.save(ReporterValidation.normalized(profile)); finish() } catch { saveFailed = true }
+        }
+        if !started {
+            // No device credential: explain instead of silently swallowing the tap.
+            saveFailed = true
+        }
     }
 }
