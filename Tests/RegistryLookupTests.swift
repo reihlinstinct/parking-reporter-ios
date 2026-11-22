@@ -135,7 +135,10 @@ final class RegistryLookupTests: XCTestCase {
         XCTAssertEqual(request.method, "GET")
         let query = request.url.query ?? ""
         XCTAssertTrue(query.contains("resource_id=053cea08-09bc-40ec-8f7a-156f0677aff3"))
-        XCTAssertTrue(query.contains(#"filters=%7B%22mispar_rechev%22%3A1234567%7D"#), query)
+        // Compare the decoded value, not its percent-encoding (URLQueryItem leaves ':' raw and
+        // encodes the space); the contract is PythonJson.dumps' Python-style ": " separator.
+        let queryItems = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertEqual(queryItems.first(where: { $0.name == "filters" })?.value, #"{"mispar_rechev": 1234567}"#)
         XCTAssertTrue(query.contains("limit=1"))
         // A cached second lookup makes no new request.
         let again = await client.lookup("1234567")
