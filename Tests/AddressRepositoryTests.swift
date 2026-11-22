@@ -25,10 +25,12 @@ final class AddressRepositoryTests: XCTestCase {
     }
 
     /// Two regions: "a" (west square) holds the street's points, "b" (east square) is unused by it.
+    /// Region "a"'s polygon is deliberately smaller than its index bbox [35.0, 31.0, 35.3, 32.0]
+    /// so the noCoverage probe below sits inside the bbox halo but outside the polygon.
     private func makeFixture() throws -> Fixture {
         let regionA: [String: Any] = [
             "version": 1,
-            "polygons": [squareRing(35.0, 35.3)],
+            "polygons": [squareRing(35.1, 35.25, 31.1, 31.9)],
             "addresses": [[31.7683, 35.2137, "12", "רחוב הנביאים"]],
         ]
         let regionB: [String: Any] = [
