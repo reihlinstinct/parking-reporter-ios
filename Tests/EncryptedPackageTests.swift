@@ -364,6 +364,36 @@ final class EncryptedPackageTests: XCTestCase {
         group.wait()
         XCTAssertEqual(results.filter { $0 }.count, 1)  // same ID+digest: exactly one reservation
     }
+
+    func testConcurrentInstancesDifferentIdsSameDigestReserveExactlyOnce() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let first = try FileUploadJournal(directory: directory)
+        let second = try FileUploadJournal(directory: directory)
+        // Different package IDs over identical ciphertext bytes share one upload digest: this is
+        // the cross-instance digest-scan race the directory flock exists to serialize (the
+        // per-ID file check alone would not catch it).
+        let bytes = Data(repeating: 0x07, count: 4_096)
+        let approval = EncryptedPackage.sha256(Data([0x01]))
+        let uploadA = try SealedUpload(id: "synthetic-a", receiverKeyId: "synthetic-receiver",
+                                       deviceKeyId: "synthetic-device", approvalDigest: approval, data: bytes)
+        let uploadB = try SealedUpload(id: "synthetic-b", receiverKeyId: "synthetic-receiver",
+                                       deviceKeyId: "synthetic-device", approvalDigest: approval, data: bytes)
+        XCTAssertEqual(uploadA.digest, uploadB.digest)
+        XCTAssertNotEqual(uploadA.id, uploadB.id)
+        var results = [Bool](repeating: false, count: 2)
+        let queue = DispatchQueue(label: "synthetic-reserve", attributes: .concurrent)
+        let group = DispatchGroup()
+        for (index, pair) in [(first, uploadA), (second, uploadB)].enumerated() {
+            group.enter()
+            queue.async {
+                results[index] = (try? pair.0.reserve(upload: pair.1)) != nil
+                group.leave()
+            }
+        }
+        group.wait()
+        XCTAssertEqual(results.filter { $0 }.count, 1)  // serialized digest scan: exactly one reservation
+    }
 }
 
 /// Test-only evidence boundary: returns fixed canonical bytes after the review-digest check,

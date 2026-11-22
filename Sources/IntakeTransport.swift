@@ -72,7 +72,13 @@ final class FileUploadJournal: UploadJournal {
             FileManager.default.createFile(atPath: lockURL.path, contents: nil)
         }
         let handle = try FileHandle(forUpdating: lockURL)
-        flock(handle.fileDescriptor, LOCK_EX)
+        // Fail closed: a failed lock acquisition must never let the body run unlocked;
+        // EINTR retries, any other error refuses the operation.
+        while flock(handle.fileDescriptor, LOCK_EX) != 0 {
+            if errno == EINTR { continue }
+            try? handle.close()
+            throw PackageError.rejected("Journal lock unavailable")
+        }
         defer { flock(handle.fileDescriptor, LOCK_UN); try? handle.close() }
         return try body()
     }
