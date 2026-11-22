@@ -172,43 +172,51 @@ final class RegistryLookupTests: XCTestCase {
         // HTTP error carries the status.
         MockMunicipalServer.enqueue("{}", status: 500)
         var client = try vehicleClient(clock: MutableClock())
-        XCTAssertEqual(await client.lookup("1234567"), .error(.http, httpStatus: 500))
+        let result1 = await client.lookup("1234567")
+        XCTAssertEqual(result1, .error(.http, httpStatus: 500))
 
         // Malformed JSON.
         MockMunicipalServer.enqueue("not json")
         client = try vehicleClient(clock: MutableClock())
-        XCTAssertEqual(await client.lookup("1234567"), .error(.malformedResponse))
+        let result2 = await client.lookup("1234567")
+        XCTAssertEqual(result2, .error(.malformedResponse))
 
         // A record for some other plate is refused.
         MockMunicipalServer.enqueue(#"{"success":true,"result":{"records":[{"mispar_rechev":7654321}]}}"#)
         client = try vehicleClient(clock: MutableClock())
-        XCTAssertEqual(await client.lookup("1234567"), .error(.malformedResponse))
+        let result3 = await client.lookup("1234567")
+        XCTAssertEqual(result3, .error(.malformedResponse))
 
         // Oversized response is capped, not parsed.
         MockMunicipalServer.enqueue(String(repeating: " ", count: 70_000))
         client = try vehicleClient(clock: MutableClock())
-        XCTAssertEqual(await client.lookup("1234567"), .error(.malformedResponse))
+        let result4 = await client.lookup("1234567")
+        XCTAssertEqual(result4, .error(.malformedResponse))
 
         // Transport failure is a network error, not retried.
         MockMunicipalServer.enqueueError(URLError(.timedOut))
         client = try vehicleClient(clock: MutableClock())
-        XCTAssertEqual(await client.lookup("1234567"), .error(.network))
+        let result5 = await client.lookup("1234567")
+        XCTAssertEqual(result5, .error(.network))
         XCTAssertEqual(MockMunicipalServer.recordedCount, 1)
     }
 
     func testVehicleInvalidPlateAndRateLimitMakeNoRequest() async throws {
         let clock = MutableClock()
         let client = try vehicleClient(clock: clock, interval: 1_000)
-        XCTAssertEqual(await client.lookup("abc"), .error(.invalidPlate))
+        let result6 = await client.lookup("abc")
+        XCTAssertEqual(result6, .error(.invalidPlate))
         MockMunicipalServer.enqueue(vehicleBody)
         _ = await client.lookup("1234567")
         // Within the interval: denied without waiting and without a request.
-        XCTAssertEqual(await client.lookup("7654321"), .error(.rateLimited))
+        let result7 = await client.lookup("7654321")
+        XCTAssertEqual(result7, .error(.rateLimited))
         XCTAssertEqual(MockMunicipalServer.recordedCount, 1)
         clock.now = 1_000
         MockMunicipalServer.enqueue(emptyBody)
         MockMunicipalServer.enqueue(emptyBody)
-        XCTAssertEqual(await client.lookup("7654321"), .notFound)
+        let result8 = await client.lookup("7654321")
+        XCTAssertEqual(result8, .notFound)
     }
 
     func testVehicleConfigValidation() {
@@ -235,18 +243,22 @@ final class RegistryLookupTests: XCTestCase {
         }
         // Unknown string/fraction codes remain unknown, never invented.
         MockMunicipalServer.enqueue(#"{"success":true,"result":{"records":[{"MISPAR RECHEV":1234567,"SUG TAV":"1.5"}]}}"#)
-        XCTAssertEqual(await disabilityClient(clock: MutableClock()).lookup("1234567"), .found(.unknown))
+        let result9 = await disabilityClient(clock: MutableClock()).lookup("1234567")
+        XCTAssertEqual(result9, .found(.unknown))
     }
 
     func testDisabilityNotFoundMismatchAndDuplicates() async {
         MockMunicipalServer.enqueue(#"{"success":true,"result":{"records":[]}}"#)
-        XCTAssertEqual(await disabilityClient(clock: MutableClock()).lookup("1234567"), .notFound)
+        let result10 = await disabilityClient(clock: MutableClock()).lookup("1234567")
+        XCTAssertEqual(result10, .notFound)
 
         MockMunicipalServer.enqueue(#"{"success":true,"result":{"records":[{"MISPAR RECHEV":7654321,"SUG TAV":1}]}}"#)
-        XCTAssertEqual(await disabilityClient(clock: MutableClock()).lookup("1234567"), .error(.malformedResponse))
+        let result11 = await disabilityClient(clock: MutableClock()).lookup("1234567")
+        XCTAssertEqual(result11, .error(.malformedResponse))
 
         MockMunicipalServer.enqueue(#"{"success":true,"result":{"records":[{"MISPAR RECHEV":1234567,"SUG TAV":1},{"MISPAR RECHEV":1234567,"SUG TAV":2}]}}"#)
-        XCTAssertEqual(await disabilityClient(clock: MutableClock()).lookup("1234567"), .error(.malformedResponse))
+        let result12 = await disabilityClient(clock: MutableClock()).lookup("1234567")
+        XCTAssertEqual(result12, .error(.malformedResponse))
     }
 
     // MARK: - Fallback cache
