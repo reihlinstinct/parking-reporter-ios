@@ -45,3 +45,5 @@ https://opennmt.net/CTranslate2/installation.html
 ## Repository invocation
 
 On the isolated draft branch only, use the existing iOS compatibility workflow with the explicit manual input `translation_probe=true`. It defaults to false; normal PR and other compatibility-matrix cells do not run this probe. The macos15-oldest job builds the device and simulator probe with deployment target15.0 and runs the simulator binary on its actual installed runtime. Record the runtime version from the artifact, never infer iOS15 execution from a floor15 build. This is not a request to merge the probe or activate a provider. No production app sources or city behavior are changed.
+
+The explicit opt-in dispatch selects only macos15-oldest and skips xcodegen, app builds/tests and the app Info.plist floor check. It still boots the selected installed simulator and compiles/executes the separate synthetic engine probe. Default/PR compatibility retains all three original app-test cells. This avoids repeating the app matrix to qualify an unrelated isolated engine.

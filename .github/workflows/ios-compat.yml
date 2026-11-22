@@ -21,18 +21,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Only simulator runtimes that are preinstalled on the runner image are used. Nothing is
-          # downloaded, so there is no unpinned runtime fetch. A missing runtime fails the job.
-          - { runner: macos-15, pick: oldest, label: macos15-oldest }
-          - { runner: macos-15, pick: newest, label: macos15-newest }
-          - { runner: macos-26, pick: newest, label: macos26-newest }
+        # The explicit probe dispatch is ONE runner and never an app-suite rerun.
+        # Default PR/manual compatibility retains the same three installed-runtime cells.
+        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.translation_probe) && '[{"runner":"macos-15","pick":"oldest","label":"macos15-oldest"}]' || '[{"runner":"macos-15","pick":"oldest","label":"macos15-oldest"},{"runner":"macos-15","pick":"newest","label":"macos15-newest"},{"runner":"macos-26","pick":"newest","label":"macos26-newest"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
           persist-credentials: false
       - run: brew install xcodegen
+        if: github.event_name != 'workflow_dispatch' || !inputs.translation_probe
       - run: xcodegen generate
+        if: github.event_name != 'workflow_dispatch' || !inputs.translation_probe
       - name: Select an installed simulator runtime
         run: |
           xcodebuild -version
@@ -51,15 +50,20 @@ jobs:
           print('RT=%s' % rt['identifier']); print('TYPE=%s' % choice['identifier']); print('RTVER=%s' % rt['version'])
           PY
           cat /tmp/sim.env
-      - name: Build and test on the simulator
+      - name: Boot the selected simulator
         run: |
           . /tmp/sim.env
           UDID=$(xcrun simctl create compat "$TYPE" "$RT")
           printf '%s\n' "$UDID" > /tmp/compat-udid
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
-          echo "Testing on iOS $RTVER"
+          echo "Booted installed iOS $RTVER (not inferred from deployment floor)"
+      - name: Build and test the app (not part of the isolated probe)
+        if: github.event_name != 'workflow_dispatch' || !inputs.translation_probe
+        run: |
+          UDID=$(cat /tmp/compat-udid)
           xcodebuild -project ParkingReporter.xcodeproj -scheme ParkingReporter -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -resultBundlePath build/Compat.xcresult CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
       - name: The app still declares iOS 15.0 as its minimum
+        if: github.event_name != 'workflow_dispatch' || !inputs.translation_probe
         run: |
           APP=build/Build/Products/Debug-iphonesimulator/ParkingReporter.app
           MIN=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist")

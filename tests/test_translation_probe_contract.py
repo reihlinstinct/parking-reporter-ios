@@ -20,6 +20,23 @@ class TranslationProbeContract(unittest.TestCase):
         self.assertIn('test "$MIN" = "15.0"', workflow)
         self.assertIn('/tmp/compat-udid', workflow)
 
+    def test_probe_dispatch_has_one_cell_and_skips_app_suite(self):
+        workflow = (ROOT / '.github/workflows/ios-compat.yml').read_text()
+        include = next(line for line in workflow.splitlines() if 'include: ${{ fromJSON' in line)
+        arrays = re.findall(r"'(\[.*?\])'", include)
+        self.assertEqual(len(arrays), 2)
+        probe, normal = map(json.loads, arrays)
+        self.assertEqual(probe, [{'runner': 'macos-15', 'pick': 'oldest', 'label': 'macos15-oldest'}])
+        self.assertEqual([cell['label'] for cell in normal], ['macos15-oldest', 'macos15-newest', 'macos26-newest'])
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.translation_probe", include)
+        app_guard = "if: github.event_name != 'workflow_dispatch' || !inputs.translation_probe"
+        self.assertEqual(workflow.count(app_guard), 4)
+        for name in ('Build and test the app (not part of the isolated probe)',
+                     'The app still declares iOS 15.0 as its minimum'):
+            self.assertIn('- name: ' + name + '\n        ' + app_guard, workflow)
+        self.assertIn('- run: brew install xcodegen\n        ' + app_guard, workflow)
+        self.assertIn('- run: xcodegen generate\n        ' + app_guard, workflow)
+
     def test_models_have_both_byte_and_digest_constraints(self):
         records = json.loads((PROBE / 'model-manifest.json').read_text())
         self.assertEqual(len(records), 3)
