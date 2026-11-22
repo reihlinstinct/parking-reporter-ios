@@ -22,8 +22,8 @@ jobs:
       - run: xcodegen generate
       - name: Start the shared municipal mock (app-owned server, pinned commit)
         run: |
-          MOCK_SHA=b770ca24123f9f282da02f053a0cb60ff441fb4d
-          MOCK_SHA256=d5b52fa31a5e411bac3fcb4ac23cbdb6e4956ec290bfded2ef45080e011eac9a
+          MOCK_SHA=96bedbef9604f982dfeb16c40b06add3ebb43cdd
+          MOCK_SHA256=406b002adf9323aaaa3af19ba5b70749b47e2c4d45030ac27108e82ae2905e0a
           curl -fsSL "https://raw.githubusercontent.com/reihlinstinct/parking-reporter-app/$MOCK_SHA/tools/mock_municipal/server.py" -o /tmp/mock_municipal_server.py
           echo "$MOCK_SHA256  /tmp/mock_municipal_server.py" | shasum -a 256 -c -
           python3 /tmp/mock_municipal_server.py --port 0 --ready-file /tmp/mock_municipal_ready.json > /tmp/mock_municipal.log 2>&1 &

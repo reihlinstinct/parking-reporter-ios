@@ -193,6 +193,30 @@ final class SharedMockServerTests: XCTestCase {
         await expectAPIError(try await client.login())
     }
 
+    func testQueuedCasePreservesTheExactReturnedIdentifierPair() async throws {
+        // queued_case: the city accepted the report but its web case is
+        // still queued — zero CRM GUID, nonzero web ID, no numeric number.
+        // The attachment must carry the exact returned pair; substituting
+        // the web ID into the CRM field is rejected (the mock answers 422).
+        try await control.scenario("queued_case", endpoint: "CreateCase", count: 1)
+        let token = try await client.login()
+        let response = try await client.createCase(token: token, contact: contact, report: report)
+        let zeroGuid = "00000000-0000-0000-0000-" + "000000000000"
+        XCTAssertEqual(response.value("CaseIdInCRM")?.stringValue, zeroGuid)
+        let web = try XCTUnwrap(response.value("WebCaseIdInCRM")?.stringValue)
+        XCTAssertFalse(web.isEmpty)
+        XCTAssertNotEqual(web, zeroGuid)
+        XCTAssertNil(response.value("CaseNumberInCRM")?.stringValue, "no numeric number while queued")
+        // Exact pair: accepted.
+        try await client.attachPhoto(token: token, caseIdInCRM: zeroGuid,
+                                     webCaseIdInCRM: web, fileName: "synthetic.jpg", jpeg: jpeg)
+        // Web ID substituted into the CRM field: rejected.
+        await expectAPIError(try await client.attachPhoto(token: token, caseIdInCRM: web,
+                                                          webCaseIdInCRM: web, fileName: "synthetic.jpg", jpeg: jpeg))
+        let stats = try await control.stats()
+        XCTAssertEqual(stats["AddFileToCase"], 2)
+    }
+
     func testDuplicateCaseBodyIsRefusedByTheMock() async throws {
         // The mock's assumed duplicate rule: an identical CreateCase body
         // (token aside) is refused. The client surfaces that refusal.
