@@ -77,6 +77,18 @@
       "allow": [
         "*.json"
       ]
+    },
+    "probes": {
+      "allow": [
+        "README.md",
+        "pathie-floor26.patch",
+        "core-probe.patch",
+        "translation_probe.cpp",
+        "model-manifest.json",
+        "fetch_models.py",
+        "run-probe-build.sh",
+        "pathie-mode-test.cpp"
+      ]
     }
   }
 }

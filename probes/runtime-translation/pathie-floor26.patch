@@ -1,0 +1,34 @@
+diff --git a/inference/marian-fork/src/3rd_party/pathie-cpp/src/path.cpp b/inference/marian-fork/src/3rd_party/pathie-cpp/src/path.cpp
+index e13d5ce..34c7ebd 100644
+--- a/inference/marian-fork/src/3rd_party/pathie-cpp/src/path.cpp
++++ b/inference/marian-fork/src/3rd_party/pathie-cpp/src/path.cpp
+@@ -3175 +3175,7 @@ std::vector<Path> Path::glob(const std::string& pattern, int flags /* = 0 */)
+-#if defined(_PATHIE_UNIX)
++#if defined(PATHIE_INFERENCE_UTF8_ONLY)
++  // Inference receives explicit verified model filenames, never globs.
++  // Unsupported expansion is an error, not an empty match or partial result.
++  (void)pattern;
++  (void)flags;
++  throw ErrnoError(ENOSYS);
++#elif defined(_PATHIE_UNIX)
+diff --git a/inference/marian-fork/src/3rd_party/pathie-cpp/src/pathie.cpp b/inference/marian-fork/src/3rd_party/pathie-cpp/src/pathie.cpp
+index d8e567e..a59e06b 100644
+--- a/inference/marian-fork/src/3rd_party/pathie-cpp/src/pathie.cpp
++++ b/inference/marian-fork/src/3rd_party/pathie-cpp/src/pathie.cpp
+@@ -113,0 +114,8 @@ std::string Pathie::convert_encodings(const char* from_encoding, const char* to_
++#if defined(PATHIE_INFERENCE_UTF8_ONLY)
++  // Mobile inference accepts only UTF-8 app-private model paths. Never
++  // silently claim that an unsupported encoding has been converted.
++  if (std::strcmp(from_encoding, "UTF-8") == 0 &&
++      std::strcmp(to_encoding, "UTF-8") == 0)
++    return string;
++  throw Pathie::ErrnoError(ENOSYS);
++#else
+@@ -175,0 +184 @@ std::string Pathie::convert_encodings(const char* from_encoding, const char* to_
++#endif
+@@ -185 +194 @@ std::string Pathie::utf8_to_filename(const std::string& utf8)
+-#if defined(__APPLE__) || defined(PATHIE_ASSUME_UTF8_ON_UNIX)
++#if defined(__APPLE__) || defined(PATHIE_ASSUME_UTF8_ON_UNIX) || defined(PATHIE_INFERENCE_UTF8_ONLY)
+@@ -209 +218 @@ std::string Pathie::filename_to_utf8(const std::string& native_filename)
+-#if defined(__APPLE__) || defined(PATHIE_ASSUME_UTF8_ON_UNIX)
++#if defined(__APPLE__) || defined(PATHIE_ASSUME_UTF8_ON_UNIX) || defined(PATHIE_INFERENCE_UTF8_ONLY)

@@ -1,5 +1,13 @@
 name: iOS compatibility matrix
-on: [pull_request, workflow_dispatch]
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      translation_probe:
+        description: 'Run isolated pinned synthetic translation probe, not app integration'
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -47,6 +55,7 @@ jobs:
         run: |
           . /tmp/sim.env
           UDID=$(xcrun simctl create compat "$TYPE" "$RT")
+          printf '%s\n' "$UDID" > /tmp/compat-udid
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           echo "Testing on iOS $RTVER"
           xcodebuild -project ParkingReporter.xcodeproj -scheme ParkingReporter -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -resultBundlePath build/Compat.xcresult CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
@@ -56,6 +65,18 @@ jobs:
           MIN=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist")
           echo "MinimumOSVersion=$MIN"
           test "$MIN" = "15.0"
+      - name: Qualify isolated real translation engine (explicit opt-in only)
+        if: github.event_name == 'workflow_dispatch' && inputs.translation_probe && matrix.label == 'macos15-oldest'
+        run: |
+          brew install cmake zstd
+          bash scripts/run_translation_probe.sh
+      - name: Upload translation probe observations, not a quality verdict
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.translation_probe && matrix.label == 'macos15-oldest'
+        with:
+          name: isolated-translation-probe
+          path: build/translation-probe/
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

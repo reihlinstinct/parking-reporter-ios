@@ -1,0 +1,32 @@
+[
+  {
+    "name": "vocab.heen.spm",
+    "version": "3.0",
+    "architecture": "tiny",
+    "compressed_size": 345626,
+    "compressed_sha256": "ac6008951d0a19504e3c2e7c13934d125879e855609d9cee0064bf36211de7eb",
+    "decompressed_size": 845177,
+    "decompressed_sha256": "45f5d413b9208c5f24340ab0e20a63604a572784d289baa2d788deea946f79a2",
+    "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/d24e9e55-3797-4da5-83ad-c12588261c43.zst"
+  },
+  {
+    "name": "lex.50.50.heen.s2t.bin",
+    "version": "3.0",
+    "architecture": "tiny",
+    "compressed_size": 1611935,
+    "compressed_sha256": "4c598bb60f68a22313c246b714e89c8ede5eb7789078f66b985fa38444588f57",
+    "decompressed_size": 4636028,
+    "decompressed_sha256": "427c88732cb93b28d2a947cace79f62aabceb7d6f4438516e85994b14a73b68e",
+    "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/982a2c37-ca81-4610-bdea-96eff0f21165.zst"
+  },
+  {
+    "name": "model.heen.intgemm.alphas.bin",
+    "version": "3.0",
+    "architecture": "tiny",
+    "compressed_size": 12874532,
+    "compressed_sha256": "673f5c4954c452775c90f087ffbbe603ffe1daca8b13009a64331b59bea7111e",
+    "decompressed_size": 17141051,
+    "decompressed_sha256": "7291cab3ec483b8cf524da96201fe947dca8c550132be21a06badeb946b5c079",
+    "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/806b0184-868b-48ee-b58c-42d4ae9ba67d.zst"
+  }
+]

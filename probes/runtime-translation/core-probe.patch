@@ -1,0 +1,22 @@
+diff --git a/core/CMakeLists.txt b/core/CMakeLists.txt
+index f971fbe..f697d47 100644
+--- a/core/CMakeLists.txt
++++ b/core/CMakeLists.txt
+@@ -107,0 +108,4 @@ if(TRANSLATEKIT_WITH_ENGINE)
++    # Feasibility-only: explicit UTF-8 filenames and no glob expansion.
++    if(ANDROID AND ANDROID_PLATFORM_LEVEL LESS 28)
++        target_compile_definitions(pathie-cpp PRIVATE PATHIE_INFERENCE_UTF8_ONLY)
++    endif()
+@@ -112,0 +117,12 @@ set_target_properties(translatekit_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
++option(TRANSLATEKIT_BUILD_PROBE "Build the isolated real-model probe" OFF)
++if(TRANSLATEKIT_BUILD_PROBE)
++    if(NOT TRANSLATEKIT_WITH_ENGINE)
++        message(FATAL_ERROR "The probe requires the real engine, never a stub")
++    endif()
++    add_executable(translation_probe translation_probe.cpp)
++    target_link_libraries(translation_probe PRIVATE translatekit_core)
++    if(ANDROID)
++        target_link_libraries(translation_probe PRIVATE log)
++    endif()
++endif()
++
