@@ -196,15 +196,27 @@ final class SubmissionStateMachine {
             // have no municipal case (CreateCase is never posted before
             // "creating" is persisted); recovery is a deliberate new
             // report, never an automatic resubmit.
-            let hasBoundaryMarker = state.value("journal_boundary") != nil
+            // Exact-marker admission: only journal_boundary == 1 proves
+            // the boundary. A null, mistyped, or future marker value is
+            // no proof and the state is held like an unmarked one.
+            let hasBoundaryMarker: Bool
+            if case .int(1)? = state.value("journal_boundary") {
+                hasBoundaryMarker = true
+            } else {
+                hasBoundaryMarker = false
+            }
             if persistedState != nil && state.value("status")?.stringValue == "prepared" && !hasBoundaryMarker {
                 throw MunicipalError.reviewNeeded("This saved state predates the durable submission boundary; its contact registration may already have run. No municipal case was created. Inspect the state; a fresh report is the safe continuation.")
             }
             // Stamp every state this build writes: the marker asserts the
             // writer persists "contacting" before the contact POST, so a
             // marked "prepared" state is provably pre-mutation and may
-            // retry freely. snake_case, additive; the helper and Android
-            // tolerate unknown keys, so reconciliation is unaffected.
+            // retry freely. snake_case and additive, so readers tolerate
+            // the field — but that is NOT cross-reader safety: an older
+            // Android or helper ignores the marker and would still replay
+            // a marked "prepared" state its own unsafe way. The guarantee
+            // covers only readers that enforce it; cross-reader replay
+            // protection is the app owner's #751 scope.
             state = state.setting("journal_boundary", .int(1))
             state = state.setting("photo_sha256", .string(actualDigest))
             if state.value("status")?.stringValue == "prepared" {

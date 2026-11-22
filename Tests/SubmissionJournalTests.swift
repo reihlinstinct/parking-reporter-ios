@@ -272,25 +272,31 @@ final class SubmissionJournalTests: XCTestCase {
     /// app owner's counterevidence). Held before any network call,
     /// pending the contact-upsert contract verification (app #747/#751).
     func testLegacyPreparedWithoutBoundaryMarkerIsHeld() async throws {
-        for withDigest in [false, true] {
-            MockMunicipalServer.reset()
-            var pairs: [(String, PyValue)] = [
-                ("version", .int(1)), ("status", .string("prepared")),
-                ("file_name", .string("synthetic.jpg")),
-            ]
-            if withDigest { pairs.append(("photo_sha256", .string(submissionPhotoDigest(jpeg)))) }
-            let store = MemoryStore()
-            store.state = .object(pairs)
-            let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
-            do {
-                _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
-                XCTFail("a legacy prepared state must be held (digest: \(withDigest))")
-            } catch let error as MunicipalError {
-                guard case .reviewNeeded(let message) = error else { return XCTFail("expected reviewNeeded, got \(error)") }
-                XCTAssertTrue(message.contains("contact registration may already have run"), message)
-                XCTAssertTrue(message.contains("No municipal case was created"), message)
+        // Unmarked (with and without a digest) and wrongly valued markers:
+        // only exactly journal_boundary == 1 proves the boundary.
+        let markers: [PyValue?] = [nil, .null, .string("1"), .int(2), .bool(true)]
+        for marker in markers {
+            for withDigest in [false, true] {
+                MockMunicipalServer.reset()
+                var pairs: [(String, PyValue)] = [
+                    ("version", .int(1)), ("status", .string("prepared")),
+                    ("file_name", .string("synthetic.jpg")),
+                ]
+                if let marker { pairs.append(("journal_boundary", marker)) }
+                if withDigest { pairs.append(("photo_sha256", .string(submissionPhotoDigest(jpeg)))) }
+                let store = MemoryStore()
+                store.state = .object(pairs)
+                let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+                do {
+                    _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+                    XCTFail("a legacy prepared state must be held (marker: \(String(describing: marker)), digest: \(withDigest))")
+                } catch let error as MunicipalError {
+                    guard case .reviewNeeded(let message) = error else { return XCTFail("expected reviewNeeded, got \(error)") }
+                    XCTAssertTrue(message.contains("contact registration may already have run"), message)
+                    XCTAssertTrue(message.contains("No municipal case was created"), message)
+                }
+                XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
             }
-            XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
         }
     }
 
