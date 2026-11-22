@@ -225,8 +225,10 @@ struct RegistryStatusView: View {
         }
     }
 
-    @ViewBuilder
-    private func licenceLine(_ current: RegistrySnapshot) -> some View {
+    /// Plain control flow lives here, not in the @ViewBuilder body: statement
+    /// `if` assignments inside a builder are parsed as view content (`()`
+    /// cannot conform to View).
+    private func licenceLineParts(_ current: RegistrySnapshot) -> (text: String, status: LicenceStatus?, days: Int?) {
         let vehicle = current.vehicle
         var until: RegistryDate?
         if case .found(let record) = vehicle { until = record.licenceValidUntil }
@@ -261,7 +263,15 @@ struct RegistryStatusView: View {
             }
             status = nil
         }
-        let text = t(key, ["days": String(days ?? 0)])
+        return (t(key, ["days": String(days ?? 0)]), status, days)
+    }
+
+    @ViewBuilder
+    private func licenceLine(_ current: RegistrySnapshot) -> some View {
+        let parts = licenceLineParts(current)
+        let status = parts.status
+        let days = parts.days
+        let text = parts.text
         if status == .expired {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
