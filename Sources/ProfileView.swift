@@ -13,15 +13,37 @@ struct ProfileView: View {
     @State private var profile = ReporterProfile()
     @State private var status = ""
     @State private var canSave = false
+    /// Municipal fields the user actually edited this visit (issue #92): only a touched
+    /// field saves as typed (blank = cleared); an untouched field keeps its stored value.
+    @State private var touchedMunicipal: Set<String> = []
+    /// Fixed IDs of unset credentials from the last fresh read (never values).
+    @State private var missingCredentials: [String] = []
+    /// Injected with the same isolation as `store`: a preview wiring must never
+    /// write the production missing-field record (issue #92 review).
+    let missingStore: MissingCredentialStore
     /// Starts locked: the saved profile is only shown after a fresh authentication.
     @State private var locked = true
 
     init(language: ReviewLanguage = .english,
          store: ProfileStore = ProfileStore(),
+         missingStore: MissingCredentialStore = MissingCredentialStore(),
          gate: AuthenticationGate = AuthenticationGate(provider: LocalDeviceAuthentication())) {
         self.language = language
         self.store = store
+        self.missingStore = missingStore
         self._gate = ObservedObject(wrappedValue: gate)
+    }
+
+    /// The --preview-profile wiring: always-success preview authentication must never
+    /// reach production state, so BOTH the encrypted profile store and the plaintext
+    /// missing-field record are isolated (issue #85 preview, issue #92 review).
+    static func preview(language: ReviewLanguage) -> ProfileView {
+        ProfileView(language: language,
+                    store: ProfileStore(service: ProfileStore.productionService + ".preview",
+                                        account: "preview",
+                                        filename: "preview-reporter-profile.bin"),
+                    missingStore: MissingCredentialStore(filename: "preview-missing-municipal-fields.json"),
+                    gate: AuthenticationGate(provider: PreviewDeviceAuthentication()))
     }
 
     private var profileValid: Bool {
@@ -57,6 +79,19 @@ struct ProfileView: View {
                     if !profileValid && canSave { Text(language.text("יש להשלים שם, טלפון נייד או מספר בינלאומי, ותעודת זהות תקינה כדי לשמור.", "Enter a name, a mobile or international phone number and a valid ID to save.")).font(.footnote).foregroundColor(.secondary) }
                 }
             }
+            if !locked {
+                Section {
+                    DisclosureGroup(language.text("מתקדם: API עירוני (106)", "Advanced: municipal API (106)")) {
+                        Text(language.text("אופציונלי בגרסת הפיתוח. נשמר רק בתוך הפרופיל המוצפן במכשיר; לעולם לא נרשם בלוג ולא נשלח.", "Optional in this development version. Stored only inside the encrypted on-device profile; never logged or sent.")).font(.footnote).foregroundColor(.secondary)
+                        SecureField(language.text("מפתח מנוי", "Subscription key"), text: credentialBinding(\.municipalSubscriptionKey, id: MunicipalFieldID.subscriptionKey.rawValue)).disableAutocorrection(true).textContentType(nil)
+                        TextField(language.text("שם משתמש ל-API", "API username"), text: credentialBinding(\.municipalUsername, id: MunicipalFieldID.apiUsername.rawValue)).disableAutocorrection(true).textContentType(nil).textInputAutocapitalization(.never)
+                        SecureField(language.text("סיסמה ל-API", "API password"), text: credentialBinding(\.municipalPassword, id: MunicipalFieldID.apiPassword.rawValue)).disableAutocorrection(true).textContentType(nil)
+                        if !missingCredentials.isEmpty {
+                            Text(language.text("חסרים: ", "Missing: ") + missingCredentials.joined(separator: ", ")).font(.footnote).foregroundColor(.secondary)
+                        }
+                    }
+                }
+            }
             if !status.isEmpty { Section { Text(status) } }
         }
         .navigationTitle(language.text("הגדרות", "Settings")).navigationBarTitleDisplayMode(.inline)
@@ -88,12 +123,27 @@ struct ProfileView: View {
         }
     }
 
+    /// A field edit marks its municipal credential as touched, so a later save treats
+    /// a blanked field as an explicit clearing while untouched fields keep stored values.
+    private func credentialBinding(_ keyPath: WritableKeyPath<ReporterProfile, String>, id: String) -> Binding<String> {
+        Binding(get: { profile[keyPath: keyPath] },
+                set: { profile[keyPath: keyPath] = $0; touchedMunicipal.insert(id) })
+    }
+
     /// Asks for fresh authentication, then loads the saved profile into the form.
     private func unlock() {
         let started = gate.require(.openReporterDetails,
                                    reason: language.text("בטלו נעילה כדי לפתוח את פרטי המדווח", "Unlock to open reporter details")) {
             do {
-                profile = try store.load()
+                let loaded = try store.load()
+                profile = loaded
+                // Secrets are never pre-filled: an untouched credential field keeps its
+                // stored value through the merge, and no secret lingers on screen.
+                profile.municipalSubscriptionKey = ""
+                profile.municipalUsername = ""
+                profile.municipalPassword = ""
+                missingCredentials = loaded.missingMunicipalFields()
+                touchedMunicipal = []
                 canSave = true
                 locked = false
                 status = ""
@@ -110,7 +160,13 @@ struct ProfileView: View {
         let started = gate.require(.saveProfile,
                                    reason: language.text("בטלו נעילה כדי לשמור את פרטי המדווח", "Unlock to save reporter details")) {
             do {
-                try store.save(ReporterValidation.normalized(profile))
+                let pipeline = ProfileSavePipeline(store: store, missingStore: missingStore)
+                try pipeline.save(ReporterValidation.normalized(profile), touchedMunicipal: touchedMunicipal)
+                profile.municipalSubscriptionKey = ""
+                profile.municipalUsername = ""
+                profile.municipalPassword = ""
+                touchedMunicipal = []
+                missingCredentials = (try? store.load().missingMunicipalFields()) ?? []
                 status = language.text("נשמר במכשיר.", "Saved on this device.")
             } catch {
                 status = language.text("השמירה נכשלה. שום פרט לא נשלח.", "Could not save. No profile was sent.")
@@ -124,7 +180,10 @@ struct ProfileView: View {
                                    reason: language.text("בטלו נעילה כדי למחוק את הפרופיל", "Unlock to delete the profile")) {
             do {
                 try store.delete()
+                try? missingStore.clear()
                 profile = ReporterProfile()
+                touchedMunicipal = []
+                missingCredentials = []
                 canSave = true
                 status = language.text("נמחק.", "Deleted.")
             } catch {
@@ -139,6 +198,8 @@ struct ProfileView: View {
     /// Settings navigation re-authenticates on appear.
     private func clearSensitive(unlockedOnReturn: Bool) {
         profile = ReporterProfile()
+        touchedMunicipal = []
+        missingCredentials = []
         canSave = false
         locked = true
         status = unlockedOnReturn
