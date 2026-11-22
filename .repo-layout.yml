@@ -87,7 +87,8 @@
         "model-manifest.json",
         "fetch_models.py",
         "run-probe-build.sh",
-        "pathie-mode-test.cpp"
+        "pathie-mode-test.cpp",
+        "cmake-requirements.txt"
       ]
     }
   }
