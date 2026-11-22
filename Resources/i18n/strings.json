@@ -1613,6 +1613,14 @@
       "am": "መሠረታዊ ቅንብሮች",
       "fr": "Configuration de base"
     },
+    "setup.auth.failed": {
+      "he": "האימות בוטל או נכשל. הפרטים לא נשמרו.",
+      "en": "Authentication was cancelled or failed. The details were not saved.",
+      "ar": "تم إلغاء المصادقة أو فشلت. لم يتم حفظ التفاصيل.",
+      "ru": "Аутентификация отменена или не удалась. Данные не были сохранены.",
+      "am": "ማረጋገጥ ተሰርዟል ወይም አልተሳካም። ዝርዝሮቹ አልተቀመጡም።",
+      "fr": "L'authentification a été annulée ou a échoué. Les informations n'ont pas été enregistrées."
+    },
     "setup.description": {
       "he": "בחרו שפה ומלאו את פרטי המדווח. אפשר להשלים אחר כך בהגדרות; צילום וייבוא תמונות זמינים גם ללא מילוי הפרטים. שמירה דורשת ביטול נעילת המכשיר.",
       "en": "Choose a language and enter reporter details. You can finish later in Settings; taking and importing photos works without these details. Saving requires unlocking your device.",

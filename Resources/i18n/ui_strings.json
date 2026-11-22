@@ -426,6 +426,54 @@
       "ar": "تغيّرت الفئة لدى البلدية؛ لم يُستبدل النص.",
       "ru": "Категория изменилась в муниципалитете; текст не был заменён.",
       "am": "ምድቡ በከተማው ተቀይሯል፤ ጽሑፉ አልተተካም።"
+    },
+    "No passcode is set on this device. Set one in iPhone Settings to protect reporter details.": {
+      "fr": "Aucun code n'est défini sur cet appareil. Définissez-en un dans les Réglages de l'iPhone pour protéger les informations du déclarant.",
+      "ar": "لا يوجد رمز مرور على هذا الجهاز. عيّن رمزًا في إعدادات iPhone لحماية بيانات المُبلِّغ.",
+      "ru": "На этом устройстве не задан код-пароль. Задайте его в настройках iPhone, чтобы защитить данные заявителя.",
+      "am": "በዚህ መሣሪያ ላይ ምንም የይለፍ ኮድ አልተቀመጠም። የሪፖርተር ዝርዝሮችን ለመጠበቅ በiPhone ቅንብሮች ውስጥ አንዱን ያዘጋጁ።"
+    },
+    "Reporter details are locked": {
+      "fr": "Les informations du déclarant sont verrouillées",
+      "ar": "بيانات المُبلِّغ مقفلة",
+      "ru": "Данные заявителя заблокированы",
+      "am": "የሪፖርተር ዝርዝሮች ተቆልፈዋል"
+    },
+    "Unlock": {
+      "fr": "Déverrouiller",
+      "ar": "فتح القفل",
+      "ru": "Разблокировать",
+      "am": "ክፈት"
+    },
+    "Authentication was cancelled or failed. Nothing changed.": {
+      "fr": "L'authentification a été annulée ou a échoué. Rien n'a changé.",
+      "ar": "تم إلغاء المصادقة أو فشلت. لم يتغير شيء.",
+      "ru": "Аутентификация отменена или не удалась. Ничего не изменилось.",
+      "am": "ማረጋገጥ ተሰርዟል ወይም አልተሳካም። ምንም ነገር አልተቀየረም።"
+    },
+    "Unlock to open reporter details": {
+      "fr": "Déverrouillez pour ouvrir les informations du déclarant",
+      "ar": "افتح القفل لعرض بيانات المُبلِّغ",
+      "ru": "Разблокируйте, чтобы открыть данные заявителя",
+      "am": "የሪፖርተር ዝርዝሮችን ለመክፈት ይክፈቱ"
+    },
+    "Unlock to save reporter details": {
+      "fr": "Déverrouillez pour enregistrer les informations du déclarant",
+      "ar": "افتح القفل لحفظ بيانات المُبلِّغ",
+      "ru": "Разблокируйте, чтобы сохранить данные заявителя",
+      "am": "የሪፖርተር ዝርዝሮችን ለማስቀመጥ ይክፈቱ"
+    },
+    "Unlock to delete the profile": {
+      "fr": "Déverrouillez pour supprimer le profil",
+      "ar": "افتح القفل لحذف الملف الشخصي",
+      "ru": "Разблокируйте, чтобы удалить профиль",
+      "am": "መገለጫውን ለመሰረዝ ይክፈቱ"
+    },
+    "Details were cleared when the app went to the background. Unlock to load them again.": {
+      "fr": "Les informations ont été effacées lorsque l'app est passée en arrière-plan. Déverrouillez pour les recharger.",
+      "ar": "تم مسح البيانات عندما انتقل التطبيق إلى الخلفية. افتح القفل لتحميلها مرة أخرى.",
+      "ru": "Данные были очищены при переходе приложения в фоновый режим. Разблокируйте, чтобы загрузить их снова.",
+      "am": "መተግበሪያው ወደ ኋላ ሲሄድ ዝርዝሮቹ ጠርገዋል። እንደገና ለመጫን ይክፈቱ።"
     }
   }
 }
