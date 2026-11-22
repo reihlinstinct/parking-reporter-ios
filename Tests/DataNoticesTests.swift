@@ -1,4 +1,5 @@
 import XCTest
+@testable import ParkingReporter
 
 /// Issue #91: every dataset the app ships must have a corresponding notice,
 /// and every notice must point at data that actually ships and loads.
