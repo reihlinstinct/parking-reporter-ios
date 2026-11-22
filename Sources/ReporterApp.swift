@@ -33,6 +33,10 @@ struct ContentView: View {
     @State private var needsPhotoLocationChoice = false
     @State private var askPhotoLocation = false
     @State private var cleanupFailed = false
+    @State private var preparedOutgoing: PreparedOutgoingEvidence?
+    @State private var reviewedOutgoingSHA256: String?
+    @State private var outgoingPreparationFailed = false
+    @State private var showOutgoingReview = false
     @State private var busy = false
     @State private var editing: Bool
     @State private var revision = UUID()
@@ -58,6 +62,12 @@ struct ContentView: View {
         _editing = State(initialValue: demo && uncertain)
         _review = State(initialValue: demo && !args.contains("--preview-capture"))
         let category: ReportCategory = args.contains("--preview-sign") ? .brokenSign : args.contains("--preview-crosswalk") ? .fadedCrosswalk : demo ? .sidewalkParking : .unknown
+        if demo && args.contains("--preview-outgoing-jpeg"), let evidence = try? ReviewPreview.photoMetadataEvidence(),
+           let prepared = try? OutgoingEvidencePreparer.prepare(evidence) {
+            _previewEvidence = State(initialValue: evidence)
+            _preparedOutgoing = State(initialValue: prepared)
+            _showOutgoingReview = State(initialValue: true)
+        }
         _category = State(initialValue: category)
         if demo && args.contains("--preview-photo-metadata"), let evidence = try? ReviewPreview.photoMetadataEvidence() {
             _previewEvidence = State(initialValue: evidence)
@@ -78,6 +88,16 @@ struct ContentView: View {
             }) { selected in
                 if selected.kind == .camera { CameraPicker { accept($0, ticket: selected.id) } }
                 else { PhotoPicker { accept($0, ticket: selected.id) } }
+            }
+            .sheet(isPresented: $showOutgoingReview) {
+                if let prepared = preparedOutgoing {
+                    OutgoingPhotoReviewView(evidence: prepared, language: language, onApprove: { digest in
+                        guard preparedOutgoing?.outgoingSHA256 == digest,
+                              reviewEvidence?.id == prepared.originalID,
+                              reviewEvidence?.originalSHA256 == prepared.originalSHA256 else { return }
+                        reviewedOutgoingSHA256 = digest; showOutgoingReview = false
+                    }, onCancel: { showOutgoingReview = false })
+                }
             }
             .alert(language.text("להשתמש במיקום השמור בתמונה?", "Use location saved in this photo?"), isPresented: $askPhotoLocation) {
                 Button(language.text("שימוש במיקום מהתמונה", "Use photo location")) { confirmedPhotoCoordinates = reviewEvidence?.reviewCoordinates(usePhotoLocation: true) }
@@ -148,6 +168,13 @@ struct ContentView: View {
                             }.frame(maxWidth: .infinity).frame(height: 188)
                         }
                     }.background(Color(.secondarySystemGroupedBackground)).cornerRadius(18)
+                    if outgoingPreparationFailed {
+                        Text(language.text("לא ניתן להכין JPEG לשליחה. השליחה נשארת חסומה.", "Outgoing JPEG could not be prepared. Sending stays blocked.")).font(.footnote).foregroundColor(.orange)
+                    } else if let prepared = preparedOutgoing {
+                        Button(reviewedOutgoingSHA256 == prepared.outgoingSHA256
+                            ? language.text("ה-JPEG נבדק", "JPEG reviewed")
+                            : language.text("בדיקת JPEG לשליחה", "Review outgoing JPEG")) { showOutgoingReview = true }.frame(minHeight:44)
+                    }
                     if image != nil && category.requiresPlate {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 10) {
@@ -267,8 +294,11 @@ struct ContentView: View {
                 }
                 return
             }
+            let preparedJPEG = try? OutgoingEvidencePreparer.prepare(photo.evidence)
             DispatchQueue.main.async {
                 guard revision == token else { discardImport(photo); return }
+                preparedOutgoing = preparedJPEG; reviewedOutgoingSHA256 = nil
+                outgoingPreparationFailed = preparedJPEG == nil
                 let previous = storedOriginal
                 storedOriginal = photo; previewEvidence = nil; image = preview
                 plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
