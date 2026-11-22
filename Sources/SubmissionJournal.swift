@@ -1,0 +1,289 @@
+import Foundation
+import CryptoKit
+
+/// One-attempt submission journal, ported from Android
+/// `municipal/SubmissionStateMachine.kt`, `FileSubmissionStateStore.kt`,
+/// `MunicipalCaseReference.kt` and `SubmissionHistory.kt`
+/// (parking-reporter-app main 2bb9aa9), which mirror parking-report-helper
+/// api106.py `submit()` (helper 0.6.0, pinned 51dd5c0).
+///
+/// States (stored lowercase, like the helper's state files):
+/// prepared -> creating -> created -> attaching -> complete.
+///
+/// The rules that protect against duplicate municipal cases:
+/// - a saved "creating" state means the previous CreateCase result is
+///   uncertain: refuse, never resubmit;
+/// - a saved "attaching" state means the case exists but its photo was not
+///   confirmed: refuse unless retryPhoto=true, and retryPhoto only
+///   re-attempts the photo, never the case;
+/// - "complete" short-circuits to alreadySubmitted;
+/// - an unknown status refuses;
+/// - every state change is persisted before the next network call.
+///
+/// This does not enable live Send: the coordinator is exercised against
+/// mock clients and the mock server only. Issue #97.
+
+enum SubmissionResult: Equatable {
+    case submitted(PyValue)
+    case alreadySubmitted(PyValue)
+
+    var caseReceipt: PyValue {
+        switch self {
+        case .submitted(let receipt), .alreadySubmitted(let receipt): return receipt
+        }
+    }
+}
+
+/// The store interface keeps the state machine pure: production wires a
+/// durable on-device store; tests use in-memory or fault-injecting ones.
+/// State JSON uses the helper's shape
+/// ({"version": 1, "status": ..., "file_name": ..., "case": {...}}) so
+/// cross-tool reconciliation stays possible.
+protocol SubmissionStateStore {
+    /// The persisted state, or nil when nothing was persisted yet.
+    func read() throws -> PyValue?
+    /// Durably persists the state. Throwing aborts the submission (fail-closed).
+    func write(_ state: PyValue) throws
+    /// Runs `block` while holding this store's exclusive submission claim,
+    /// refusing when another in-flight submission already holds it. The
+    /// claim spans the whole submit call: two concurrent submissions must
+    /// never both reach CreateCase (a duplicate municipal case is the worst
+    /// outcome this app can produce).
+    func withSubmissionLock<T>(_ block: () async throws -> T) async throws -> T
+}
+
+/// SHA-256 of the exact outgoing bytes: the only photo identity the journal keeps.
+func submissionPhotoDigest(_ jpeg: [UInt8]) -> String {
+    SHA256.hash(data: Data(jpeg)).map { String(format: "%02x", $0) }.joined()
+}
+
+final class SubmissionStateMachine {
+    private let client: MunicipalClient
+    private let fileNameGenerator: () -> String
+
+    init(client: MunicipalClient, fileNameGenerator: @escaping () -> String = { UUID().uuidString + ".jpg" }) {
+        self.client = client
+        self.fileNameGenerator = fileNameGenerator
+    }
+
+    /// Single-photo submit: the shown draft's text and the exact outgoing
+    /// JPEG bytes, bound to the saved state. `photoSha256` (when given) is
+    /// the caller-computed digest of the shown/approved photo; a mismatch
+    /// with the saved submission refuses rather than sends different
+    /// evidence.
+    @discardableResult
+    func submit(
+        store: SubmissionStateStore,
+        contact: PyValue,
+        report: PyValue,
+        jpeg: [UInt8],
+        retryPhoto: Bool = false,
+        photoSha256: String? = nil,
+        afterSuccessfulSubmission: (@Sendable (MunicipalClient, String) async -> Void)? = nil
+    ) async throws -> SubmissionResult {
+        var completedToken: String?
+        let result = try await store.withSubmissionLock { () async throws -> SubmissionResult in
+            var contact = contact
+            var state = try store.read() ?? PyValue.object([
+                ("version", .int(1)),
+                ("status", .string("prepared")),
+            ])
+            if state.value("file_name") == nil {
+                state = state.setting("file_name", .string(fileNameGenerator()))
+            }
+            switch state.value("status")?.stringValue {
+            case "prepared", "creating", "created", "attaching", "complete": break
+            default:
+                throw MunicipalError.reviewNeeded("Unknown saved state; inspect the stored state before continuing.")
+            }
+            if case .int(2) = state.value("version") {
+                throw MunicipalError.reviewNeeded("The saved state belongs to a multi-photo submission; this port continues single-photo submissions only.")
+            }
+            if state.value("status")?.stringValue == "creating" {
+                throw MunicipalError.reviewNeeded("A previous case creation has an uncertain result. Check the municipal app; do not delete the state and resubmit.")
+            }
+            if state.value("status")?.stringValue == "complete" {
+                return .alreadySubmitted(state.value("case") ?? .object([]))
+            }
+            if retryPhoto && state.value("status")?.stringValue == "prepared" {
+                throw MunicipalError.input("No existing municipal case in the saved state. retryPhoto will not create one.")
+            }
+            if state.value("status")?.stringValue == "attaching" && !retryPhoto {
+                throw MunicipalError.reviewNeeded("The report exists but its photo was not confirmed. Use retryPhoto after checking the municipal app.")
+            }
+            if let photoSha256 = photoSha256 {
+                if let previous = state.value("photo_sha256")?.stringValue, previous != photoSha256 {
+                    throw MunicipalError.reviewNeeded("Outgoing photo differs from the saved submission.")
+                }
+                state = state.setting("photo_sha256", .string(photoSha256))
+            }
+            if state.value("status")?.stringValue == "prepared" {
+                try store.write(state)
+            }
+            let token = try await client.login()
+            if state.value("status")?.stringValue == "prepared" {
+                // The helper's contact dict carries the token into CreateCase.
+                contact = contact.setting("Token", .string(token))
+                let contactResponse = try await client.upsertContact(token: token, contact: contact)
+                guard let contactId = contactResponse.value("ContactIdInCRM")?.stringValue,
+                      !contactId.isEmpty else {
+                    throw MunicipalError.api("Contact registration returned no ID.")
+                }
+                contact = contact.setting("ContactIdInCRM", .string(contactId))
+                state = state.setting("status", .string("creating"))
+                try store.write(state)
+                do {
+                    let response = try await client.createCase(token: token, contact: contact, report: report)
+                    guard let caseId = response.value("CaseIdInCRM")?.stringValue, !caseId.isEmpty,
+                          let webCaseId = response.value("WebCaseIdInCRM")?.stringValue, !webCaseId.isEmpty else {
+                        // A missing numeric case number is never a rejection,
+                        // but a missing case reference is a failed receipt.
+                        throw MunicipalError.api("Missing case reference.")
+                    }
+                    var receipt: [(String, PyValue)] = [
+                        ("CaseIdInCRM", .string(caseId)),
+                        ("WebCaseIdInCRM", .string(webCaseId)),
+                    ]
+                    receipt.append(("CaseNumberInCRM", response.value("CaseNumberInCRM") ?? .null))
+                    state = state.setting("case", .object(receipt))
+                    state = state.setting("status", .string("created"))
+                    try store.write(state)
+                } catch let error as MunicipalError {
+                    if case .reviewNeeded = error { throw error }
+                    throw MunicipalError.reviewNeeded("Case creation result is uncertain. No automatic retry. Check the municipal app.")
+                } catch {
+                    throw MunicipalError.reviewNeeded("Case creation result is uncertain. No automatic retry. Check the municipal app.")
+                }
+            }
+            state = state.setting("status", .string("attaching"))
+            try store.write(state)
+            guard let caseReceipt = state.value("case"),
+                  let caseId = caseReceipt.value("CaseIdInCRM")?.stringValue,
+                  let webCaseId = caseReceipt.value("WebCaseIdInCRM")?.stringValue,
+                  let fileName = state.value("file_name")?.stringValue else {
+                throw MunicipalError.reviewNeeded("Saved state lost the case reference.")
+            }
+            do {
+                try await client.attachPhoto(token: token, caseIdInCRM: caseId,
+                                             webCaseIdInCRM: webCaseId, fileName: fileName, jpeg: jpeg)
+            } catch let error as MunicipalError {
+                if case .reviewNeeded = error { throw error }
+                throw MunicipalError.reviewNeeded("The report exists; photo attachment was not confirmed. Use retryPhoto after checking the municipal app.")
+            } catch {
+                throw MunicipalError.reviewNeeded("The report exists; photo attachment was not confirmed. Use retryPhoto after checking the municipal app.")
+            }
+            state = state.setting("status", .string("complete"))
+            try store.write(state)
+            completedToken = token
+            return .submitted(caseReceipt)
+        }
+        if let token = completedToken {
+            try? await afterSuccessfulSubmission?(client, token)
+        }
+        return result
+    }
+}
+
+/// Keep the exact pair returned by CreateCase. A zero CRM ID is normal
+/// while the municipal web case is queued; AddFileToCase uses its nonzero
+/// web ID. Never substitute the web ID into the CRM field or invent either
+/// value.
+enum MunicipalCaseReference {
+    static func requireAttachable(_ receipt: PyValue) throws -> (crm: String, web: String) {
+        let crm = receipt.value("CaseIdInCRM")?.stringValue
+        let web = receipt.value("WebCaseIdInCRM")?.stringValue ?? ""
+        guard let crmValue = crm, !crmValue.trimmingCharacters(in: .whitespaces).isEmpty else {
+            throw MunicipalError.input("Missing case reference.")
+        }
+        func usable(_ value: String) -> Bool {
+            !value.trimmingCharacters(in: CharacterSet(charactersIn: "0- ")).isEmpty
+        }
+        guard usable(crmValue) || usable(web) else {
+            throw MunicipalError.input("Missing case reference.")
+        }
+        return (crmValue, web)
+    }
+}
+
+/// The identifier a sent report carries in the report history (owner
+/// 2026-11-16): the case number the city returned (CaseNumberInCRM) when
+/// there is one, otherwise WebCaseIdInCRM, both exactly as returned. Read
+/// from the saved submission state, so it is the same data the success
+/// screen showed. Nil when the report has no created case yet or the state
+/// carries neither value. Never looked up, derived or invented.
+func historyIdentifier(_ state: PyValue) -> String? {
+    guard let status = state.value("status")?.stringValue,
+          ["created", "attaching", "complete"].contains(status),
+          let receipt = state.value("case") else { return nil }
+    func value(_ key: String) -> String? {
+        guard let text = receipt.value(key)?.stringValue,
+              !text.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return text
+    }
+    return value("CaseNumberInCRM") ?? value("WebCaseIdInCRM")
+}
+
+/// Durable on-device store: one JSON state file per report, written
+/// atomically (tmp + rename via Data.write(.atomic)) so an interrupted
+/// write can never leave a half-written state the machine would refuse on.
+/// Files live under the app's no-backup directory; deleting a report's
+/// state file is never an automatic action.
+///
+/// Fail-closed by contract: a read that finds unreadable or wrongly shaped
+/// data throws, so the state machine refuses instead of resubmitting.
+final class FileSubmissionStateStore: SubmissionStateStore {
+    private let file: URL
+
+    init(file: URL) {
+        self.file = file
+    }
+
+    func read() throws -> PyValue? {
+        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+        let parsed = try PythonJson.loadBytes(Array(Data(contentsOf: file)))
+        guard case .object = parsed else {
+            throw MunicipalError.input("Submission state is not an object.")
+        }
+        return parsed
+    }
+
+    func write(_ state: PyValue) throws {
+        let directory = file.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(PythonJson.dumps(state).utf8).write(to: file, options: .atomic)
+    }
+
+    /// One claim per state file, process-wide: two instances for the same
+    /// report share it. A second submit for the same report while one is in
+    /// flight is refused, never raced. A flag, not a recursive lock: a
+    /// nested claim for the same report is exactly what must be refused.
+    func withSubmissionLock<T>(_ block: () async throws -> T) async throws -> T {
+        let key = file.standardizedFileURL.path
+        Claims.lock.lock()
+        let claimed = Claims.table.contains(key)
+        if !claimed { Claims.table.insert(key) }
+        Claims.lock.unlock()
+        guard !claimed else {
+            throw MunicipalError.reviewNeeded("Another submission for this report is already in flight. Wait for it to finish.")
+        }
+        defer {
+            Claims.lock.lock()
+            Claims.table.remove(key)
+            Claims.lock.unlock()
+        }
+        return try await block()
+    }
+
+    private enum Claims {
+        static let lock = NSLock()
+        static var table: Set<String> = []
+    }
+
+    /// The state file for one report, keyed by the ledger's stable id.
+    static func forReport(submissionsDir: URL, stableId: String) throws -> FileSubmissionStateStore {
+        guard stableId.range(of: "^[A-Za-z0-9\\-]+$", options: .regularExpression) != nil else {
+            throw MunicipalError.input("Invalid report id.")
+        }
+        return FileSubmissionStateStore(file: submissionsDir.appendingPathComponent("\(stableId).json"))
+    }
+}

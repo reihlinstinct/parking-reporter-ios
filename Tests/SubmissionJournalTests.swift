@@ -1,0 +1,305 @@
+import XCTest
+@testable import ParkingReporter
+
+/// Durable one-attempt journal tests: crash/fault injection, 429/500 at the
+/// protocol layer, duplicate attempts and the shown-draft/photo binding,
+/// against the mock server and in-memory/fault-injecting stores.
+/// All values synthetic. Issue #97.
+final class SubmissionJournalTests: XCTestCase {
+
+    override func setUp() { MockMunicipalServer.reset() }
+
+    // MARK: - Stores
+
+    private final class MemoryStore: SubmissionStateStore, @unchecked Sendable {
+        var state: PyValue?
+        var writeError: Error?
+        var writes: [String] = []
+        func read() throws -> PyValue? { state }
+        func write(_ state: PyValue) throws {
+            if let writeError = writeError { throw writeError }
+            self.state = state
+            writes.append(state.value("status")?.stringValue ?? "?")
+        }
+        func withSubmissionLock<T>(_ block: () async throws -> T) async throws -> T {
+            try await block()
+        }
+    }
+
+    private let jpeg = Array("synthetic-jpeg-bytes-not-a-photo".utf8)
+
+    private func client() -> URLSessionMunicipalClient {
+        URLSessionMunicipalClient.forTesting(
+            baseURL: "https://mock-municipal.invalid/CRMCityConnect/api/jerusalem/",
+            subscriptionKey: "synthetic-key", username: "synthetic-user",
+            password: "synthetic-password", protocolClasses: [MockMunicipalServer.self])
+    }
+
+    private var contact: PyValue {
+        try! MunicipalPayloads.buildContact(MunicipalPayloads.Reporter(
+            firstName: "ישראל", lastName: "ישראלי", phone: MunicipalFixtures.intlPhone,
+            nationalId: MunicipalFixtures.nationalId, email: "synthetic@example.com"))
+    }
+
+    private var report: PyValue {
+        try! MunicipalPayloads.buildReport(MunicipalPayloads.ReportFields(
+            description: "דיווח סינתטי", subjectCode: "1145", streetCode: "1630",
+            streetName: "הפלמח", houseNumber: "900", coordinateX: 220000, coordinateY: 630500))
+    }
+
+    private func enqueueHappyPath(caseNumber: String? = "2000-0000000") {
+        MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
+        MockMunicipalServer.enqueue(#"{"Success":true,"ContactIdInCRM":"synthetic-contact-id"}"#)
+        let number = caseNumber.map { #""CaseNumberInCRM":"\#($0)""# } ?? ""
+        MockMunicipalServer.enqueue(#"{"Success":true,"CaseIdInCRM":"synthetic-case-id","WebCaseIdInCRM":"synthetic-webcase-id"\#(number)}"#)
+        MockMunicipalServer.enqueue(#"{"Success":true}"#)
+    }
+
+    // MARK: - Happy path and one-attempt semantics
+
+    func testHappyPathPersistsEveryStateBeforeEachEffect() async throws {
+        enqueueHappyPath()
+        let store = MemoryStore()
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        let result = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+        guard case .submitted(let receipt) = result else { return XCTFail() }
+        XCTAssertEqual(receipt.value("CaseNumberInCRM")?.stringValue, "2000-0000000")
+        // prepared -> creating -> created -> attaching -> complete, each
+        // persisted before the next network call.
+        XCTAssertEqual(store.writes, ["prepared", "creating", "created", "attaching", "complete"])
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 4)
+        // "complete" short-circuits: no network, no state change.
+        let again = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+        guard case .alreadySubmitted = again else { return XCTFail() }
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 4)
+    }
+
+    func testMissingNumericCaseNumberIsNotRejection() async throws {
+        enqueueHappyPath(caseNumber: nil)
+        let store = MemoryStore()
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        let result = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+        guard case .submitted(let receipt) = result else { return XCTFail() }
+        XCTAssertEqual(receipt.value("CaseIdInCRM")?.stringValue, "synthetic-case-id")
+        // History falls back to the web case ID, exactly as returned.
+        XCTAssertEqual(historyIdentifier(store.state!), "synthetic-webcase-id")
+    }
+
+    // MARK: - Uncertain states are held, never replayed
+
+    func testCreatingStateRefusesForever() async throws {
+        // Crash injection: the process dies after "creating" is persisted
+        // (simulated by a CreateCase whose answer never arrives).
+        MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
+        MockMunicipalServer.enqueue(#"{"Success":true,"ContactIdInCRM":"synthetic-contact-id"}"#)
+        MockMunicipalServer.enqueueError(URLError(.networkConnectionLost))
+        let store = MemoryStore()
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("expected uncertainty")
+        } catch let error as MunicipalError {
+            guard case .reviewNeeded = error else { return XCTFail("expected reviewNeeded, got \(error)") }
+        }
+        XCTAssertEqual(store.state?.value("status")?.stringValue, "creating")
+        // A second attempt never replays CreateCase.
+        enqueueHappyPath()
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("creating state must refuse")
+        } catch let error as MunicipalError {
+            guard case .reviewNeeded = error else { return XCTFail() }
+        }
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 3) // no new calls
+    }
+
+    func testAttachingStateRefusesUnlessRetryPhoto() async throws {
+        // Crash after the case is created but before the photo is confirmed.
+        MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
+        MockMunicipalServer.enqueue(#"{"Success":true,"ContactIdInCRM":"synthetic-contact-id"}"#)
+        MockMunicipalServer.enqueue(#"{"Success":true,"CaseIdInCRM":"synthetic-case-id","WebCaseIdInCRM":"synthetic-webcase-id","CaseNumberInCRM":"2000-0000000"}"#)
+        MockMunicipalServer.enqueue("{}", status: 500)
+        let store = MemoryStore()
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("expected uncertainty")
+        } catch let error as MunicipalError {
+            guard case .reviewNeeded = error else { return XCTFail("expected reviewNeeded, got \(error)") }
+        }
+        XCTAssertEqual(store.state?.value("status")?.stringValue, "attaching")
+        // Without retryPhoto: refused, no network.
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("attaching state must refuse")
+        } catch let error as MunicipalError {
+            guard case .reviewNeeded = error else { return XCTFail() }
+        }
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 4)
+        // retryPhoto re-attempts ONLY the photo against the same case.
+        MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
+        MockMunicipalServer.enqueue(#"{"Success":true}"#)
+        let result = try await machine.submit(store: store, contact: contact, report: report,
+                                              jpeg: jpeg, retryPhoto: true)
+        guard case .submitted(let receipt) = result else { return XCTFail() }
+        XCTAssertEqual(receipt.value("CaseIdInCRM")?.stringValue, "synthetic-case-id")
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 6) // login + attach only
+        var requests: [MockMunicipalServer.Recorded] = []
+        while let recorded = MockMunicipalServer.takeRecorded() { requests.append(recorded) }
+        XCTAssertTrue(requests.last?.url.absoluteString.hasSuffix("AddFileToCase") ?? false)
+        XCTAssertEqual(store.state?.value("status")?.stringValue, "complete")
+    }
+
+    func test429OnCreateLeavesCreatingState() async throws {
+        MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
+        MockMunicipalServer.enqueue(#"{"Success":true,"ContactIdInCRM":"synthetic-contact-id"}"#)
+        MockMunicipalServer.enqueue("{}", status: 429)
+        let store = MemoryStore()
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail()
+        } catch let error as MunicipalError {
+            guard case .reviewNeeded = error else { return XCTFail("expected reviewNeeded, got \(error)") }
+        }
+        XCTAssertEqual(store.state?.value("status")?.stringValue, "creating")
+    }
+
+    // MARK: - Local failures stay local and fail closed
+
+    func testFailedStatePersistenceAbortsBeforeNetwork() async throws {
+        let store = MemoryStore()
+        store.writeError = MunicipalError.input("disk full (synthetic)")
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("failed receipt persistence must abort")
+        } catch {}
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
+    }
+
+    func testPhotoBindingMismatchRefuses() async throws {
+        enqueueHappyPath()
+        let store = MemoryStore()
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        let digest = submissionPhotoDigest(jpeg)
+        _ = try await machine.submit(store: store, contact: contact, report: report,
+                                     jpeg: jpeg, photoSha256: digest)
+        // A different photo digest against the saved submission is refused.
+        store.state = store.state?.setting("status", .string("created"))
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report,
+                                         jpeg: jpeg, photoSha256: String(repeating: "0", count: 64))
+            XCTFail("mismatched evidence must refuse")
+        } catch let error as MunicipalError {
+            guard case .reviewNeeded = error else { return XCTFail() }
+        }
+    }
+
+    func testUnknownSavedStatusRefuses() async throws {
+        let store = MemoryStore()
+        store.state = .object([("version", .int(1)), ("status", .string("teleported"))])
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail()
+        } catch let error as MunicipalError {
+            guard case .reviewNeeded = error else { return XCTFail() }
+        }
+    }
+
+    // MARK: - Duplicate attempts
+
+    func testConcurrentSubmissionForSameReportIsRefused() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let storeA = try FileSubmissionStateStore.forReport(submissionsDir: dir, stableId: "report-1")
+        let storeB = try FileSubmissionStateStore.forReport(submissionsDir: dir, stableId: "report-1")
+        // Hold storeA's claim across a suspension point.
+        let gate = Gate()
+        let first = Task {
+            try await storeA.withSubmissionLock {
+                await gate.wait()
+                return "first"
+            }
+        }
+        await gate.ready()
+        do {
+            _ = try await storeB.withSubmissionLock { "second" }
+            XCTFail("the duplicate claim must be refused")
+        } catch let error as MunicipalError {
+            guard case .reviewNeeded = error else { return XCTFail() }
+        }
+        await gate.open()
+        XCTAssertEqual(try await first.value, "first")
+        // After release, the claim is free again.
+        XCTAssertEqual(try await storeB.withSubmissionLock { "second" }, "second")
+    }
+
+    private actor Gate {
+        private var continuation: CheckedContinuation<Void, Never>?
+        private var opened = false
+        func wait() async {
+            guard !opened else { return }
+            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                continuation = c
+            }
+        }
+        func ready() async {
+            while continuation == nil, !opened {
+                try? await Task.sleep(nanoseconds: 1_000_000)
+            }
+        }
+        func open() {
+            opened = true
+            continuation?.resume()
+            continuation = nil
+        }
+    }
+
+    // MARK: - Case reference and history identifier
+
+    func testCaseReferenceRules() throws {
+        let receipt = PyValue.object([
+            ("CaseIdInCRM", .string("0")), ("WebCaseIdInCRM", .string("12345")),
+        ])
+        let pair = try MunicipalCaseReference.requireAttachable(receipt)
+        XCTAssertEqual(pair.crm, "0") // kept exactly, never substituted
+        XCTAssertEqual(pair.web, "12345")
+        XCTAssertThrowsError(try MunicipalCaseReference.requireAttachable(.object([
+            ("CaseIdInCRM", .string("0")), ("WebCaseIdInCRM", .string("000-")),
+        ])))
+        XCTAssertThrowsError(try MunicipalCaseReference.requireAttachable(.object([])))
+    }
+
+    func testHistoryIdentifier() {
+        XCTAssertNil(historyIdentifier(.object([("status", .string("prepared"))])))
+        XCTAssertNil(historyIdentifier(.object([("status", .string("complete"))])))
+        let state = PyValue.object([
+            ("status", .string("complete")),
+            ("case", .object([("CaseNumberInCRM", .string("2000-1")), ("WebCaseIdInCRM", .string("web-1"))])),
+        ])
+        XCTAssertEqual(historyIdentifier(state), "2000-1")
+        let noNumber = PyValue.object([
+            ("status", .string("attaching")),
+            ("case", .object([("CaseNumberInCRM", .null), ("WebCaseIdInCRM", .string("web-1"))])),
+        ])
+        XCTAssertEqual(historyIdentifier(noNumber), "web-1")
+    }
+
+    // MARK: - File store durability and validation
+
+    func testFileStoreRoundtripAndCorruption() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = try FileSubmissionStateStore.forReport(submissionsDir: dir, stableId: "report-1")
+        XCTAssertNil(try store.read())
+        let state = PyValue.object([("version", .int(1)), ("status", .string("creating"))])
+        try store.write(state)
+        XCTAssertEqual(try store.read(), state)
+        // Corrupt content throws (fail-closed), never reads as empty.
+        try Data("not json".utf8).write(to: dir.appendingPathComponent("report-1.json"))
+        XCTAssertThrowsError(try store.read())
+        // Id validation.
+        XCTAssertThrowsError(try FileSubmissionStateStore.forReport(submissionsDir: dir, stableId: "../escape"))
+        XCTAssertThrowsError(try FileSubmissionStateStore.forReport(submissionsDir: dir, stableId: ""))
+    }
+}
