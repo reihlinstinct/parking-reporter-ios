@@ -474,6 +474,48 @@
       "ar": "تم مسح البيانات عندما انتقل التطبيق إلى الخلفية. افتح القفل لتحميلها مرة أخرى.",
       "ru": "Данные были очищены при переходе приложения в фоновый режим. Разблокируйте, чтобы загрузить их снова.",
       "am": "መተግበሪያው ወደ ኋላ ሲሄድ ዝርዝሮቹ ጠርገዋል። እንደገና ለመጫን ይክፈቱ።"
+    },
+    "Advanced: municipal API (106)": {
+      "fr": "Avancé : API municipale (106)",
+      "ar": "متقدم: واجهة برمجة التطبيقات البلدية (106)",
+      "ru": "Дополнительно: муниципальный API (106)",
+      "am": "የላቀ: የከተማ API (106)"
+    },
+    "Optional in this development version. Stored only inside the encrypted on-device profile; never logged or sent.": {
+      "fr": "Facultatif dans cette version de développement. Stocké uniquement dans le profil chiffré de l'appareil ; jamais consigné ni envoyé.",
+      "ar": "اختياري في نسخة التطوير هذه. يُحفظ فقط داخل الملف الشخصي المشفر على الجهاز؛ لا يُسجَّل ولا يُرسَل أبدًا.",
+      "ru": "Необязательно в этой версии разработки. Хранится только внутри зашифрованного профиля на устройстве; никогда не записывается в журнал и не отправляется.",
+      "am": "በዚህ የልማት ስሪት አማራጭ ነው። በመሣሪያው ላይ ባለው በተመሰጠረው መገለጫ ውስጥ ብቻ ይቀመጣል፤ በቅጂ አይመዘገብም እና አይላክም።"
+    },
+    "Subscription key": {
+      "fr": "Clé d'abonnement",
+      "ar": "مفتاح الاشتراك",
+      "ru": "Ключ подписки",
+      "am": "የደንበኝነት ምዝገባ ቁልፍ"
+    },
+    "API username": {
+      "fr": "Nom d'utilisateur API",
+      "ar": "اسم مستخدم API",
+      "ru": "Имя пользователя API",
+      "am": "የAPI ተጠቃሚ ስም"
+    },
+    "API password": {
+      "fr": "Mot de passe API",
+      "ar": "كلمة مرور API",
+      "ru": "Пароль API",
+      "am": "የAPI የይለፍ ቃል"
+    },
+    "Missing: ": {
+      "fr": "Manquant : ",
+      "ar": "ناقص: ",
+      "ru": "Отсутствует: ",
+      "am": "ይጎድላል: "
+    },
+    "Send unavailable: missing municipal API credential(s): ": {
+      "fr": "Envoi indisponible : identifiants API municipaux manquants : ",
+      "ar": "الإرسال غير متاح: بيانات اعتماد API البلدية ناقصة: ",
+      "ru": "Отправка недоступна: отсутствуют учётные данные муниципального API: ",
+      "am": "መላክ አይችልም: የከተማ API ምስክርነቶች ይጎድላሉ: "
     }
   }
 }
