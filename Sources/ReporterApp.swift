@@ -299,7 +299,7 @@ struct ContentView: View {
         recents.record(hint.code)
         if !requires { plate = ""; editing = false }
         else { editing = plate.isEmpty || recognition.needsCorrection }
-        if !userEditedDescription { draft.description = "" }
+        if !userEditedDescription { draft.clearUntouchedDescription() }
         reapplyTemplate()
     }
     private var categoryValue: String {
