@@ -84,7 +84,7 @@ final class FileUploadJournal: UploadJournal {
             }
         }
         let checkpoint = UploadCheckpoint(packageId: upload.id, digest: upload.digest, phase: .prepared)
-        try store(checkpoint)
+        try store(checkpoint: checkpoint)
         return checkpoint
     }
 
