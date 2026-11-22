@@ -142,13 +142,15 @@ final class EncryptedPackageTests: XCTestCase {
                                                                  jpeg: Data(repeating: 0, count: 1_100_001)))
         XCTAssertThrowsError(try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter,
                                                                  jpeg: Data([0x00, 0x01, 0x02, 0x03])))
-        // A non-regular plate class has no verified structured form here.
+        // Android parity: a valid police plate IS ready at the model level...
         let nonRegular = PackageReviewDraft(evidence: broken.evidence, plate: "12-34", address: broken.address,
                                             subject: broken.subject, exactHebrewText: broken.exactHebrewText,
                                             unresolved: broken.unresolved, confirmedTime: broken.confirmedTime,
                                             confirmedLatitude: broken.confirmedLatitude, confirmedLongitude: broken.confirmedLongitude,
                                             plateRequired: broken.plateRequired, plateClass: .police,
                                             subjectKnownShape: broken.subjectKnownShape, subjectNeedsPlate: broken.subjectNeedsPlate)
+        XCTAssertTrue(nonRegular.isReady())
+        // ...but packaging still refuses it: a non-regular plate has no verified structured form.
         XCTAssertThrowsError(try EncryptedPackage.reviewedReport(draft: nonRegular, reporter: reporter, jpeg: photo))
     }
 

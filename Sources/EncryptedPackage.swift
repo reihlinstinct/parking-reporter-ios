@@ -51,9 +51,9 @@ struct PackageReviewDraft: Equatable {
 
     func isReady() -> Bool {
         guard unresolved.subtracting(PackageTime.retiredWarnings).isEmpty, subjectKnownShape else { return false }
-        let plateReady = needsPlate()
-            ? (plateClass == .regular && plate.range(of: "^[0-9]{7,8}$", options: .regularExpression) != nil)
-            : plate.isEmpty
+        // Same rule as Android ReviewDraft.isReady: any plate class can be ready here;
+        // EncryptedPackage.reviewedReport separately refuses non-regular classes for packaging.
+        let plateReady = needsPlate() ? PackagePlateClasses.ready(plate, plateClass) : plate.isEmpty
         return plateReady && !address.isEmpty && !exactHebrewText.isEmpty
             && confirmedLatitude.map { $0.isFinite && (-90.0...90.0).contains($0) } == true
             && confirmedLongitude.map { $0.isFinite && (-180.0...180.0).contains($0) } == true
@@ -72,6 +72,20 @@ struct PackageReviewDraft: Equatable {
         if plateClass != .regular { fields.append("plateClass=\(plateClass.code)") }
         let canonical = fields.map { "\($0.utf8.count):\($0)" }.joined()
         return EncryptedPackage.sha256(Data(canonical.utf8))
+    }
+}
+
+/// Port of Android PlateClasses.ready: regular keeps the 7 or 8 digit rule; other classes need
+/// the typed digits (hyphen allowed for police) and nothing else.
+enum PackagePlateClasses {
+    static func ready(_ plate: String, _ plateClass: PackagePlateClass) -> Bool {
+        let pattern: String
+        switch plateClass {
+        case .regular: pattern = "^[0-9]{7,8}$"
+        case .police: pattern = "^(?=.{1,12}$)[0-9]+(-[0-9]+)*$"
+        case .cd, .cc: pattern = "^[0-9]{1,12}$"
+        }
+        return plate.range(of: pattern, options: .regularExpression) != nil
     }
 }
 
