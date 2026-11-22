@@ -4,10 +4,15 @@ struct OnboardingView: View {
     @ObservedObject var settings: AppSettings
     let language: ReviewLanguage
     var finish: () -> Void
+    @ObservedObject var gate: AuthenticationGate = AuthenticationGate(provider: LocalDeviceAuthentication())
+    @Environment(\.scenePhase) private var scenePhase
     @State private var step = 0
     @State private var profile = ReporterProfile()
     @State private var attempted = false
     @State private var saveFailed = false
+    /// Set when the authentication behind Save was cancelled, failed or impossible,
+    /// so the user sees why nothing was saved instead of a silent no-op (issue #85).
+    @State private var authFailed = false
     private let store = ProfileStore()
     private func t(_ key: String) -> String { Localizer.shared.string(key, language) }
 
@@ -16,6 +21,15 @@ struct OnboardingView: View {
             Group { if step == 0 { welcome } else { setup } }
                 .navigationBarTitleDisplayMode(.inline)
         }.navigationViewStyle(.stack).accentColor(AppTheme.accent)
+        // Never leave typed reporter details on screen for the app switcher (issue #85).
+        .onChange(of: scenePhase) { phase in
+            if phase == .background { profile = ReporterProfile(); attempted = false }
+        }
+        // A cancelled or failed prompt behind Save must be visible, not silent (issue #85).
+        .onChange(of: gate.lastEvent) { event in
+            guard let event = event, event.action == .saveProfile, !event.ran else { return }
+            authFailed = true
+        }
     }
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -53,6 +67,7 @@ struct OnboardingView: View {
                 Button(t("setup.save_continue")) { save() }.accessibilityIdentifier("onboarding.save")
                 Button(t("setup.later")) { finish() }.foregroundColor(.secondary).accessibilityIdentifier("onboarding.later")
                 if saveFailed { Text(t("common.error.generic")).foregroundColor(.red) }
+                if authFailed { Text(t("setup.auth.failed")).foregroundColor(.red) }
             }
         }.navigationTitle(t("setup.title"))
     }
@@ -65,9 +80,19 @@ struct OnboardingView: View {
     }
     private func save() {
         attempted = true
+        saveFailed = false
+        authFailed = false
         guard ReporterValidation.validName(profile.first), ReporterValidation.validName(profile.last),
               ReporterValidation.validPhone(profile.phone), ReporterValidation.validID(profile.identifier),
               ReporterValidation.validEmail(profile.email) else { return }
-        do { try store.save(ReporterValidation.normalized(profile)); finish() } catch { saveFailed = true }
+        // First-run setup saves the same sensitive profile: fresh authentication first (issue #85).
+        let started = gate.require(.saveProfile,
+                                   reason: language.text("בטלו נעילה כדי לשמור את פרטי המדווח", "Unlock to save reporter details")) {
+            do { try store.save(ReporterValidation.normalized(profile)); finish() } catch { saveFailed = true }
+        }
+        if !started {
+            // No device credential: explain instead of silently swallowing the tap.
+            authFailed = true
+        }
     }
 }
