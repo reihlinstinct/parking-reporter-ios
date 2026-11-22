@@ -341,6 +341,9 @@ final class MockMunicipalServer: URLProtocol {
         // caller). Signalling wasRedirectedTo instead leaves the task
         // hanging on newer runtimes: the session waits on the protocol for
         // a load that never completes, then times out on the real network.
+        // Limitation: this does not exercise BoundedTransport's redirect
+        // delegate callback (P3 coverage gap, issue #122; production still
+        // refuses redirects in the delegate for GET and POST).
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if !canned.body.isEmpty {
             client?.urlProtocol(self, didLoad: Data(canned.body))
