@@ -1,6 +1,7 @@
 import SwiftUI
-import Photos
+import ImageIO
 import PhotosUI
+import UniformTypeIdentifiers
 
 struct PhotoPicker: UIViewControllerRepresentable {
     /// The image and the asset capture time (nil when the library does not expose one);
@@ -17,16 +18,31 @@ struct PhotoPicker: UIViewControllerRepresentable {
         let receive: (UIImage?, Date?) -> Void
         init(_ receive: @escaping (UIImage?, Date?) -> Void) { self.receive = receive }
         func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-            guard let provider = results.first?.itemProvider, provider.canLoadObject(ofClass: UIImage.self) else {
-                receive(nil, nil); return
+            guard let provider = results.first?.itemProvider else { receive(nil, nil); return }
+            // The picker's itemProvider grants the selected item's CONTENT with no photo library
+            // permission; read the capture date from the original bytes' EXIF. PHAsset identifiers
+            // are not granted by a library-less picker, so they are not used (review follow-up on
+            // 214ec8f; WWDC 2020-10652 requires a photo-library configuration for identifiers).
+            provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
+                let image = data.flatMap { UIImage(data: $0) }
+                let capturedAt = data.flatMap(Self.exifCaptureDate)
+                DispatchQueue.main.async { self.receive(image, image == nil ? nil : capturedAt) }
             }
-            // The picker's own asset grant is enough to read the capture date; no library permission.
-            let capturedAt: Date? = results.first?.assetIdentifier.flatMap {
-                PHAsset.fetchAssets(withLocalIdentifiers: [$0], options: nil).firstObject?.creationDate
-            }
-            provider.loadObject(ofClass: UIImage.self) { object, _ in
-                DispatchQueue.main.async { self.receive(object as? UIImage, object == nil ? nil : capturedAt) }
-            }
+        }
+        /// EXIF DateTimeOriginal is a zone-less wall time; parse it in the phone's own zone so the
+        /// ISO conversion matches the freshness gate's offset-free wall-time interpretation.
+        private static func exifCaptureDate(_ data: Data) -> Date? {
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+                  let exif = props[kCGImagePropertyExifDictionary as String] as? [String: Any],
+                  let text = exif[kCGImagePropertyExifDateTimeOriginal as String] as? String else { return nil }
+            let formatter = DateFormatter()
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = .current
+            formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
+            formatter.isLenient = false
+            return formatter.date(from: text)
         }
     }
 }
