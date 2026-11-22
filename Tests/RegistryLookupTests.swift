@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 @testable import ParkingReporter
 
 /// Tests for the read-only registry status port. All values are synthetic;
@@ -13,6 +14,11 @@ final class RegistryLookupTests: XCTestCase {
     }
 
     private let mockBase = "https://mock-municipal.invalid"
+
+    private func fallbackCache(directory: URL, now: @escaping () -> Date) -> RegistryFallbackCache {
+        RegistryFallbackCache(directory: directory, now: now,
+            filenameKey: { SymmetricKey(data: Data(repeating: 0x41, count: 32)) })
+    }
 
     private func vehicleClient(clock: MutableClock, interval: Int64 = 0) throws -> VehicleRegistryClient {
         VehicleRegistryClient(
@@ -58,7 +64,7 @@ final class RegistryLookupTests: XCTestCase {
     func testLicenceDaysRemainingBoundaries() {
         // Today is valid through today; the check date is the Jerusalem
         // date at the lookup instant, not a later clock.
-        let checkedAt = Date(timeIntervalSince1970: 1_769_000_000) // 2026-01-29
+        let checkedAt = Date(timeIntervalSince1970: 1_769_688_000) // 2026-01-29T12:00Z (14:00 in Jerusalem)
         let today = RegistryDate.today(at: checkedAt)
         XCTAssertEqual(licenceDaysRemaining(until: today, checkedAt: checkedAt), 0)
         XCTAssertEqual(licenceDaysRemaining(until: RegistryDate(registryValue: "2026-01-30"), checkedAt: checkedAt), 1)
@@ -135,7 +141,10 @@ final class RegistryLookupTests: XCTestCase {
         XCTAssertEqual(request.method, "GET")
         let query = request.url.query ?? ""
         XCTAssertTrue(query.contains("resource_id=053cea08-09bc-40ec-8f7a-156f0677aff3"))
-        XCTAssertTrue(query.contains(#"filters=%7B%22mispar_rechev%22%3A1234567%7D"#), query)
+        // Compare the decoded value, not its percent-encoding (URLQueryItem leaves ':' raw and
+        // encodes the space); the contract is PythonJson.dumps' Python-style ": " separator.
+        let queryItems = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertEqual(queryItems.first(where: { $0.name == "filters" })?.value, #"{"mispar_rechev": 1234567}"#)
         XCTAssertTrue(query.contains("limit=1"))
         // A cached second lookup makes no new request.
         let again = await client.lookup("1234567")
@@ -172,43 +181,52 @@ final class RegistryLookupTests: XCTestCase {
         // HTTP error carries the status.
         MockMunicipalServer.enqueue("{}", status: 500)
         var client = try vehicleClient(clock: MutableClock())
-        XCTAssertEqual(await client.lookup("1234567"), .error(.http, httpStatus: 500))
+        let result1 = await client.lookup("1234567")
+        XCTAssertEqual(result1, .error(.http, httpStatus: 500))
 
         // Malformed JSON.
         MockMunicipalServer.enqueue("not json")
         client = try vehicleClient(clock: MutableClock())
-        XCTAssertEqual(await client.lookup("1234567"), .error(.malformedResponse))
+        let result2 = await client.lookup("1234567")
+        XCTAssertEqual(result2, .error(.malformedResponse))
 
         // A record for some other plate is refused.
         MockMunicipalServer.enqueue(#"{"success":true,"result":{"records":[{"mispar_rechev":7654321}]}}"#)
         client = try vehicleClient(clock: MutableClock())
-        XCTAssertEqual(await client.lookup("1234567"), .error(.malformedResponse))
+        let result3 = await client.lookup("1234567")
+        XCTAssertEqual(result3, .error(.malformedResponse))
 
         // Oversized response is capped, not parsed.
         MockMunicipalServer.enqueue(String(repeating: " ", count: 70_000))
         client = try vehicleClient(clock: MutableClock())
-        XCTAssertEqual(await client.lookup("1234567"), .error(.malformedResponse))
+        let result4 = await client.lookup("1234567")
+        XCTAssertEqual(result4, .error(.malformedResponse))
 
-        // Transport failure is a network error, not retried.
+        // Transport failure is a network error, not retried: exactly one
+        // request per lookup, five lookups in this test.
         MockMunicipalServer.enqueueError(URLError(.timedOut))
         client = try vehicleClient(clock: MutableClock())
-        XCTAssertEqual(await client.lookup("1234567"), .error(.network))
-        XCTAssertEqual(MockMunicipalServer.recordedCount, 1)
+        let result5 = await client.lookup("1234567")
+        XCTAssertEqual(result5, .error(.network))
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 5)
     }
 
     func testVehicleInvalidPlateAndRateLimitMakeNoRequest() async throws {
         let clock = MutableClock()
         let client = try vehicleClient(clock: clock, interval: 1_000)
-        XCTAssertEqual(await client.lookup("abc"), .error(.invalidPlate))
+        let result6 = await client.lookup("abc")
+        XCTAssertEqual(result6, .error(.invalidPlate))
         MockMunicipalServer.enqueue(vehicleBody)
         _ = await client.lookup("1234567")
         // Within the interval: denied without waiting and without a request.
-        XCTAssertEqual(await client.lookup("7654321"), .error(.rateLimited))
+        let result7 = await client.lookup("7654321")
+        XCTAssertEqual(result7, .error(.rateLimited))
         XCTAssertEqual(MockMunicipalServer.recordedCount, 1)
         clock.now = 1_000
         MockMunicipalServer.enqueue(emptyBody)
         MockMunicipalServer.enqueue(emptyBody)
-        XCTAssertEqual(await client.lookup("7654321"), .notFound)
+        let result8 = await client.lookup("7654321")
+        XCTAssertEqual(result8, .notFound)
     }
 
     func testVehicleConfigValidation() {
@@ -235,18 +253,22 @@ final class RegistryLookupTests: XCTestCase {
         }
         // Unknown string/fraction codes remain unknown, never invented.
         MockMunicipalServer.enqueue(#"{"success":true,"result":{"records":[{"MISPAR RECHEV":1234567,"SUG TAV":"1.5"}]}}"#)
-        XCTAssertEqual(await disabilityClient(clock: MutableClock()).lookup("1234567"), .found(.unknown))
+        let result9 = await disabilityClient(clock: MutableClock()).lookup("1234567")
+        XCTAssertEqual(result9, .found(.unknown))
     }
 
     func testDisabilityNotFoundMismatchAndDuplicates() async {
         MockMunicipalServer.enqueue(#"{"success":true,"result":{"records":[]}}"#)
-        XCTAssertEqual(await disabilityClient(clock: MutableClock()).lookup("1234567"), .notFound)
+        let result10 = await disabilityClient(clock: MutableClock()).lookup("1234567")
+        XCTAssertEqual(result10, .notFound)
 
         MockMunicipalServer.enqueue(#"{"success":true,"result":{"records":[{"MISPAR RECHEV":7654321,"SUG TAV":1}]}}"#)
-        XCTAssertEqual(await disabilityClient(clock: MutableClock()).lookup("1234567"), .error(.malformedResponse))
+        let result11 = await disabilityClient(clock: MutableClock()).lookup("1234567")
+        XCTAssertEqual(result11, .error(.malformedResponse))
 
         MockMunicipalServer.enqueue(#"{"success":true,"result":{"records":[{"MISPAR RECHEV":1234567,"SUG TAV":1},{"MISPAR RECHEV":1234567,"SUG TAV":2}]}}"#)
-        XCTAssertEqual(await disabilityClient(clock: MutableClock()).lookup("1234567"), .error(.malformedResponse))
+        let result12 = await disabilityClient(clock: MutableClock()).lookup("1234567")
+        XCTAssertEqual(result12, .error(.malformedResponse))
     }
 
     // MARK: - Fallback cache
@@ -270,7 +292,7 @@ final class RegistryLookupTests: XCTestCase {
     func testFallbackCacheRoundtrip() throws {
         var now = Date(timeIntervalSince1970: 1_769_000_000)
         let dir = try tempDirectory()
-        let cache = RegistryFallbackCache(directory: dir, now: { now })
+        let cache = fallbackCache(directory: dir, now: { now })
         let plate = PlateNumber.parse("1234567")!
         cache.put(plate, tag: tagResult, vehicle: vehicleResult(), checkedAt: now)
         let cached = try XCTUnwrap(cache.get(plate))
@@ -292,7 +314,7 @@ final class RegistryLookupTests: XCTestCase {
 
     func testFallbackCacheLicenceBoundExpiry() throws {
         var now = Date(timeIntervalSince1970: 1_769_000_000)
-        let cache = RegistryFallbackCache(directory: try tempDirectory(), now: { now })
+        let cache = fallbackCache(directory: try tempDirectory(), now: { now })
         let plate = PlateNumber.parse("1234567")!
         // Licence ends before the 7-day cap: the licence date bounds expiry.
         cache.put(plate, tag: tagResult, vehicle: vehicleResult(until: "2026-02-01"), checkedAt: now)
@@ -305,7 +327,7 @@ final class RegistryLookupTests: XCTestCase {
 
     func testFallbackCacheNeverPersistsErrors() throws {
         let now = Date(timeIntervalSince1970: 1_769_000_000)
-        let cache = RegistryFallbackCache(directory: try tempDirectory(), now: { now })
+        let cache = fallbackCache(directory: try tempDirectory(), now: { now })
         let plate = PlateNumber.parse("1234567")!
         // Errors are never persisted as negative answers.
         cache.put(plate, tag: .error(.network), vehicle: vehicleResult(), checkedAt: now)
@@ -319,7 +341,7 @@ final class RegistryLookupTests: XCTestCase {
     func testFallbackCacheFailClosedOnMissingInactiveFlag() throws {
         let now = Date(timeIntervalSince1970: 1_769_000_000)
         let dir = try tempDirectory()
-        let cache = RegistryFallbackCache(directory: dir, now: { now })
+        let cache = fallbackCache(directory: dir, now: { now })
         let plate = PlateNumber.parse("1234567")!
         cache.put(plate, tag: tagResult, vehicle: vehicleResult(), checkedAt: now)
         let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)

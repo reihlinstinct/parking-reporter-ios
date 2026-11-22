@@ -187,6 +187,10 @@ enum HouseNumber {
     static let maxLength = 16
     private static let pattern = try! NSRegularExpression(pattern: "^[0-9]+[\\p{L}\\p{N}_ /\\-]*$")
     static func matches(_ value: String) -> Bool {
+        // The grammar alone has no length bound; the contract caps at
+        // maxLength (helper's len check), so a 17-character run refuses here,
+        // not only at the call sites that remember the extra comparison.
+        value.count <= maxLength &&
         pattern.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil
     }
     /// Splits a confirmed "street house" line into (street, house), like the

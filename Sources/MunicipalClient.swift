@@ -1,13 +1,7 @@
 import Foundation
 
-/// One row of the flattened municipal subject catalog, ported from Android
-/// `core/MunicipalSubjects.kt` (parking-reporter-app main 2bb9aa9).
-struct MunicipalSubject: Equatable {
-    let code: String
-    let name: String
-    let path: [String]
-    let plateRequired: Bool?
-}
+// MunicipalSubject is the shared offline-catalog row type (Sources/MunicipalSubjectCatalog.swift,
+// same Android `core/MunicipalSubjects.kt` port): identical fields, plus Decodable there.
 
 enum MunicipalCatalog {
     static let maxSubjects = 10000

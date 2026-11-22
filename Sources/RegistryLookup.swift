@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import Security
 
 /// Read-only vehicle and disability registry status, ported from Android
 /// `registry/` and `ui/RegistryStatus.kt` (parking-reporter-app main 2bb9aa9).
@@ -64,7 +65,13 @@ struct RegistryDate: Equatable, Comparable, CustomStringConvertible {
         components.year = year
         components.month = month
         components.day = day
-        guard components.date != nil else { return nil }
+        // DateComponents is lenient: 2027-02-30 resolves to March 2.
+        // Accept only a real calendar date by round-tripping the fields.
+        guard let resolved = components.date else { return nil }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC") ?? .current
+        let roundTrip = utc.dateComponents([.year, .month, .day], from: resolved)
+        guard roundTrip.year == year, roundTrip.month == month, roundTrip.day == day else { return nil }
         self.year = year
         self.month = month
         self.day = day
@@ -433,8 +440,8 @@ final class VehicleRegistryClient: VehicleRegistryProviding {
             }
             let year: Int?
             switch record.value("shnat_yitzur") {
-            case .int(let i): year = Int(i)
-            case .double(let d): year = d.truncatingRemainder(dividingBy: 1) == 0 ? Int(d) : nil
+            case .int(let i): year = Int(exactly: i)
+            case .double(let d): year = Int(exactly: d)
             default: year = nil
             }
             return .found(VehicleRecord(
@@ -520,8 +527,8 @@ final class DisabilityRegistryClient: DisabilityRegistryProviding {
             // remain unknown.
             let code: Int?
             switch record.value(DisabilityRegistryClient.fieldType) {
-            case .int(let i): code = Int(i)
-            case .double(let d): code = d.truncatingRemainder(dividingBy: 1) == 0 ? Int(d) : nil
+            case .int(let i): code = Int(exactly: i)
+            case .double(let d): code = Int(exactly: d)
             default: code = nil
             }
             return .found(DisabilityTagType.fromRegistry(code))
@@ -531,7 +538,37 @@ final class DisabilityRegistryClient: DisabilityRegistryProviding {
 
 // MARK: - Fallback cache
 
-/// Private no-backup storage: hashed plate keys, status/date only, bounded
+private enum RegistryCacheFilenameKey {
+    enum Failure: Error { case unavailable }
+
+    static func load(createIfMissing: Bool = true) throws -> SymmetricKey {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "org.sidewalks.ParkingReporter.registry-cache",
+            kSecAttrAccount as String: "plate-filename-hmac-v1",
+            kSecAttrSynchronizable as String: false,
+        ]
+        var read = query
+        read[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(read as CFDictionary, &result)
+        if status == errSecSuccess {
+            guard let bytes = result as? Data, bytes.count == 32 else { throw Failure.unavailable }
+            return SymmetricKey(data: bytes)
+        }
+        guard status == errSecItemNotFound, createIfMissing else { throw Failure.unavailable }
+        let key = SymmetricKey(size: .bits256)
+        var item = query
+        item[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        let added = SecItemAdd(item as CFDictionary, nil)
+        if added == errSecDuplicateItem { return try load(createIfMissing: false) }
+        guard added == errSecSuccess else { throw Failure.unavailable }
+        return key
+    }
+}
+
+/// Private no-backup storage: keyed plate filenames, status/date only, bounded
 /// to 128 entries. No reporter/owner identity, model, location, photo or
 /// outgoing report text is stored. Hits never extend insertedAt. Every UI
 /// lookup still makes a live request. Ported from Android
@@ -554,23 +591,31 @@ final class RegistryFallbackCache {
 
     private let directory: URL
     private let now: () -> Date
+    private let filenameKey: () throws -> SymmetricKey
     private let lock = NSLock()
     static let maxEntries = 128
 
-    init(directory: URL, now: @escaping () -> Date = Date.init) {
+    init(directory: URL, now: @escaping () -> Date = Date.init,
+         filenameKey: (() throws -> SymmetricKey)? = nil) {
         self.directory = directory
         self.now = now
+        self.filenameKey = filenameKey ?? { try RegistryCacheFilenameKey.load() }
     }
 
-    private func file(_ plate: PlateNumber) -> URL {
-        let key = SHA256.hash(data: Data(plate.digits.utf8)).map { String(format: "%02x", $0) }.joined()
-        return directory.appendingPathComponent("\(key).json")
+    private func file(_ plate: PlateNumber) -> URL? {
+        // The key stays in device-only Keychain storage, never beside copied cache files.
+        // If it is unavailable, skip the optional cache rather than use an enumerable hash.
+        guard let key = try? filenameKey() else { return nil }
+        let digest = HMAC<SHA256>.authenticationCode(
+            for: Data(("registry-cache-plate-v1:" + plate.digits).utf8), using: key
+        ).map { String(format: "%02x", $0) }.joined()
+        return directory.appendingPathComponent("\(digest).json")
     }
 
     func get(_ plate: PlateNumber) -> Cached? {
         lock.lock()
         defer { lock.unlock() }
-        let target = file(plate)
+        guard let target = file(plate) else { return nil }
         do {
             let data = try Data(contentsOf: target)
             let parsed = try PythonJson.loadBytes(Array(data))
@@ -585,7 +630,9 @@ final class RegistryFallbackCache {
             // "inactive" key for a found vehicle: treat them as unusable
             // (fail closed) rather than as an active-registry record (#404).
             let inactiveText = parsed.value("inactive")?.stringValue
-            if vehicleText != "NONE", inactiveText == nil { throw MunicipalError.input("corrupt") }
+            if vehicleText != "NONE", inactiveText != "true", inactiveText != "false" {
+                throw MunicipalError.input("corrupt")
+            }
             let deadline: Date
             do {
                 var d = inserted.addingTimeInterval(7 * 86_400)
@@ -637,7 +684,7 @@ final class RegistryFallbackCache {
             inactive = record.inactive
         }
         if let until = until, !now().isLess(than: until.endOfDayInstant()) {
-            try? FileManager.default.removeItem(at: file(plate))
+            if let target = file(plate) { try? FileManager.default.removeItem(at: target) }
             return
         }
         let inserted = getUnlocked(plate)?.insertedAt ?? now()
@@ -656,10 +703,13 @@ final class RegistryFallbackCache {
                 ("until", .string(until.map { "\($0)" } ?? "")),
                 ("inactive", .string(inactive ? "true" : "false")),
             ]))
-            let target = file(plate)
-            let tmp = target.appendingPathExtension("tmp")
-            try Data(json.utf8).write(to: tmp, options: .atomic)
-            _ = try FileManager.default.replaceItemAt(target, withItemAt: tmp)
+            guard let target = file(plate) else { return }
+            var cacheDirectory = directory
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try cacheDirectory.setResourceValues(values)
+            // Atomic write supports both first creation and later replacement.
+            try Data(json.utf8).write(to: target, options: [.atomic, .completeFileProtection])
         } catch {
             return
         }
@@ -685,8 +735,8 @@ final class RegistryFallbackCache {
 
     private func getUnlocked(_ plate: PlateNumber) -> Cached? {
         // put() holds the lock; run the read body without re-locking.
-        let target = file(plate)
-        guard let data = try? Data(contentsOf: target),
+        guard let target = file(plate),
+              let data = try? Data(contentsOf: target),
               let parsed = try? PythonJson.loadBytes(Array(data)),
               let insertedText = parsed.value("inserted")?.stringValue,
               let checkedText = parsed.value("checked")?.stringValue,

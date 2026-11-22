@@ -35,15 +35,16 @@ final class RegistryStatusModel: ObservableObject {
 
     private var loadTask: Task<Void, Never>?
     private var expiryTask: Task<Void, Never>?
+    private var activeLookup: UUID?
 
     func cancel() {
+        activeLookup = nil
         loadTask?.cancel()
         expiryTask?.cancel()
     }
 
     func load(plate: String, lookup: RegistrySnapshotLookup?) {
-        loadTask?.cancel()
-        expiryTask?.cancel()
+        cancel()
         result = nil
         unavailable = false
         guard PlateNumber.parse(plate) != nil else { return }
@@ -51,23 +52,28 @@ final class RegistryStatusModel: ObservableObject {
             unavailable = true
             return
         }
+        let request = UUID()
+        activeLookup = request
         loadTask = Task { [weak self] in
             guard let self = self else { return }
+            defer {
+                if self.activeLookup == request { self.activeLookup = nil }
+            }
             do {
                 let final = try await Self.withTimeout(Self.timeoutNanos) {
                     await lookup(plate) { partial in
                         Task { @MainActor [weak self] in
-                            guard let self = self, !Task.isCancelled else { return }
+                            guard let self = self, self.activeLookup == request else { return }
                             self.result = partial
                             self.scheduleExpiry(partial.cachedUntil)
                         }
                     }
                 }
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self.activeLookup == request else { return }
                 self.result = final
                 self.scheduleExpiry(final.cachedUntil)
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self.activeLookup == request else { return }
                 // Keep a completed half. A missing half gets a neutral
                 // unavailable result.
                 if let current = self.result {
@@ -256,7 +262,7 @@ struct RegistryStatusView: View {
             key = "registry.licence.not_found"
             status = nil
         } else {
-            if case .error(let kind) = vehicle {
+            if case .error(let kind, _) = vehicle {
                 key = registryErrorKey(kind)
             } else {
                 key = "registry.unavailable"
