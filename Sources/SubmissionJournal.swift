@@ -8,9 +8,10 @@ import CryptoKit
 /// api106.py `submit()` (helper 0.6.0, pinned 51dd5c0).
 ///
 /// States (stored lowercase, like the helper's state files):
-/// prepared -> contacting -> creating -> created -> attaching -> complete.
-/// This build persists from "contacting" onward: "prepared" exists only
-/// in memory and in legacy helper/Android files.
+/// intent -> contacting -> creating -> created -> attaching -> complete.
+/// This build persists from "intent" onward, durably established before
+/// any network call including login: "prepared" exists only in memory
+/// and in legacy helper/Android files.
 ///
 /// The rules that protect against duplicate municipal cases:
 /// - a saved "contacting" state means the previous createupdatecontact
@@ -41,7 +42,7 @@ import CryptoKit
 ///   above, so an uncertain contact mutation is held and told apart
 ///   from a possible duplicate case ("creating");
 /// - this build never persists "prepared": its first write is
-///   "contacting", so every persisted "prepared" is a foreign writer's
+///   "intent", so every persisted "prepared" is a foreign writer's
 ///   ambiguous record (digest- or marker-bearing or not) and is held;
 ///   helper 0.6.0's own unknown-status refusal keeps it from laundering
 ///   a "contacting" state back into a replayable "prepared" (app #751).

@@ -206,9 +206,9 @@ final class SubmissionJournalTests: XCTestCase {
     // MARK: - Local failures stay local and fail closed
 
     func testFailedStatePersistenceAbortsBeforeNetwork() async throws {
-        // The first state write is "contacting", after login: a failed
-        // write must abort before the contact POST, so only the login
-        // (a non-mutating call) may have run.
+        // The first state write is "intent", before ANY network call: a
+        // failed write aborts with zero recorded requests — no login, no
+        // mutation.
         MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
         let store = MemoryStore()
         store.writeError = MunicipalError.input("disk full (synthetic)")
@@ -217,8 +217,8 @@ final class SubmissionJournalTests: XCTestCase {
             _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
             XCTFail("failed state persistence must abort")
         } catch {}
-        XCTAssertEqual(MockMunicipalServer.recordedCount, 1)
-        XCTAssertTrue(MockMunicipalServer.takeRecorded()?.url.absoluteString.hasSuffix("Login") ?? false)
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
+        XCTAssertTrue(MockMunicipalServer.takeRecorded() == nil)
     }
 
     func testPhotoBindingMismatchRefuses() async throws {
