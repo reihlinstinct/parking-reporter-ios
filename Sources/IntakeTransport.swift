@@ -77,18 +77,18 @@ final class FileUploadJournal: UploadJournal {
     /// Cross-instance/process coordination: an flock on a shared lock file, so two journal
     /// instances on the same directory cannot interleave a check-and-reserve pair.
     private func withExclusiveDirectoryAccess<T>(_ body: () throws -> T) throws -> T {
-        let lockURL = root.appendingPathComponent(".lock")
-        if !FileManager.default.fileExists(atPath: lockURL.path) {
-            FileManager.default.createFile(atPath: lockURL.path, contents: nil)
-        }
-        let handle = try FileHandle(forUpdating: lockURL)
+        // O_CREAT opens an existing inode without replacing it. A check followed by
+        // Foundation createFile can race and give two callers different lock inodes.
+        let descriptor = open(root.appendingPathComponent(".lock").path,
+                              O_RDWR | O_CREAT, mode_t(0o600))
+        guard descriptor >= 0 else { throw PackageError.rejected("Journal lock unavailable") }
         do {
-            try Self.acquireExclusiveLock(handle.fileDescriptor)
+            try Self.acquireExclusiveLock(descriptor)
         } catch {
-            try? handle.close()
+            close(descriptor)
             throw error
         }
-        defer { flock(handle.fileDescriptor, LOCK_UN); try? handle.close() }
+        defer { flock(descriptor, LOCK_UN); close(descriptor) }
         return try body()
     }
 

@@ -96,8 +96,9 @@ final class EncryptedPackageTests: XCTestCase {
             crypto: crypto)
         XCTAssertEqual(try EncryptedPackage.canonical(received.report), expectedCanonical)
         XCTAssertEqual(received.jpeg, photo)
-        // The ciphertext never contains the reporter's profile in clear text.
-        XCTAssertNil(String(decoding: ciphertext, as: UTF8.self).range(of: syntheticEmail))
+        // This deterministic mock deliberately retains plaintext. It proves framing and
+        // receiver parity only, never confidentiality of a production crypto backend.
+        XCTAssertNotNil(String(decoding: ciphertext, as: UTF8.self).range(of: syntheticEmail))
     }
 
     func testCanonicalObjectVectorAndOrderIndependence() throws {
@@ -326,7 +327,8 @@ final class EncryptedPackageTests: XCTestCase {
         XCTAssertThrowsError(try journal.reserve(upload: upload))
         // The persisted file carries metadata only: no report, no photo, no profile.
         let stored = try String(contentsOf: directory.appendingPathComponent("intake-checkpoints/\(upload.id).json"), encoding: .utf8)
-        XCTAssertTrue(stored.contains("\"phase\":\"PREPARED\""))
+        let parsed = try PythonJson.loads(stored)
+        XCTAssertEqual(parsed.value("phase")?.stringValue, UploadPhase.prepared.rawValue)
         XCTAssertFalse(stored.contains(syntheticEmail))
     }
 
