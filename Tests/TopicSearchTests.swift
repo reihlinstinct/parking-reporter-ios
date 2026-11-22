@@ -36,7 +36,7 @@ final class TopicSearchTests: XCTestCase {
         XCTAssertTrue(ranker.search("zzzz", topics: [topic], recentCodes: []).isEmpty)
     }
     func testNormalizationFoldsFinalsStripsMarksAndCollapsesSpaces() {
-        XCTAssertEqual(TopicSearch.normalize("  מִדרְכָה\u{5DD}  "), "מדרכהם")
+        XCTAssertEqual(TopicSearch.normalize("  מִדרְכָה\u{5DD}  "), "מדרכהמ")
         XCTAssertEqual(TopicSearch.normalize("ABC 123"), "abc 123")
         XCTAssertEqual(TopicSearch.normalize(""), "")
         XCTAssertEqual(TopicSearch.normalize("---"), "")
