@@ -1,4 +1,5 @@
 import XCTest
+@testable import ParkingReporter
 
 /// Contract tests for the api106 transport port against a URLProtocol mock
 /// server, with the same golden request bodies the Android repo verifies

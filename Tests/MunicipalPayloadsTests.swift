@@ -1,4 +1,5 @@
 import XCTest
+@testable import ParkingReporter
 
 /// Payload builder contract, ported from Android MunicipalPayloadsTest and
 /// ItmTest (parking-reporter-app main 2bb9aa9). All values synthetic.

@@ -1,4 +1,5 @@
 import XCTest
+@testable import ParkingReporter
 
 /// Writer/reader contract for PythonJson: byte-identity with CPython
 /// json.dumps(ensure_ascii=False) for the shapes municipal payloads use.
