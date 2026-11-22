@@ -469,18 +469,6 @@
       "ru": "Автомобиль на тротуаре",
       "am": "መኪና በእግረኛ መንገድ ላይ"
     },
-    "Machine-translated text, not yet reviewed by a native speaker. Some wording may be wrong.": {
-      "fr": "Texte traduit automatiquement, pas encore relu par un locuteur natif. Certaines formulations peuvent être erronées.",
-      "ar": "نص مترجم آليًا ولم يراجعه متحدث أصلي بعد. قد تكون بعض الصياغات غير صحيحة.",
-      "ru": "Текст переведён автоматически и ещё не проверен носителем языка. Некоторые формулировки могут быть неверны.",
-      "am": "ጽሑፉ በማሽን የተተረጎመ ነው፣ በአፍ መፍቻ ቋንቋ ተናጋሪ ገና አልተገመገመም። አንዳንድ አገላለጾች ትክክል ላይሆኑ ይችላሉ።"
-    },
-    "Enter a name, a mobile or international phone number and a valid ID to save.": {
-      "fr": "Saisissez un nom, un numéro mobile ou international et une pièce d'identité valide pour enregistrer.",
-      "ar": "أدخل الاسم ورقم هاتف محمول أو دوليًا ورقم هوية صحيحًا للحفظ.",
-      "ru": "Для сохранения введите имя, мобильный или международный номер телефона и действительный номер удостоверения.",
-      "am": "ለማስቀመጥ ስም፣ የሞባይል ወይም ዓለም አቀፍ ስልክ ቁጥር እና ትክክለኛ መታወቂያ ያስገቡ።"
-    },
     "Report subject": {
       "fr": "Sujet du signalement",
       "ar": "موضوع البلاغ",
@@ -582,6 +570,108 @@
       "ar": "تم مسح البيانات عندما انتقل التطبيق إلى الخلفية. افتح القفل لتحميلها مرة أخرى.",
       "ru": "Данные были очищены при переходе приложения в фоновый режим. Разблокируйте, чтобы загрузить их снова.",
       "am": "መተግበሪያው ወደ ኋላ ሲሄድ ዝርዝሮቹ ጠርገዋል። እንደገና ለመጫን ይክፈቱ።"
+    },
+    "Category, location and photo time are not analyzed in this version yet. Complete and verify the details; recognition is not proof of an offence.": {
+      "fr": "La catégorie, le lieu et l'heure de la photo ne sont pas encore analysés dans cette version. Complétez et vérifiez les informations ; une reconnaissance n'est pas une preuve d'infraction.",
+      "ar": "لا يتم تحليل الفئة والموقع ووقت الصورة في هذا الإصدار بعد. أكمل التفاصيل وتحقق منها؛ التعرف ليس دليلاً على مخالفة.",
+      "ru": "Категория, место и время фото в этой версии пока не анализируются. Заполните и проверьте данные; распознавание не доказывает нарушение.",
+      "am": "ምድብ፣ ቦታ እና የፎቶ ሰዓት በዚህ ስሪት ገና አልተተነተኑም። ዝርዝሮቹን ይሙሉ እና ያረጋግጡ፤ ማወቅ የጥሰት ማስረጃ አይደለም።"
+    },
+    "Use current location": {
+      "fr": "Utiliser la position actuelle",
+      "ar": "استخدام الموقع الحالي",
+      "ru": "Использовать текущее местоположение",
+      "am": "የአሁኑን ቦታ ተጠቀም"
+    },
+    "Reading device location...": {
+      "fr": "Lecture de la position de l'appareil...",
+      "ar": "جارٍ قراءة موقع الجهاز...",
+      "ru": "Чтение местоположения устройства...",
+      "am": "የመሣሪያውን ቦታ በማንበብ ላይ..."
+    },
+    "Location permission denied. You can enter an address manually.": {
+      "fr": "Autorisation de localisation refusée. Vous pouvez saisir une adresse manuellement.",
+      "ar": "تم رفض إذن الموقع. يمكنك إدخال عنوان يدوياً.",
+      "ru": "Доступ к геолокации запрещён. Можно ввести адрес вручную.",
+      "am": "የቦታ ፈቃድ ተከልክሏል። አድራሻ በእጅ ማስገባት ይችላሉ።"
+    },
+    "Location unavailable right now. You can enter an address manually.": {
+      "fr": "Position indisponible pour le moment. Vous pouvez saisir une adresse manuellement.",
+      "ar": "الموقع غير متاح حالياً. يمكنك إدخال عنوان يدوياً.",
+      "ru": "Местоположение сейчас недоступно. Можно ввести адрес вручную.",
+      "am": "ቦታው አሁን አይገኝም። አድራሻ በእጅ ማስገባት ይችላሉ።"
+    },
+    "The photo has its own location; it will not be replaced.": {
+      "fr": "La photo a sa propre position ; elle ne sera pas remplacée.",
+      "ar": "للصورة موقعها الخاص؛ لن يُستبدل.",
+      "ru": "У фото есть собственные координаты; они не будут заменены.",
+      "am": "ፎቶው የራሱ ቦታ አለው፤ አይተካም።"
+    },
+    "Street": {
+      "fr": "Rue",
+      "ar": "الشارع",
+      "ru": "Улица",
+      "am": "መንገድ"
+    },
+    "House number": {
+      "fr": "Numéro de maison",
+      "ar": "رقم البيت",
+      "ru": "Номер дома",
+      "am": "የቤት ቁጥር"
+    },
+    "Find address": {
+      "fr": "Trouver l'adresse",
+      "ar": "ابحث عن العنوان",
+      "ru": "Найти адрес",
+      "am": "አድራሻ ፈልግ"
+    },
+    "Cross street (if no house number)": {
+      "fr": "Rue croisée (si pas de numéro)",
+      "ar": "الشارع المتقاطع (إن لم يوجد رقم بيت)",
+      "ru": "Перекрёсток (если нет номера дома)",
+      "am": "መላጊያ መንገድ (የቤት ቁጥር ከሌለ)"
+    },
+    "Find crossing": {
+      "fr": "Trouver le croisement",
+      "ar": "ابحث عن التقاطع",
+      "ru": "Найти перекрёсток",
+      "am": "መላጊያ ፈልግ"
+    },
+    "Lookup failed. Check the names and try again.": {
+      "fr": "La recherche a échoué. Vérifiez les noms et réessayez.",
+      "ar": "فشل البحث. تحقق من الأسماء وحاول مرة أخرى.",
+      "ru": "Поиск не удался. Проверьте названия и повторите.",
+      "am": "ፍለጋ አልተሳካም። ስሞቹን ያረጋግጡ እና እንደገና ይሞክሩ።"
+    },
+    "Address data is unavailable on this device.": {
+      "fr": "Les données d'adresses sont indisponibles sur cet appareil.",
+      "ar": "بيانات العناوين غير متاحة على هذا الجهاز.",
+      "ru": "Данные адресов недоступны на этом устройстве.",
+      "am": "የአድራሻ ውሂብ በዚህ መሣሪያ ላይ አይገኝም።"
+    },
+    "Lookup is local only and sends nothing.": {
+      "fr": "La recherche est locale et n'envoie rien.",
+      "ar": "البحث محلي فقط ولا يرسل شيئاً.",
+      "ru": "Поиск выполняется локально и ничего не отправляет.",
+      "am": "ፍለጋው የአካባቢ ብቻ ነው እና ምንም አይልክም።"
+    },
+    "The address and coordinates fill only after confirmation.": {
+      "fr": "L'adresse et les coordonnées ne se remplissent qu'après confirmation.",
+      "ar": "لا يُملأ العنوان والإحداثيات إلا بعد التأكيد.",
+      "ru": "Адрес и координаты заполняются только после подтверждения.",
+      "am": "አድራሻው እና መጋጠሚያዎቹ ከማረጋገጥ በኋላ ብቻ ይሞላሉ።"
+    },
+    "The crossing is estimated from municipal data; check against the photo.": {
+      "fr": "Le croisement est estimé à partir des données municipales ; vérifiez avec la photo.",
+      "ar": "التقاطع مقدَّر من بيانات البلدية؛ تحقق منه مقابل الصورة.",
+      "ru": "Перекрёсток оценён по муниципальным данным; сверьте с фото.",
+      "am": "መላጊያው ከከተማ ውሂብ የተገመተ ነው፤ ከፎቶው ጋር ያረጋግጡ።"
+    },
+    "Confirm address": {
+      "fr": "Confirmer l'adresse",
+      "ar": "تأكيد العنوان",
+      "ru": "Подтвердить адрес",
+      "am": "አድራሻ አረጋግጥ"
     }
   }
 }
