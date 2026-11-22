@@ -230,9 +230,11 @@ final class SubmissionJournalTests: XCTestCase {
             guard case .reviewNeeded = error else { return XCTFail() }
         }
         await gate.open()
-        XCTAssertEqual(try await first.value, "first")
+        let firstResult = try await first.value
+        XCTAssertEqual(firstResult, "first")
         // After release, the claim is free again.
-        XCTAssertEqual(try await storeB.withSubmissionLock { "second" }, "second")
+        let second = try await storeB.withSubmissionLock { "second" }
+        XCTAssertEqual(second, "second")
     }
 
     private actor Gate {
