@@ -64,9 +64,9 @@ final class SubmissionJournalTests: XCTestCase {
         let result = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
         guard case .submitted(let receipt) = result else { return XCTFail() }
         XCTAssertEqual(receipt.value("CaseNumberInCRM")?.stringValue, "2000-0000000")
-        // prepared -> creating -> created -> attaching -> complete, each
-        // persisted before the next network call.
-        XCTAssertEqual(store.writes, ["prepared", "creating", "created", "attaching", "complete"])
+        // prepared -> contacting -> creating -> created -> attaching ->
+        // complete, each persisted before the next network call.
+        XCTAssertEqual(store.writes, ["prepared", "contacting", "creating", "created", "attaching", "complete"])
         XCTAssertEqual(MockMunicipalServer.recordedCount, 4)
         // "complete" short-circuits: no network, no state change.
         let again = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
@@ -274,31 +274,75 @@ final class SubmissionJournalTests: XCTestCase {
         XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
     }
 
-    /// An upsert failure leaves the state "prepared" and its error
-    /// propagates unconverted; the retry re-attempts the create-or-update
-    /// contact call, and the duplicate-case guard holds: CreateCase is
-    /// posted exactly once across both attempts.
-    func testUpsertFailureLeavesPreparedAndRetryNeverDuplicatesACase() async throws {
-        MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
-        MockMunicipalServer.enqueue("{}", status: 500)
+    /// An upsert failure crosses the durable contacting boundary: the
+    /// error propagates, the persisted state holds as "contacting", and a
+    /// later submission is refused with a message that says no municipal
+    /// case exists — an unconfirmed mutation is never silently retried.
+    /// A login failure, mutating nothing, stays "prepared" and retryable.
+    func testUncertainContactUpsertIsHeldAtTheContactingBoundary() async throws {
+        MockMunicipalServer.enqueue("{}", status: 500) // login fails first
         let store = MemoryStore()
         let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("the login failure must propagate")
+        } catch let error as MunicipalError {
+            guard case .api = error else { return XCTFail("expected api, got \(error)") }
+        }
+        XCTAssertEqual(store.state?.value("status")?.stringValue, "prepared")
+        // Now the login succeeds but the contact upsert's answer is lost.
+        MockMunicipalServer.enqueue(#"{"Success":true,"Token":"synthetic-token"}"#)
+        MockMunicipalServer.enqueueError(URLError(.networkConnectionLost))
         do {
             _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
             XCTFail("the upsert failure must propagate")
         } catch let error as MunicipalError {
             guard case .api = error else { return XCTFail("expected api, got \(error)") }
         }
-        XCTAssertEqual(store.state?.value("status")?.stringValue, "prepared")
+        XCTAssertEqual(store.state?.value("status")?.stringValue, "contacting")
+        // A resubmission is held: no silent retry of an unconfirmed
+        // mutation, and the message keeps it distinct from a possible
+        // duplicate case.
         enqueueHappyPath()
-        let result = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
-        guard case .submitted = result else { return XCTFail() }
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("contacting state must refuse")
+        } catch let error as MunicipalError {
+            guard case .reviewNeeded(let message) = error else { return XCTFail("expected reviewNeeded, got \(error)") }
+            XCTAssertTrue(message.contains("No municipal case was created"), message)
+        }
         var endpoints: [String] = []
         while let recorded = MockMunicipalServer.takeRecorded() {
             endpoints.append(recorded.url.absoluteString)
         }
-        XCTAssertEqual(endpoints.filter { $0.hasSuffix("createupdatecontact") }.count, 2)
-        XCTAssertEqual(endpoints.filter { $0.hasSuffix("CreateCase") }.count, 1)
+        XCTAssertEqual(endpoints.filter { $0.hasSuffix("createupdatecontact") }.count, 1)
+        XCTAssertEqual(endpoints.filter { $0.hasSuffix("CreateCase") }.count, 0)
+    }
+
+    /// A recovery whose saved state carries no photo identity (a state
+    /// file from before the journal bound the bytes, or from another
+    /// tool) can never prove the outgoing bytes are the case's evidence:
+    /// refuse before any network call.
+    func testRecoveryWithoutSavedPhotoIdentityRefuses() async throws {
+        for status in ["created", "attaching"] {
+            let store = MemoryStore()
+            store.state = .object([
+                ("version", .int(1)), ("status", .string(status)),
+                ("file_name", .string("synthetic.jpg")),
+                ("case", .object([("CaseIdInCRM", .string("synthetic-case-id")),
+                                  ("WebCaseIdInCRM", .string("synthetic-webcase-id"))])),
+            ])
+            let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+            do {
+                _ = try await machine.submit(store: store, contact: contact, report: report,
+                                             jpeg: jpeg, retryPhoto: status == "attaching")
+                XCTFail("status \(status) without a saved digest must refuse")
+            } catch let error as MunicipalError {
+                guard case .reviewNeeded(let message) = error else { return XCTFail("expected reviewNeeded, got \(error)") }
+                XCTAssertTrue(message.contains("no recorded photo identity"), message)
+            }
+        }
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
     }
 
     func testUnknownSavedStatusRefuses() async throws {

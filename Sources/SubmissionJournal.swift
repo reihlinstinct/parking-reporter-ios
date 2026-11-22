@@ -8,9 +8,14 @@ import CryptoKit
 /// api106.py `submit()` (helper 0.6.0, pinned 51dd5c0).
 ///
 /// States (stored lowercase, like the helper's state files):
-/// prepared -> creating -> created -> attaching -> complete.
+/// prepared -> contacting -> creating -> created -> attaching -> complete.
 ///
 /// The rules that protect against duplicate municipal cases:
+/// - a saved "contacting" state means the previous createupdatecontact
+///   result is uncertain: refuse, never resubmit. No municipal case can
+///   exist yet — the risk is limited to the city's create-or-update
+///   contact record, which converges on the next successful submission —
+///   but the journal never silently retries an unconfirmed mutation;
 /// - a saved "creating" state means the previous CreateCase result is
 ///   uncertain: refuse, never resubmit;
 /// - a saved "attaching" state means the case exists but its photo was not
@@ -19,6 +24,19 @@ import CryptoKit
 /// - "complete" short-circuits to alreadySubmitted;
 /// - an unknown status refuses;
 /// - every state change is persisted before the next network call.
+///
+/// App-owner-verified corrections over the Android v1 source (shared
+/// risks confirmed on both platforms; the Android side follows through
+/// its owner):
+/// - the journal computes the outgoing photo digest itself on every
+///   attempt and refuses a recovery whose saved state carries no photo
+///   identity, instead of trusting a caller-supplied optional digest;
+/// - saved-state schema admission is fail-closed: an absent version is
+///   the helper's original shape, 1 is this schema, 2 is the multi-photo
+///   journal, anything else refuses;
+/// - the contact upsert sits behind the durable "contacting" boundary
+///   above, so an uncertain contact mutation is held and told apart
+///   from a possible duplicate case ("creating").
 ///
 /// This does not enable live Send: the coordinator is exercised against
 /// mock clients and the mock server only. Issue #97.
@@ -93,7 +111,7 @@ final class SubmissionStateMachine {
                 state = state.setting("file_name", .string(fileNameGenerator()))
             }
             switch state.value("status")?.stringValue {
-            case "prepared", "creating", "created", "attaching", "complete": break
+            case "prepared", "contacting", "creating", "created", "attaching", "complete": break
             default:
                 throw MunicipalError.reviewNeeded("Unknown saved state; inspect the stored state before continuing.")
             }
@@ -112,6 +130,16 @@ final class SubmissionStateMachine {
             }
             if state.value("status")?.stringValue == "creating" {
                 throw MunicipalError.reviewNeeded("A previous case creation has an uncertain result. Check the municipal app; do not delete the state and resubmit.")
+            }
+            if state.value("status")?.stringValue == "contacting" {
+                // Distinct from "creating": no municipal case can exist
+                // yet. The only possible server-side effect is the city's
+                // create-or-update contact record, which converges on a
+                // later successful submission — but this journal never
+                // silently retries an unconfirmed mutation. Recovery is a
+                // deliberate new report (the drafts/storage owner's flow),
+                // never an automatic resubmit.
+                throw MunicipalError.reviewNeeded("A previous contact registration has an uncertain result. No municipal case was created. Do not delete the state and resubmit automatically.")
             }
             if state.value("status")?.stringValue == "complete" {
                 return .alreadySubmitted(state.value("case") ?? .object([]))
@@ -134,8 +162,16 @@ final class SubmissionStateMachine {
             if let photoSha256 = photoSha256, photoSha256 != actualDigest {
                 throw MunicipalError.input("Supplied photo digest does not match the outgoing bytes.")
             }
-            if let previous = state.value("photo_sha256")?.stringValue, previous != actualDigest {
+            let savedDigest = state.value("photo_sha256")?.stringValue
+            if let previous = savedDigest, previous != actualDigest {
                 throw MunicipalError.reviewNeeded("Outgoing photo differs from the saved submission.")
+            }
+            // Recovery (a created case or an unconfirmed attachment) with
+            // no saved photo identity can never prove the outgoing bytes
+            // are the evidence the case was created for: refuse before any
+            // network call. Only "prepared" — no case yet — may bind anew.
+            if savedDigest == nil && state.value("status")?.stringValue != "prepared" {
+                throw MunicipalError.reviewNeeded("The saved submission has no recorded photo identity; the outgoing bytes cannot be verified against it.")
             }
             state = state.setting("photo_sha256", .string(actualDigest))
             if state.value("status")?.stringValue == "prepared" {
@@ -145,20 +181,16 @@ final class SubmissionStateMachine {
             if state.value("status")?.stringValue == "prepared" {
                 // The helper's contact dict carries the token into CreateCase.
                 //
-                // createupdatecontact runs while the state is "prepared", so
-                // a lost response after server-side acceptance is retried as
-                // a second POST. That is safe by the endpoint's own design:
-                // it is the create-OR-update call keyed by the contact
-                // identity, the same call the helper repeats on every single
-                // submission including returning users, so a retry converges
-                // on one contact instead of duplicating. The catastrophic
-                // duplicate — a second municipal CASE — cannot follow from
-                // it: CreateCase is guarded by the durable "creating" hold.
-                // Holding the upsert as uncertain would strand every
-                // transient first-call failure in manual review with no case
-                // to check (the municipal app shows cases, not contacts).
-                // Live-service idempotency beyond the endpoint's contract is
-                // the external-contract tracker's scope (app #747).
+                // The durable contacting boundary: persist the intent
+                // BEFORE the POST, so an interrupted run finds the
+                // mutation's outcome uncertain and holds (never silently
+                // retries it). A login failure stays "prepared" — nothing
+                // was mutated, a retry is free. This is deliberately
+                // stricter than the Android v1 source, whose upsert
+                // uncertainty is retried from "prepared"; the app owner
+                // verified that as a real shared risk on both platforms.
+                state = state.setting("status", .string("contacting"))
+                try store.write(state)
                 contact = contact.setting("Token", .string(token))
                 let contactResponse = try await client.upsertContact(token: token, contact: contact)
                 guard let contactId = contactResponse.value("ContactIdInCRM")?.stringValue,
