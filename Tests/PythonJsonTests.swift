@@ -65,6 +65,25 @@ final class PythonJsonTests: XCTestCase {
         XCTAssertThrowsError(try PythonJson.loads("+1"))
     }
 
+    func testReaderEnforcesJsonNumberGrammar() throws {
+        // Same accept/reject set as Python json.loads (verified against it):
+        // leading zeros, a bare point and a bare exponent marker are all
+        // malformed; a malformed response must never reach the client's
+        // Success admission check.
+        for bad in ["01", "-01", "00", "1.", "1e", "1e+", "1.e3", "-", "01.5"] {
+            XCTAssertThrowsError(try PythonJson.loads(bad), "accepted \(bad)")
+        }
+        XCTAssertEqual(try PythonJson.loads("-0"), .int(0))
+        XCTAssertEqual(try PythonJson.loads("0"), .int(0))
+        XCTAssertEqual(try PythonJson.loads("0.5"), .double(0.5))
+        XCTAssertEqual(try PythonJson.loads("1e1"), .double(10))
+        XCTAssertEqual(try PythonJson.loads("10"), .int(10))
+        XCTAssertEqual(try PythonJson.loads("-0.5e-2"), .double(-0.005))
+        // The Pally case: a malformed field must not parse alongside a
+        // well-formed Success.
+        XCTAssertThrowsError(try PythonJson.loads(#"{"Success":true,"extra":01}"#))
+    }
+
     func testReaderStringEscapes() throws {
         XCTAssertEqual(try PythonJson.loads(#""\n\t\b\f\r\"\\\/""#), .string("\n\t\u{08}\u{0C}\r\"\\/"))
         XCTAssertEqual(try PythonJson.loads(#""א""#), .string("א"))

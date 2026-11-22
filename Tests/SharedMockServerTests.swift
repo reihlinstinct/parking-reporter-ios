@@ -135,14 +135,16 @@ final class SharedMockServerTests: XCTestCase {
         try await control.scenario("rate_limit", endpoint: "CreateCase", count: 1)
         let token = try await client.login()
         await expectAPIError(try await client.createCase(token: token, contact: contact, report: report))
-        XCTAssertEqual(try await control.stats()["CreateCase"], 1, "a municipal POST must never be retried")
+        let stats = try await control.stats()
+        XCTAssertEqual(stats["CreateCase"], 1, "a municipal POST must never be retried")
     }
 
     func testServerErrorIsAnErrorAndNeverRetried() async throws {
         try await control.scenario("server_error", endpoint: "CreateCase", count: 1)
         let token = try await client.login()
         await expectAPIError(try await client.createCase(token: token, contact: contact, report: report))
-        XCTAssertEqual(try await control.stats()["CreateCase"], 1)
+        let stats = try await control.stats()
+        XCTAssertEqual(stats["CreateCase"], 1)
     }
 
     func testExplicitFailureAnswerIsAnError() async throws {
@@ -167,11 +169,27 @@ final class SharedMockServerTests: XCTestCase {
         await expectAPIError(try await client.createCase(token: token, contact: contact, report: report))
         // The redirect target must never receive a request: exactly one
         // CreateCase hit, and it stayed on the mock.
-        XCTAssertEqual(try await control.stats()["CreateCase"], 1)
+        let stats = try await control.stats()
+        XCTAssertEqual(stats["CreateCase"], 1)
     }
 
     func testDroppedConnectionIsAnError() async throws {
         try await control.scenario("drop", endpoint: "Login", count: 1)
+        await expectAPIError(try await client.login())
+    }
+
+    func testUnauthorizedIsAnError() async throws {
+        try await control.scenario("unauthorized", endpoint: "Login", count: 1)
+        await expectAPIError(try await client.login())
+    }
+
+    func testMissingSuccessKeyIsNotAccepted() async throws {
+        try await control.scenario("missing_success", endpoint: "Login", count: 1)
+        await expectAPIError(try await client.login())
+    }
+
+    func testNonObjectAnswerIsNotAccepted() async throws {
+        try await control.scenario("non_object", endpoint: "Login", count: 1)
         await expectAPIError(try await client.login())
     }
 
@@ -182,7 +200,8 @@ final class SharedMockServerTests: XCTestCase {
         let token = try await client.login()
         _ = try await client.createCase(token: token, contact: contact, report: report)
         await expectAPIError(try await client.createCase(token: token, contact: contact, report: report))
-        XCTAssertEqual(try await control.stats()["CreateCase"], 2)
+        let stats = try await control.stats()
+        XCTAssertEqual(stats["CreateCase"], 2)
     }
 
     /// Asserts the expression throws MunicipalError.api (the typed surface

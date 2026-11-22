@@ -282,18 +282,33 @@ enum PythonJson {
         private mutating func readNumber() throws -> PyValue {
             let start = pos
             if (try? peek()) == "-" { pos += 1 }
+            let integerStart = pos
             while pos < scalars.count, scalars[pos] >= "0", scalars[pos] <= "9" { pos += 1 }
             let integerEnd = pos
+            var hasFraction = false
+            var fractionDigits = 0
             if pos < scalars.count, scalars[pos] == "." {
+                hasFraction = true
                 pos += 1
-                while pos < scalars.count, scalars[pos] >= "0", scalars[pos] <= "9" { pos += 1 }
+                while pos < scalars.count, scalars[pos] >= "0", scalars[pos] <= "9" { pos += 1; fractionDigits += 1 }
             }
+            var hasExponent = false
+            var exponentDigits = 0
             if pos < scalars.count, scalars[pos] == "e" || pos < scalars.count && scalars[pos] == "E" {
+                hasExponent = true
                 pos += 1
                 if pos < scalars.count, scalars[pos] == "+" || pos < scalars.count && scalars[pos] == "-" { pos += 1 }
-                while pos < scalars.count, scalars[pos] >= "0", scalars[pos] <= "9" { pos += 1 }
+                while pos < scalars.count, scalars[pos] >= "0", scalars[pos] <= "9" { pos += 1; exponentDigits += 1 }
             }
-            guard pos > start, !(pos == start + 1 && scalars[start] == "-") else {
+            // JSON number grammar, same rejections as Python json.loads: an
+            // integer part is required, leading zeros are forbidden ("01",
+            // "-01", "00"), a point needs fraction digits ("1.") and an
+            // exponent marker needs exponent digits ("1e", "1e+").
+            guard integerEnd > integerStart,
+                  !(integerEnd - integerStart > 1 && scalars[integerStart] == "0"),
+                  !hasFraction || fractionDigits > 0,
+                  !hasExponent || exponentDigits > 0,
+                  !(pos == start + 1 && scalars[start] == "-") else {
                 throw MunicipalError.input("Malformed number in JSON.")
             }
             let raw = String(String.UnicodeScalarView(scalars[start..<pos]))
