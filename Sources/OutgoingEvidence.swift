@@ -47,7 +47,14 @@ struct PreparedOutgoingEvidence: Equatable, CustomStringConvertible, CustomDebug
 enum OutgoingEvidencePreparer {
     static let maximumPixel = 2560
     static let maximumBytes = 1_100_000
-    enum Failure: Error { case invalidOutput, tooLarge, originalMismatch, reviewMismatch, outgoingMismatch }
+    enum Failure: Error {
+        case invalidOutput, tooLarge, originalMismatch, reviewMismatch, outgoingMismatch
+        // Fixed failure categories expose no image, metadata values, IDs or hashes.
+        // Keep every admission rule fail-closed while native failures are diagnosed.
+        case invalidJPEGStructure, invalidJPEGDimensions
+        case unexpectedEXIF, unexpectedEXIFAux, unexpectedGPS, unexpectedIPTC, unexpectedTIFF
+        case unexpectedImageMetadata
+    }
 
     static func prepare(_ original: PhotoEvidence) throws -> PreparedOutgoingEvidence {
         // ImageIO applies EXIF rotation and mirroring during bounded thumbnail creation.
@@ -81,18 +88,25 @@ enum OutgoingEvidencePreparer {
               let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
               CGImageSourceGetType(source) as String? == UTType.jpeg.identifier,
               CGImageSourceGetCount(source) == 1, CGImageSourceGetStatus(source) == .statusComplete,
-              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
-              (props[kCGImagePropertyPixelWidth as String] as? NSNumber)?.intValue == width,
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any]
+        else { throw Failure.invalidJPEGStructure }
+        guard (props[kCGImagePropertyPixelWidth as String] as? NSNumber)?.intValue == width,
               (props[kCGImagePropertyPixelHeight as String] as? NSNumber)?.intValue == height
-        else { throw Failure.invalidOutput }
+        else { throw Failure.invalidJPEGDimensions }
         // Technical JPEG/JFIF/color information is allowed. Personal photo metadata is not.
-        for key in [kCGImagePropertyExifDictionary, kCGImagePropertyExifAuxDictionary,
-                    kCGImagePropertyGPSDictionary, kCGImagePropertyIPTCDictionary, kCGImagePropertyTIFFDictionary] {
-            if props[key as String] != nil { throw Failure.invalidOutput }
+        let forbidden: [(CFString, Failure)] = [
+            (kCGImagePropertyExifDictionary, .unexpectedEXIF),
+            (kCGImagePropertyExifAuxDictionary, .unexpectedEXIFAux),
+            (kCGImagePropertyGPSDictionary, .unexpectedGPS),
+            (kCGImagePropertyIPTCDictionary, .unexpectedIPTC),
+            (kCGImagePropertyTIFFDictionary, .unexpectedTIFF),
+        ]
+        for (key, failure) in forbidden {
+            if props[key as String] != nil { throw failure }
         }
         if let metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil),
            let tags = CGImageMetadataCopyTags(metadata) as? [CGImageMetadataTag], !tags.isEmpty {
-            throw Failure.invalidOutput
+            throw Failure.unexpectedImageMetadata
         }
     }
 }
