@@ -14,10 +14,17 @@ final class SubmissionJournalTests: XCTestCase {
     private final class MemoryStore: SubmissionStateStore, @unchecked Sendable {
         var state: PyValue?
         var writeError: Error?
+        /// When set, the writeError fires only on the write AFTER this many
+        /// successful writes, then clears: deterministic per-boundary faults.
+        var failAfterSuccessfulWrites: Int?
         var writes: [String] = []
         func read() throws -> PyValue? { state }
         func write(_ state: PyValue) throws {
-            if let writeError = writeError { throw writeError }
+            if let threshold = failAfterSuccessfulWrites, writes.count >= threshold, let writeError = writeError {
+                self.writeError = nil
+                throw writeError
+            }
+            if failAfterSuccessfulWrites == nil, let writeError = writeError { throw writeError }
             self.state = state
             writes.append(state.value("status")?.stringValue ?? "?")
         }
@@ -219,6 +226,26 @@ final class SubmissionJournalTests: XCTestCase {
         } catch {}
         XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
         XCTAssertTrue(MockMunicipalServer.takeRecorded() == nil)
+    }
+
+    /// Distinct from the intent-write fault above: the durable intent
+    /// succeeds, then the "contacting" write fails after login but before
+    /// the contact POST — exactly one non-mutating login is recorded, no
+    /// contact/case/photo, and the persisted intent stays retryable.
+    func testFailedContactingWriteAbortsAfterLoginOnly() async throws {
+        enqueueHappyPath()
+        let store = MemoryStore()
+        store.writeError = MunicipalError.input("disk full (synthetic)")
+        store.failAfterSuccessfulWrites = 1
+        let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("failed contacting persistence must abort")
+        } catch {}
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 1)
+        XCTAssertTrue(MockMunicipalServer.takeRecorded()?.url.absoluteString.hasSuffix("Login") ?? false)
+        XCTAssertEqual(store.writes, ["intent"])
+        XCTAssertEqual(store.state?.value("status")?.stringValue, "intent")
     }
 
     func testPhotoBindingMismatchRefuses() async throws {
