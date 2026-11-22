@@ -256,7 +256,7 @@ struct RegistryStatusView: View {
             key = "registry.licence.not_found"
             status = nil
         } else {
-            if case .error(let kind) = vehicle {
+            if case .error(let kind, _) = vehicle {
                 key = registryErrorKey(kind)
             } else {
                 key = "registry.unavailable"
