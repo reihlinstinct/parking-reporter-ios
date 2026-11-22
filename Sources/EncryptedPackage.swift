@@ -109,6 +109,18 @@ struct PackageCryptoError: Error, Equatable {
     let message: String
 }
 
+/// Boundary to the evidence flow's PreparedOutgoingEvidence (PR #116, stacked on #103/#82):
+/// only exact, reviewed, metadata-free outgoing bytes may enter a package. The real type arrives
+/// with the evidence stack; when it lands, a thin adapter binds original/candidateJPEG to this
+/// protocol. Packaging never recompresses or substitutes the original.
+protocol OutgoingEvidenceSource {
+    /// The SHA-256 of the canonical outgoing JPEG.
+    var outgoingSHA256: String { get }
+    /// Called only after the package's own full-report approval check. Returns the owned
+    /// canonical bytes, or throws on any review mismatch. Never a fallback image.
+    func jpegForSubmission(reviewedSHA256: String) throws -> Data
+}
+
 /// Reviewed-library crypto boundary. A production backend must come from a pinned, reviewed
 /// library (the Tink spike in docs/INTEROP.md) with separately enrolled keys; never hand-rolled
 /// hybrid crypto. This preview ships no production backend and no keys.
@@ -288,16 +300,16 @@ enum EncryptedPackage {
 
     private static let keyIdPattern = "^[a-zA-Z0-9_-]{1,80}$"
 
-    static func reviewedReport(draft: PackageReviewDraft, reporter: PackageReporter, jpeg: Data,
+    /// The outgoing photo enters by digest only; the canonical bytes are pulled from the
+    /// evidence boundary in seal(), after the separate full-report approval check.
+    static func reviewedReport(draft: PackageReviewDraft, reporter: PackageReporter, outgoingSHA256: String,
                                now: Date = Date()) throws -> PyValue {
         guard draft.isReady() else { throw PackageError.rejected("Review required") }
         // Not a live path. A non-regular plate has no verified structured form, so refuse
         // instead of sending digits that look regular.
         guard draft.plateClass == .regular else { throw PackageError.rejected("Regular plate required") }
-        guard jpeg.count >= 4, jpeg.count <= 1_100_000,
-              jpeg[jpeg.startIndex] == 0xFF, jpeg[jpeg.index(after: jpeg.startIndex)] == 0xD8,
-              jpeg[jpeg.index(before: jpeg.endIndex) - 1] == 0xFF, jpeg[jpeg.index(before: jpeg.endIndex)] == 0xD9 else {
-            throw PackageError.rejected("Bounded JPEG required")
+        guard outgoingSHA256.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else {
+            throw PackageError.rejected("Bad outgoing digest")
         }
         for field in [reporter.first, reporter.last, reporter.phone, reporter.id, reporter.email] {
             guard !field.trimmingCharacters(in: .whitespaces).isEmpty, field.count <= 256 else {
@@ -312,7 +324,7 @@ enum EncryptedPackage {
             ("schema", .int(1)),
             ("id", .string(draft.evidence.stableId)),
             ("original_sha256", .string(draft.evidence.originalSha256)),
-            ("outgoing_sha256", .string(sha256(jpeg))),
+            ("outgoing_sha256", .string(outgoingSHA256)),
             ("review_digest", .string(outgoing.digest())),
             ("plate", .string(draft.plate)),
             ("address", .string(draft.address)),
@@ -334,17 +346,26 @@ enum EncryptedPackage {
         sha256(Data(try canonical(report).utf8))
     }
 
-    static func seal(report: PyValue, jpeg: Data, exactApproval: String, receiverKeyId: String,
-                     deviceKeyId: String, crypto: PackageCrypto) throws -> SealedUpload {
+    static func seal(report: PyValue, outgoing: OutgoingEvidenceSource, exactApproval: String,
+                     receiverKeyId: String, deviceKeyId: String, crypto: PackageCrypto) throws -> SealedUpload {
         guard receiverKeyId.range(of: keyIdPattern, options: .regularExpression) != nil,
               deviceKeyId.range(of: keyIdPattern, options: .regularExpression) != nil else {
             throw PackageError.rejected("Bad key id")
         }
+        // The full-report approval check comes first; only then may the canonical bytes leave
+        // the evidence boundary.
         guard try exactApproval == approvalDigest(report) else { throw PackageError.rejected("Approval mismatch") }
         guard let id = report.value("id")?.stringValue,
-              let outgoing = report.value("outgoing_sha256")?.stringValue, outgoing == sha256(jpeg) else {
+              let reviewedSHA256 = report.value("outgoing_sha256")?.stringValue else {
             throw PackageError.rejected("Photo digest mismatch")
         }
+        let jpeg = try outgoing.jpegForSubmission(reviewedSHA256: reviewedSHA256)
+        guard jpeg.count >= 4, jpeg.count <= 1_100_000,
+              jpeg[jpeg.startIndex] == 0xFF, jpeg[jpeg.index(after: jpeg.startIndex)] == 0xD8,
+              jpeg[jpeg.index(before: jpeg.endIndex) - 1] == 0xFF, jpeg[jpeg.index(before: jpeg.endIndex)] == 0xD9 else {
+            throw PackageError.rejected("Bounded JPEG required")
+        }
+        guard reviewedSHA256 == sha256(jpeg) else { throw PackageError.rejected("Photo digest mismatch") }
         var header = Data(try canonical(.object([("report", report), ("approval_digest", .string(exactApproval))])).utf8)
         guard header.count <= maxHeaderBytes else { throw PackageError.rejected("Header too large") }
         var plain = Data()

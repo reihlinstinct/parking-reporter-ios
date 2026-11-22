@@ -36,9 +36,13 @@ final class EncryptedPackageTests: XCTestCase {
                         phone: syntheticPhone, id: syntheticIdNumber, email: syntheticEmail)
     }
 
+    private func report() throws -> PyValue {
+        try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter, outgoingSHA256: EncryptedPackage.sha256(photo))
+    }
+
     private func sealed(crypto: MockPackageCrypto = MockPackageCrypto()) throws -> SealedUpload {
-        let report = try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter, jpeg: photo)
-        return try EncryptedPackage.seal(report: report, jpeg: photo,
+        let report = try report()
+        return try EncryptedPackage.seal(report: report, outgoing: MockOutgoingEvidence(bytes: photo),
                                          exactApproval: EncryptedPackage.approvalDigest(report),
                                          receiverKeyId: "synthetic-receiver", deviceKeyId: "synthetic-device",
                                          crypto: crypto)
@@ -51,7 +55,7 @@ final class EncryptedPackageTests: XCTestCase {
         // Review digest binds the review fields (length-prefixed concatenation, Android parity).
         XCTAssertEqual(try draft().digest(), "030ecd1036917a3b8291bd49d2d2fae556bd239e511aa0ad787ea8bbf54b7e69")
         // Canonical report: sorted keys, org.json quoting, Java number rendering.
-        let report = try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter, jpeg: photo)
+        let report = try report()
         let canonical = try EncryptedPackage.canonical(report)
         let expectedCanonical = "{\"address\":\"רחוב בדיקה 1\",\"exact_text\":\"דיווח בדיקה\",\"id\":\"\(syntheticId)\",\"latitude\":31.0,\"longitude\":35.0,\"original_sha256\":\"\(originalSha)\",\"outgoing_sha256\":\"b20448614e74a31a87213a9b4894f5cdf20280457f20e08ad865557959e9c64d\",\"plate\":\"1234567\",\"reporter\":{\"email\":\"\(syntheticEmail)\",\"first\":\"synthetic-first\",\"id\":\"\(syntheticIdNumber)\",\"last\":\"synthetic-last\",\"phone\":\"\(syntheticPhone)\"},\"review_digest\":\"030ecd1036917a3b8291bd49d2d2fae556bd239e511aa0ad787ea8bbf54b7e69\",\"schema\":1,\"subject\":\"sidewalk_parking\",\"time\":\"2026-01-01T12:00:00Z\"}"
         XCTAssertEqual(canonical, expectedCanonical)
@@ -124,7 +128,7 @@ final class EncryptedPackageTests: XCTestCase {
     }
 
     func testApprovalBindsProfileAndOutgoingPhotoSeparatelyFromLocalReview() throws {
-        var report = try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter, jpeg: photo)
+        var report = try report()
         let digest = try EncryptedPackage.approvalDigest(report)
         report = report.setting("reporter", report.value("reporter")!.setting("phone", .string("synthetic-change")))
         XCTAssertNotEqual(digest, try EncryptedPackage.approvalDigest(report))
@@ -136,12 +140,25 @@ final class EncryptedPackageTests: XCTestCase {
                                     confirmedLatitude: broken.confirmedLatitude, confirmedLongitude: broken.confirmedLongitude,
                                     plateRequired: broken.plateRequired, plateClass: broken.plateClass,
                                     subjectKnownShape: broken.subjectKnownShape, subjectNeedsPlate: broken.subjectNeedsPlate)
-        XCTAssertThrowsError(try EncryptedPackage.reviewedReport(draft: broken, reporter: reporter, jpeg: photo))
-        // Oversized and malformed images are refused.
-        XCTAssertThrowsError(try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter,
-                                                                 jpeg: Data(repeating: 0, count: 1_100_001)))
-        XCTAssertThrowsError(try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter,
-                                                                 jpeg: Data([0x00, 0x01, 0x02, 0x03])))
+        XCTAssertThrowsError(try EncryptedPackage.reviewedReport(draft: broken, reporter: reporter,
+                                                                 outgoingSHA256: EncryptedPackage.sha256(photo)))
+        // Oversized and malformed outgoing images are refused at seal time (reports built for
+        // those exact bytes so the review check passes and the bounds check is what fires).
+        for bad in [Data(repeating: 4, count: 1_100_001), Data([0x00, 0x01, 0x02, 0x03])] {
+            let badReport = try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter,
+                                                                outgoingSHA256: EncryptedPackage.sha256(bad))
+            XCTAssertThrowsError(try EncryptedPackage.seal(report: badReport, outgoing: MockOutgoingEvidence(bytes: bad),
+                                                           exactApproval: EncryptedPackage.approvalDigest(badReport),
+                                                           receiverKeyId: "synthetic-receiver", deviceKeyId: "synthetic-device",
+                                                           crypto: MockPackageCrypto()))
+        }
+        let approved = try report()
+        let approval = try EncryptedPackage.approvalDigest(approved)
+        // A review mismatch at the evidence boundary stops the package after approval.
+        XCTAssertThrowsError(try EncryptedPackage.seal(report: approved,
+                                                       outgoing: MockOutgoingEvidence(bytes: photo, expectedReview: String(repeating: "f", count: 64)),
+                                                       exactApproval: approval, receiverKeyId: "synthetic-receiver",
+                                                       deviceKeyId: "synthetic-device", crypto: MockPackageCrypto()))
         // Android parity: a valid police plate IS ready at the model level...
         let nonRegular = PackageReviewDraft(evidence: broken.evidence, plate: "12-34", address: broken.address,
                                             subject: broken.subject, exactHebrewText: broken.exactHebrewText,
@@ -151,22 +168,25 @@ final class EncryptedPackageTests: XCTestCase {
                                             subjectKnownShape: broken.subjectKnownShape, subjectNeedsPlate: broken.subjectNeedsPlate)
         XCTAssertTrue(nonRegular.isReady())
         // ...but packaging still refuses it: a non-regular plate has no verified structured form.
-        XCTAssertThrowsError(try EncryptedPackage.reviewedReport(draft: nonRegular, reporter: reporter, jpeg: photo))
+        XCTAssertThrowsError(try EncryptedPackage.reviewedReport(draft: nonRegular, reporter: reporter,
+                                                                 outgoingSHA256: EncryptedPackage.sha256(photo)))
     }
 
     func testOutgoingTimeAndDigestBindTheSameSingleIntent() throws {
         // Capture time present: it wins over the clock.
         let fixedNow = Date(timeIntervalSince1970: 1_784_600_000) // 2026-11-12T05:53:20Z
-        let report = try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter, jpeg: photo, now: fixedNow)
+        let report = try EncryptedPackage.reviewedReport(draft: draft(), reporter: reporter,
+                                                         outgoingSHA256: EncryptedPackage.sha256(photo), now: fixedNow)
         XCTAssertEqual(report.value("time")?.stringValue, captureTime)
         XCTAssertEqual(report.value("review_digest")?.stringValue, try draft().digest())
         // No EXIF time: the intent's confirmed time survives.
         let sent = try EncryptedPackage.reviewedReport(draft: draft(time: "2026-11-12T05:48:00Z", noExif: true),
-                                                       reporter: reporter, jpeg: photo, now: fixedNow)
+                                                       reporter: reporter, outgoingSHA256: EncryptedPackage.sha256(photo), now: fixedNow)
         XCTAssertEqual(sent.value("time")?.stringValue, "2026-11-12T05:48:00Z")
         // Neither: the clock is read once, in Asia/Jerusalem offset form.
         let clocked = try EncryptedPackage.reviewedReport(draft: draft(noExif: true), reporter: reporter,
-                                                          jpeg: photo, now: Date(timeIntervalSince1970: 1_784_577_480))
+                                                          outgoingSHA256: EncryptedPackage.sha256(photo),
+                                                          now: Date(timeIntervalSince1970: 1_784_577_480))
         let clockTime = clocked.value("time")?.stringValue ?? ""
         XCTAssertTrue(PackageTime.validPackageTime(clockTime), clockTime)
         XCTAssertTrue(clockTime.hasSuffix("+02:00") || clockTime.hasSuffix("+03:00"), clockTime)
@@ -300,6 +320,18 @@ final class EncryptedPackageTests: XCTestCase {
         let stored = try String(contentsOf: directory.appendingPathComponent("intake-checkpoints/\(upload.id).json"), encoding: .utf8)
         XCTAssertTrue(stored.contains("\"phase\":\"PREPARED\""))
         XCTAssertFalse(stored.contains(syntheticEmail))
+    }
+}
+
+/// Test-only evidence boundary: returns fixed canonical bytes after the review-digest check,
+/// mirroring PreparedOutgoingEvidence.jpegForSubmission (PR #116) without the evidence stack.
+private struct MockOutgoingEvidence: OutgoingEvidenceSource {
+    let bytes: Data
+    var expectedReview: String? = nil
+    var outgoingSHA256: String { EncryptedPackage.sha256(bytes) }
+    func jpegForSubmission(reviewedSHA256: String) throws -> Data {
+        guard reviewedSHA256 == (expectedReview ?? outgoingSHA256) else { throw PackageError.rejected("Review mismatch") }
+        return bytes
     }
 }
 
