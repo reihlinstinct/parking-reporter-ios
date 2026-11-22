@@ -67,6 +67,45 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(run.call_count, 2)
 
 
+    def test_publication_writes_only_the_two_data_files_and_data_branch(self):
+        calls = []
+        def fake_api(repo, path, token=None, data=None, method=None):
+            calls.append((path, data, method))
+            if path.startswith('git/ref/'):
+                return {'object':{'sha':'parent'}}
+            return {'sha':'new-object', 'html_url':'https://example.invalid/commit'}
+        with patch.object(d, 'api', side_effect=fake_api):
+            d.publish('reihlinstinct/parking-reporter-app', 'not-a-real-token', self.sample(), '<svg/>')
+        tree = next(data for path,data,method in calls if path == 'git/trees')
+        self.assertEqual({entry['path'] for entry in tree['tree']}, {'metrics.json','dashboard.svg'})
+        writes = [(path,data) for path,data,method in calls if method == 'PATCH']
+        self.assertEqual(writes, [('git/refs/heads/dashboard-assets', {'sha':'new-object','force':False})])
+        self.assertTrue(all('/main' not in path for path,_,_ in calls))
+
+    def test_workflow_permission_and_trusted_main_bounds(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / '.github/workflows/readme-dashboard.yml').read_text()
+        self.assertEqual(workflow.count('contents: write'), 1)
+        self.assertIn("github.event_name != 'pull_request'", workflow)
+        self.assertIn('ref: main', workflow)
+        self.assertIn("github.ref == 'refs/heads/main'", workflow)
+        self.assertIn('persist-credentials: false', workflow)
+        self.assertNotIn('pull_request_target', workflow)
+        self.assertNotIn('secrets.', workflow)
+        self.assertIn('timeout-minutes: 3', workflow)
+        self.assertNotIn('issues:\n', workflow)
+        self.assertNotIn('head_sha }}', workflow)
+
+    def test_new_write_baseline_is_one_exact_finding(self):
+        import json
+        root = Path(__file__).resolve().parents[2]
+        baseline = json.loads((root / '.github/scorecard-baseline.json').read_text())
+        matches = [f for f in baseline['findings'] if f['path'] == '.github/workflows/readme-dashboard.yml']
+        self.assertEqual(len(matches), 1)
+        self.assertEqual({k:matches[0][k] for k in ('rule','scope','evidence')}, {'rule':'job-write','scope':'publish','evidence':'contents: write'})
+        self.assertIn('dashboard-assets', matches[0]['reason'])
+        self.assertIn('docs/README_METRICS_WRITES.md', matches[0]['reason'])
+
 
 if __name__ == '__main__':
     unittest.main()
