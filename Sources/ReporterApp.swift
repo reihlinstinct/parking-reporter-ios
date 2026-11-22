@@ -118,7 +118,7 @@ struct ContentView: View {
                                 Image(systemName: editing ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").foregroundColor(editing ? .orange : accent)
                                 Text(language.text("לוחית", "Plate")).font(.subheadline.weight(.medium))
                                 if editing {
-                                    TextField(language.text("מספר לוחית", "Plate number"), text: $plate).keyboardType(.numberPad).font(.title3).environment(\.layoutDirection, .leftToRight)
+                                    PlateInputField(placeholder: language.text("מספר לוחית", "Plate number"), text: $plate).frame(minHeight: 44).environment(\.layoutDirection, .leftToRight)
                                 } else {
                                     Text(plate).font(.system(.title3, design: .monospaced).weight(.semibold)).environment(\.layoutDirection, .leftToRight)
                                 }
