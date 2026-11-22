@@ -24,7 +24,16 @@ enum ReportCategory: String, CaseIterable, Codable, Identifiable {
 }
 struct CategoryReviewDraft: Equatable, Codable {
     private(set) var category: ReportCategory = .unknown
-    var municipalSubjectCode: String? { category.municipalSubjectCode }
+    // Stable municipal code chosen in the topic picker, never a name or a title.
+    private(set) var subjectCode: String?
+    // Plate policy resolved at selection time through MunicipalPlatePolicy; nil when unknown.
+    private(set) var subjectRequiresPlate: Bool?
+    var municipalSubjectCode: String? { subjectCode ?? category.municipalSubjectCode }
+    var subjectIdentity: String? { subjectCode.map { "municipal:" + $0 } }
+    var needsPlate: Bool {
+        if subjectCode != nil { return subjectRequiresPlate ?? false }
+        return category.requiresPlate
+    }
     private(set) var plate: String?
     private(set) var plateKind: PlateKind?
     var detectedPlate: DetectedPlate? {
@@ -36,6 +45,8 @@ struct CategoryReviewDraft: Equatable, Codable {
     var description = ""
     mutating func select(_ category: ReportCategory) {
         self.category = category
+        subjectCode = nil
+        subjectRequiresPlate = nil
         if !category.requiresPlate { plate = nil; plateKind = nil }
     }
     // Category change from the UI: a plate already on screen (for example recognized from the
@@ -46,8 +57,23 @@ struct CategoryReviewDraft: Equatable, Codable {
     }
     // Automatic classifier suggestions must use the same category/field transition.
     mutating func suggest(_ category: ReportCategory) { select(category) }
+    // Picker selection by stable code. A no-plate subject clears the plate; a plate subject keeps
+    // user edits, and a recognized plate on screen reaches the draft once it is required.
+    // Selecting a category never submits anything or infers an offence.
+    mutating func selectSubject(code: String, requiresPlate: Bool, screenPlate: String = "") {
+        category = .unknown
+        subjectCode = code
+        subjectRequiresPlate = requiresPlate
+        if !requiresPlate { plate = nil; plateKind = nil }
+        if requiresPlate && !screenPlate.isEmpty { correctPlate(screenPlate) }
+    }
+    // A selection whose code left the catalog stays unchanged; nothing substitutes it. Only its
+    // plate requirement turns dormant, as MunicipalPlatePolicy does for removed codes.
+    mutating func subjectRemovedFromCatalog() {
+        if subjectCode != nil { subjectRequiresPlate = nil; plate = nil; plateKind = nil }
+    }
     mutating func correctPlate(_ value: String) {
-        guard category.requiresPlate else { plate = nil; plateKind = nil; return }
+        guard needsPlate else { plate = nil; plateKind = nil; return }
         guard PlateDetect.allowed(value) else { return } // Invalid edits never strip letters into a regular plate.
         let next = PlateDetect.detect(value)
         if let old = detectedPlate { description = PlateDetect.textAfterChange(description, old: old, newKind: next.kind) }

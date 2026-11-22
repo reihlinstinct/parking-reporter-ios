@@ -23,6 +23,11 @@ struct ContentView: View {
     @State private var review = false
     @State private var category: ReportCategory = .unknown
     @State private var draft = CategoryReviewDraft()
+    @State private var catalog: MunicipalSubjectCatalog?
+    @State private var subjectLabel = ""
+    @State private var subjectPath = ""
+    @State private var topicPicker = false
+    @State private var recents = RecentCategories()
     @State private var location = ""
     @State private var reportTime = ""
     @State private var detailEditor: DetailField?
@@ -42,6 +47,10 @@ struct ContentView: View {
         _review = State(initialValue: demo && !args.contains("--preview-capture"))
         let category: ReportCategory = args.contains("--preview-sign") ? .brokenSign : args.contains("--preview-crosswalk") ? .fadedCrosswalk : demo ? .sidewalkParking : .unknown
         _category = State(initialValue: category)
+        var seeded = CategoryReviewDraft()
+        seeded.select(category)
+        _draft = State(initialValue: seeded)
+        _catalog = State(initialValue: args.contains("--preview-no-catalog") ? nil : try? MunicipalSubjectCatalog.bundled())
     }
     var body: some View {
         NavigationView {
@@ -52,14 +61,20 @@ struct ContentView: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $picker) { selected in if selected == .camera { CameraPicker(receive: accept) } else { PhotoPicker(receive: accept) } }
             .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
+            .sheet(isPresented: $topicPicker) {
+                if let catalog = catalog {
+                    CategoryPickerView(language: language, topics: catalog.subjects,
+                                       selectedCode: draft.municipalSubjectCode, recentCodes: recents.recents(),
+                                       ranker: LocalTopicRanker(aliases: TopicAliases.bundled()),
+                                       choose: { row in chooseSubject(row) }, dismiss: { topicPicker = false })
+                        .onAppear { retireSubjectIfRemoved() }
+                } else {
+                    CategoryPickerUnavailableView(language: language, dismiss: { topicPicker = false })
+                }
+            }
             .sheet(item: $detailEditor) { field in
                 NavigationView {
                     Form {
-                        if field == .category {
-                            Picker(language.text("סוג דיווח", "Category"), selection: $category) {
-                                ForEach(ReportCategory.allCases) { value in Text(value.title(language)).tag(value) }
-                            }
-                        }
                         if field == .location { TextField(language.text("מיקום", "Location"), text: $location) }
                         if field == .time { TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime) }
                     }.navigationTitle(language.text("עריכת פרט", "Edit detail")).toolbar { Button(language.text("סיום", "Done")) { detailEditor = nil } }
@@ -67,6 +82,7 @@ struct ContentView: View {
             }
         }.navigationViewStyle(.stack).accentColor(accent).environment(\.layoutDirection, language.direction)
         .onChange(of: category) { value in
+            guard value != .unknown else { return }
             draft.select(value, screenPlate: plate)
             if !value.requiresPlate { plate = ""; editing = false }
             else { editing = plate.isEmpty || recognition.needsCorrection }
@@ -112,7 +128,7 @@ struct ContentView: View {
                             }.frame(maxWidth: .infinity).frame(height: 188)
                         }
                     }.background(Color(.secondarySystemGroupedBackground)).cornerRadius(18)
-                    if image != nil && category.requiresPlate {
+                    if image != nil && draft.needsPlate {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 10) {
                                 Image(systemName: editing ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").foregroundColor(editing ? .orange : accent)
@@ -132,7 +148,7 @@ struct ContentView: View {
                     if busy { ProgressView(language.text("מזהה טקסט במכשיר...", "Reading text locally...")) }
                     if !status.isEmpty { Text(status).font(.footnote).foregroundColor(.secondary) }
                     VStack(spacing: 0) {
-                        detailRow(language.text("סוג דיווח", "Category"), value: category == .unknown ? "" : category.title(language), field: .category)
+                        detailRow(language.text("סוג דיווח", "Category"), value: categoryValue, field: .category)
                         Divider()
                         detailRow(language.text("מיקום", "Location"), value: location, field: .location)
                         Divider()
@@ -158,13 +174,35 @@ struct ContentView: View {
             }
             Spacer()
             if field == .category {
-                Menu {
-                    ForEach(ReportCategory.allCases) { value in Button(value.title(language)) { category = value } }
-                } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel(language.text("תיקון סוג דיווח", "Correct category"))
+                Button { topicPicker = true } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel(language.text("תיקון סוג דיווח", "Correct category")).accessibilityIdentifier("open-topic-picker")
             } else {
                 Button { detailEditor = field } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title)
             }
         }.frame(minHeight: 56)
+    }
+    private var categoryValue: String {
+        if draft.subjectCode != nil { return subjectLabel.isEmpty ? (draft.subjectCode ?? "") : subjectLabel }
+        return category == .unknown ? "" : category.title(language)
+    }
+    // Picker selection: typed plate transition through the draft, recents recorded, no inference.
+    private func chooseSubject(_ row: CategoryPickerRow) {
+        guard let catalog = catalog else { topicPicker = false; return }
+        let requires = (try? MunicipalPlatePolicy.required(code: row.code, topics: catalog.subjects)) ?? false
+        category = .unknown
+        draft.selectSubject(code: row.code, requiresPlate: requires, screenPlate: plate)
+        subjectLabel = row.displayName
+        subjectPath = row.displayPath
+        recents.record(row.code)
+        if !requires { plate = ""; editing = false }
+        else { editing = plate.isEmpty || recognition.needsCorrection }
+        topicPicker = false
+    }
+    // A saved selection whose code left the catalog stays visible and unchanged; only its plate
+    // requirement turns dormant, mirroring MunicipalPlatePolicy's removed-code rule.
+    private func retireSubjectIfRemoved() {
+        guard let code = draft.subjectCode, let catalog = catalog,
+              catalog.subjects.allSatisfy({ $0.code != code }) else { return }
+        draft.subjectRemovedFromCatalog()
     }
     private func requestCamera() {
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else { status = language.text("המצלמה אינה זמינה.", "Camera unavailable."); return }
@@ -175,7 +213,7 @@ struct ContentView: View {
     private func accept(_ photo: UIImage?) {
         picker = nil
         guard let photo = photo else { return }
-        image = photo; plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0); status = ""; busy = true; category = .unknown; draft = CategoryReviewDraft(); location = ""; reportTime = ""
+        image = photo; plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0); status = ""; busy = true; category = .unknown; draft = CategoryReviewDraft(); location = ""; reportTime = ""; subjectLabel = ""; subjectPath = ""
         let token = UUID(); revision = token
         // Re-render orientation and bound work on older phones. Original review image stays untouched in RAM.
         DispatchQueue.global(qos: .userInitiated).async {
