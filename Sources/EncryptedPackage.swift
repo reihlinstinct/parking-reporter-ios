@@ -170,8 +170,9 @@ enum PackageTime {
         let pattern = "^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d{1,9}))?)?(Z|[+-]\\d{2}:\\d{2})?$"
         guard let match = value.range(of: pattern, options: .regularExpression) else { return false }
         guard match.lowerBound == value.startIndex, match.upperBound == value.endIndex else { return false }
-        guard let groups = try? NSRegularExpression(pattern: pattern).firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
-              groups.numberOfRanges == 10 else { return false }
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let groups = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
+              groups.numberOfRanges == regex.numberOfCaptureGroups + 1 else { return false }
         func part(_ index: Int) -> Int? {
             guard groups.range(at: index).location != NSNotFound else { return nil }
             return Int((value as NSString).substring(with: groups.range(at: index)))
