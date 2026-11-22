@@ -87,8 +87,12 @@ final class PlateClassesTests: XCTestCase {
 
 final class ReviewTemplateFactsTests: XCTestCase {
     func testSplitAddressTakesTheHouseTail() {
-        XCTAssertEqual(("עגנון", "5"), ReviewTemplateFacts.splitAddress("עגנון 5"))
-        XCTAssertEqual(("רחוב הדוגמה", "12א"), ReviewTemplateFacts.splitAddress(" רחוב הדוגמה 12 א "))
+        let first = ReviewTemplateFacts.splitAddress("עגנון 5")
+        XCTAssertEqual("עגנון", first.street)
+        XCTAssertEqual("5", first.house)
+        let second = ReviewTemplateFacts.splitAddress(" רחוב הדוגמה 12 א ")
+        XCTAssertEqual("רחוב הדוגמה", second.street)
+        XCTAssertEqual("12א", second.house)
         let (street, house) = ReviewTemplateFacts.splitAddress("ללא מספר")
         XCTAssertEqual("ללא מספר", street)
         XCTAssertNil(house)
