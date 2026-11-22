@@ -32,7 +32,11 @@ disclosure review that keeps the payload contract honest.
 line with the placeholder). `reconcileDisclosure(_:_:)` rewrites reviewed
 text so those lines are visible BEFORE a later send; it must never run after
 the reporter confirms the text. `hasReviewedDisclosure(_:_:)` verifies the
-saved reviewed text carries exactly the current disclosure. Send stays
+saved reviewed text carries exactly the current disclosure: disclosure lines
+are detected and compared after stripping leading whitespace/format
+characters (one shared normalization), so an invisible prefix neither hides
+a line nor makes a correct one count as missing, while stale or extra lines
+still fail the exact match. Send stays
 disabled in this roadmap, so these functions are exercised by tests and are
 the only approved way to add a disclosure: never silently after confirmation.
 

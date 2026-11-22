@@ -22,7 +22,7 @@ final class PassportDisclosureTests: XCTestCase {
         XCTAssertFalse(PassportSupport.validPassport("A1"), "too short")
         XCTAssertFalse(PassportSupport.validPassport(String(repeating: "A1", count: 21)), "too long")
         XCTAssertFalse(PassportSupport.validPassport("AB$12"), "only letters, digits, space, hyphen")
-        XCTAssertFalse(PassportSupport.validPassport("AB12 "), "must end in a letter or digit")
+        XCTAssertTrue(PassportSupport.validPassport("AB12 "), "surrounding whitespace is trimmed before the trailing-character rule")
         XCTAssertFalse(PassportSupport.validPassport("AB12-"), "must end in a letter or digit")
         XCTAssertTrue(PassportSupport.validPassport("דרכון12"), "unicode letters allowed")
     }
@@ -100,6 +100,8 @@ final class PassportDisclosureTests: XCTestCase {
         let rtlMark = "\u{200F}"
         let withMarks = disclosure.components(separatedBy: "\n").map { rtlMark + "  " + $0 }.joined(separator: "\n")
         XCTAssertTrue(PassportSupport.hasReviewedDisclosure("דיווח\n" + withMarks, passportProfile()), "leading whitespace and format marks do not hide a disclosure line")
+        let staleWithMarks = "דיווח\n" + withMarks + "\n" + rtlMark + "  הדיווח נשלח על ידי בעל/ת דרכון שמספרו xxxxxOLD"
+        XCTAssertFalse(PassportSupport.hasReviewedDisclosure(staleWithMarks, passportProfile()), "normalization does not let a prefixed stale or extra line pass")
     }
 
     func testStoreSwitchingAndExplicitDeletion() throws {

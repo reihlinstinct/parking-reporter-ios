@@ -61,13 +61,19 @@ enum PassportSupport {
         "הדיווח נשלח על ידי בעל/ת דרכון שמספרו ",
         "מספר הטלפון של המדווח/ת ליצירת קשר הוא ",
     ]
-    /// A disclosure line, ignoring leading whitespace and Unicode format characters
-    /// (Kotlin: dropWhile whitespace or Character.FORMAT).
-    static func isDisclosureLine(_ line: String) -> Bool {
+    /// Leading whitespace and Unicode format characters removed (Kotlin: dropWhile
+    /// whitespace or Character.FORMAT). Detection and comparison share this exact
+    /// normalization so an invisible prefix can neither hide a disclosure nor make a
+    /// correct one count as missing.
+    private static func stripLeadingInvisibles(_ line: String) -> String {
         let rest = line.unicodeScalars.drop {
             $0.properties.isWhitespace || $0.properties.generalCategory == .format
         }
-        let stripped = String(String.UnicodeScalarView(rest))
+        return String(String.UnicodeScalarView(rest))
+    }
+    /// A disclosure line, ignoring leading whitespace and Unicode format characters.
+    static func isDisclosureLine(_ line: String) -> Bool {
+        let stripped = stripLeadingInvisibles(line)
         return disclosurePrefixes.contains { stripped.hasPrefix($0) }
     }
 
@@ -106,10 +112,12 @@ enum PassportSupport {
 
     /// True only when the reviewed text already carries exactly the disclosure the
     /// payload contract needs for this profile (same lines, any order, no extras).
+    /// Lines are compared after stripLeadingInvisibles, the same normalization
+    /// detection uses; stale or extra disclosure lines still fail the exact match.
     static func hasReviewedDisclosure(_ text: String, _ profile: ReporterProfile) -> Bool {
         guard validProfile(profile) else { return false }
         let expected = disclosure(profile).components(separatedBy: "\n").filter { !$0.isEmpty }
-        let actual = text.components(separatedBy: "\n").filter { isDisclosureLine($0) }
+        let actual = text.components(separatedBy: "\n").filter { isDisclosureLine($0) }.map(stripLeadingInvisibles)
         return actual.count == expected.count && Set(actual) == Set(expected)
     }
 }
