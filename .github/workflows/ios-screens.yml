@@ -45,6 +45,11 @@ jobs:
           APP=build/Build/Products/Debug-iphonesimulator/ParkingReporter.app
           xcrun simctl install "$UDID" "$APP"
           mkdir -p build/screens; echo "iOS $RTVER" > build/screens/ios-version.txt
+          # Record the same synthetic pass as a real .mov (transitions/animations, not
+          # stitched stills). The simulator is already booted; the trap finalizes the
+          # file even when a screenshot step fails, and upload is per-leg as before.
+          xcrun simctl io "$UDID" recordVideo build/screens/app-pass.mov & REC=$!
+          trap 'kill -INT $REC 2>/dev/null; wait $REC 2>/dev/null || true' EXIT
           for LANG in he en; do
             for STATE in capture confident history settings onboarding; do
               FLAG=""
@@ -58,6 +63,8 @@ jobs:
               xcrun simctl io "$UDID" screenshot "build/screens/$LANG-$STATE.png"
             done
           done
+          kill -INT $REC; wait $REC || true
+          trap - EXIT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
