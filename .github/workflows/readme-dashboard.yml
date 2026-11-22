@@ -1,0 +1,57 @@
+name: README dashboard
+on:
+  pull_request:
+    paths:
+      - scripts/metrics/**
+      - .github/workflows/readme-dashboard.yml
+      - README.md
+  workflow_dispatch:
+  schedule:
+    # One daily issue-only refresh. No per-issue runners or native test dispatch.
+    - cron: '17 4 * * *'
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+concurrency:
+  group: readme-dashboard-${{ github.event_name == 'pull_request' && github.ref || 'publisher' }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/metrics -p 'test_*.py' -v
+  publish:
+    needs: test
+    if: >-
+      github.event.repository.private == false &&
+      github.event_name != 'pull_request' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      actions: read
+      issues: read
+    steps:
+      # Always use trusted main, NEVER workflow_run's arbitrary head or a PR artifact as code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Measure main and publish data-only assets
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          METRICS_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/metrics/dashboard.py --repo "$METRICS_REPOSITORY" --platform ios --publish

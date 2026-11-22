@@ -4,6 +4,30 @@
 
 MIT-licensed, offline-first development preview. Deployment target iOS 15.0, including iPhone 6s. No report submission, network transport, enrollment, production key or analytics SDK.
 
+
+## Repository dashboard
+
+[![Source size, measured test coverage and issue statistics](https://raw.githubusercontent.com/reihlinstinct/parking-reporter-ios/dashboard-assets/dashboard.svg)](https://github.com/reihlinstinct/parking-reporter-ios/tree/dashboard-assets)
+
+Generated from integrated `main`, not open PRs. The image shows its snapshot time,
+source revision and coverage scope. Source size counts **nonblank physical source
+lines including comments**, not cloc lines or executable coverage lines.
+
+iOS line coverage is **not measured** until a verified report is available. Successful tests, an `.xcresult` bundle and test counts are not a line-coverage percentage. This dashboard does not enable new native coverage collection.
+
+Snapshots refresh after main changes and once daily for issue-only changes.
+GitHub image caching can delay the image. Open/closed issue counts exclude pull
+requests. Trend history starts at the first collection, keeps one snapshot per
+UTC day (up to 180 days), and does not reconstruct or invent older measurements.
+
+The [collector and tests](scripts/metrics/) use Python's standard library. The
+[dashboard workflow](.github/workflows/readme-dashboard.yml) runs lightweight
+Ubuntu checks only. It reads existing reports, never dispatches native builds or
+municipal calls, and atomically updates SVG/JSON on the data-only
+`dashboard-assets` branch, not protected `main`. There are no third-party stats
+services, new credentials or paid services. Refresh runs have bounded timeouts;
+no runners are started for individual issue events.
+
 ## First preview
 
 - Camera or system photo picker, local Apple Vision text recognition.
