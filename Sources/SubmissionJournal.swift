@@ -37,7 +37,10 @@ import CryptoKit
 ///   "version": 1) — refuses;
 /// - the contact upsert sits behind the durable "contacting" boundary
 ///   above, so an uncertain contact mutation is held and told apart
-///   from a possible duplicate case ("creating").
+///   from a possible duplicate case ("creating");
+/// - a persisted legacy "prepared" state (no saved photo identity) is
+///   held: helper and Android v1 persist "prepared" before the contact
+///   call, so it cannot prove the POST never started (app #751).
 ///
 /// This does not enable live Send: the coordinator is exercised against
 /// mock clients and the mock server only. Issue #97.
@@ -104,7 +107,8 @@ final class SubmissionStateMachine {
         var completedToken: String?
         let result = try await store.withSubmissionLock { () async throws -> SubmissionResult in
             var contact = contact
-            var state = try store.read() ?? PyValue.object([
+            let persistedState = try store.read()
+            var state = persistedState ?? PyValue.object([
                 ("version", .int(1)),
                 ("status", .string("prepared")),
             ])
@@ -171,9 +175,25 @@ final class SubmissionStateMachine {
             // Recovery (a created case or an unconfirmed attachment) with
             // no saved photo identity can never prove the outgoing bytes
             // are the evidence the case was created for: refuse before any
-            // network call. Only "prepared" — no case yet — may bind anew.
+            // network call.
             if savedDigest == nil && state.value("status")?.stringValue != "prepared" {
                 throw MunicipalError.reviewNeeded("The saved submission has no recorded photo identity; the outgoing bytes cannot be verified against it.")
+            }
+            // Migration gate (conservative, pending the contact-upsert
+            // contract verification under app #747/#751): a PERSISTED
+            // version-1 "prepared" state without a saved photo identity
+            // comes from the helper or Android v1, which persist
+            // "prepared" before login and advance only after the contact
+            // call returns — so it cannot prove the contact POST never
+            // started (helper api106.py at pin 51dd5c0). The helper's own
+            // re-run behavior is not evidence the replay is safe. Hold
+            // it: no case can exist yet; recovery is a deliberate new
+            // report (the drafts/storage owner's deletion flow), never an
+            // automatic resubmit. Only a FRESH state (nothing persisted)
+            // binds anew here, and only new-format "prepared" states —
+            // which always carry the saved photo identity — retry freely.
+            if savedDigest == nil && persistedState != nil {
+                throw MunicipalError.reviewNeeded("This saved state predates the durable submission boundary; its contact registration may already have run. No municipal case was created. Inspect the state; a fresh report is the safe continuation.")
             }
             state = state.setting("photo_sha256", .string(actualDigest))
             if state.value("status")?.stringValue == "prepared" {
@@ -194,21 +214,12 @@ final class SubmissionStateMachine {
                 // uncertainty is retried from "prepared"; the app owner
                 // verified that as a real shared risk on both platforms.
                 //
-                // Migration decision (for independent review): a version-1
-                // "prepared" state WITHOUT a saved photo identity comes
-                // from the helper or Android v1, and it cannot prove the
-                // contact POST never started — both writers persist
-                // "prepared" before login and only advance after the
-                // contact call returns (helper api106.py: transition()
-                // under `if state["status"] == "prepared"` precedes
-                // api.contact; Android v1 mirrors it). We proceed anyway:
-                // the call re-run is the city's create-or-update contact
-                // upsert, the same call the helper itself re-runs from
-                // this exact state on every user retry, converging on one
-                // contact record; no case can follow from it (the
-                // "creating" hold). The journal binds the outgoing bytes
-                // and crosses the contacting boundary, so from here the
-                // uncertainty is durable rather than invisible.
+                // Reaching here with status "prepared" means either a
+                // fresh state or a new-format one (saved photo identity
+                // present, provably pre-mutation): legacy ambiguous
+                // states were refused above. The contacting boundary
+                // below is what makes that claim durable for every state
+                // this build writes.
                 state = state.setting("status", .string("contacting"))
                 try store.write(state)
                 contact = contact.setting("Token", .string(token))

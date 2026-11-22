@@ -263,24 +263,29 @@ final class SubmissionJournalTests: XCTestCase {
         XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
     }
 
-    /// Migration decision: a legacy version-1 "prepared" state (helper or
-    /// Android v1 — no saved photo identity) cannot prove the contact POST
-    /// never started, because both writers persist "prepared" before login
-    /// and advance only after the contact call returns. The journal binds
-    /// the outgoing bytes and crosses the contacting boundary, so the
-    //  re-run of the city's create-or-update contact call is durable.
-    func testLegacyPreparedWithoutPhotoIdentityCrossesTheContactingBoundary() async throws {
-        enqueueHappyPath()
+    /// Migration gate: a PERSISTED legacy version-1 "prepared" state
+    /// (helper or Android v1 — no saved photo identity) cannot prove the
+    /// contact POST never started, because both writers persist
+    /// "prepared" before login and advance only after the contact call
+    /// returns (helper api106.py at pin 51dd5c0). Held pending the
+    /// contact-upsert contract verification (app #747/#751), before any
+    /// network call. A fresh state (nothing persisted) proceeds.
+    func testLegacyPreparedWithoutPhotoIdentityIsHeld() async throws {
         let store = MemoryStore()
         store.state = .object([
             ("version", .int(1)), ("status", .string("prepared")),
             ("file_name", .string("synthetic.jpg")),
         ])
         let machine = SubmissionStateMachine(client: client(), fileNameGenerator: { "synthetic.jpg" })
-        let result = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
-        guard case .submitted = result else { return XCTFail() }
-        XCTAssertEqual(store.writes, ["prepared", "contacting", "creating", "created", "attaching", "complete"])
-        XCTAssertEqual(store.state?.value("photo_sha256")?.stringValue, submissionPhotoDigest(jpeg))
+        do {
+            _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)
+            XCTFail("a legacy prepared state must be held")
+        } catch let error as MunicipalError {
+            guard case .reviewNeeded(let message) = error else { return XCTFail("expected reviewNeeded, got \(error)") }
+            XCTAssertTrue(message.contains("contact registration may already have run"), message)
+            XCTAssertTrue(message.contains("No municipal case was created"), message)
+        }
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 0)
     }
 
     func testUnsupportedOrMistypedVersionRefuses() async throws {
