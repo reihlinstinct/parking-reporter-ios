@@ -43,6 +43,20 @@ struct CategoryReviewDraft: Equatable, Codable {
     var location = ""
     var confirmedTime = ""
     var description = ""
+    /// The language the description text is actually written in (ReviewLanguage raw value).
+    /// Stamped only when the whole text is engine-generated from the bundled templates; a
+    /// meaningful manual edit clears it to unknown (detection/confirmation is future work);
+    /// nil for older saved drafts, which must never be reinterpreted using the current UI locale.
+    var descriptionLanguage: String? = nil
+    /// Clearing text that only arrived with a template/draft clears its language stamp too.
+    mutating func clearUntouchedDescription() { description = ""; descriptionLanguage = nil }
+    /// A meaningful manual edit: the user took over the text, so its language is unknown until
+    /// detection/confirmation ships. A no-op edit retains the stamp.
+    mutating func applyUserEdit(_ text: String) {
+        guard text != description else { return }
+        description = text
+        descriptionLanguage = nil
+    }
     mutating func select(_ category: ReportCategory) {
         self.category = category
         subjectCode = nil

@@ -16,6 +16,10 @@ enum TemplateSession {
         let text: String
         let state: State
         let needsReview: TemplateResolution?
+        /// True only when the whole text came from the bundled (Hebrew) templates: blank input or
+        /// exactly the previous render, never retained or user-written words. The session can keep
+        /// the user's text, so text != old is not proof. Lets the caller stamp the text's language.
+        let engineOwnedText: Bool
     }
 
     static func apply(_ topic: MunicipalSubject?, userMapping: [TemplateMappingEntry], facts: TemplateFacts,
@@ -34,9 +38,9 @@ enum TemplateSession {
             let tracked = state.rendered.filter { ids.contains($0.id) }
             let stateNext = BuiltInTemplates.byTag(BuiltInTemplates.generic)
                 .map { DescriptionTemplates.render($0, facts) }?.filter { ids.contains($0.id) } ?? []
-            if tracked.isEmpty && stateNext.isEmpty { return Result(text: currentText, state: state, needsReview: review) }
+            if tracked.isEmpty && stateNext.isEmpty { return Result(text: currentText, state: state, needsReview: review, engineOwnedText: DescriptionTemplates.isUntouched(currentText, tracked)) }
             let text = DescriptionTemplates.update(currentText, tracked, stateNext)
-            return Result(text: text, state: State(tag: state.tag, rendered: state.rendered.filter { !ids.contains($0.id) } + stateNext, frozen: state.frozen), needsReview: review)
+            return Result(text: text, state: State(tag: state.tag, rendered: state.rendered.filter { !ids.contains($0.id) } + stateNext, frozen: state.frozen), needsReview: review, engineOwnedText: DescriptionTemplates.isUntouched(currentText, tracked))
         }
         let next = DescriptionTemplates.render(template, facts)
         if state.frozen && !currentText.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -44,19 +48,21 @@ enum TemplateSession {
             // so a fact that is no longer true never stays and a verified one can still appear.
             let ids = BuiltInTemplates.stateSentenceIds
             let nextState = next.filter { ids.contains($0.id) }
-            let text = DescriptionTemplates.update(currentText, state.rendered.filter { ids.contains($0.id) }, nextState)
-            return Result(text: text, state: State(tag: template.tag, rendered: nextState, frozen: true), needsReview: review)
+            let tracked = state.rendered.filter { ids.contains($0.id) }
+            let text = DescriptionTemplates.update(currentText, tracked, nextState)
+            return Result(text: text, state: State(tag: template.tag, rendered: nextState, frozen: true), needsReview: review, engineOwnedText: DescriptionTemplates.isUntouched(currentText, tracked))
         }
         if template.tag != state.tag {
             if DescriptionTemplates.isUntouched(currentText, state.rendered) {
-                return Result(text: DescriptionTemplates.join(next), state: State(tag: template.tag, rendered: next), needsReview: review)
+                return Result(text: DescriptionTemplates.join(next), state: State(tag: template.tag, rendered: next), needsReview: review, engineOwnedText: true)
             }
             return Result(text: currentText,
                           state: State(tag: template.tag, rendered: state.rendered.filter { BuiltInTemplates.stateSentenceIds.contains($0.id) }, frozen: true),
-                          needsReview: review)
+                          needsReview: review, engineOwnedText: false)
         }
         return Result(text: DescriptionTemplates.update(currentText, state.rendered, next),
-                      state: State(tag: template.tag, rendered: next), needsReview: review)
+                      state: State(tag: template.tag, rendered: next), needsReview: review,
+                      engineOwnedText: DescriptionTemplates.isUntouched(currentText, state.rendered))
     }
 }
 
