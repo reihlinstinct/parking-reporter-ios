@@ -67,7 +67,9 @@ enum AddressPolygons {
     }
 
     private static func validate(_ ring: [Point]) throws {
-        guard ring.count >= 3, Set(ring).count >= 3 else {
+        var distinct = Set<String>()
+        for point in ring { distinct.insert("\(point.latitude),\(point.longitude)") }
+        guard ring.count >= 3, distinct.count >= 3 else {
             throw AddressError.invalidInput("Malformed polygon ring.")
         }
         guard ring.allSatisfy({ $0.latitude.isFinite && $0.longitude.isFinite &&
