@@ -131,7 +131,7 @@ struct ContentView: View {
             else { editing = plate.isEmpty || recognition.needsCorrection }
             // Legacy-category path: apply the mapped template like the municipal
             // picker does, or the description stays empty until a fact changes.
-            if !userEditedDescription { draft.description = "" }
+            if !userEditedDescription { draft.clearUntouchedDescription() }
             reapplyTemplate()
         }
         .onChange(of: plate) { draft.correctPlate($0); reapplyTemplate() }
@@ -226,7 +226,7 @@ struct ContentView: View {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(language.text("נוסח הדיווח", "Report text")).font(.caption).foregroundColor(.secondary)
-                        TextEditor(text: Binding(get: { draft.description }, set: { draft.description = $0; userEditedDescription = true }))
+                        TextEditor(text: Binding(get: { draft.description }, set: { draft.applyUserEdit($0); userEditedDescription = true }))
                             .frame(minHeight: 96)
                             .padding(4)
                             .background(Color(.secondarySystemGroupedBackground)).cornerRadius(10)
@@ -274,7 +274,13 @@ struct ContentView: View {
             ?? category.municipalSubjectCode.flatMap { code in catalog?.byCode(code).first }
         let result = TemplateSession.apply(topic, userMapping: [], facts: ReviewTemplateFacts.build(draft),
                                            currentText: draft.description, state: templateState)
-        if result.text != draft.description { draft.description = result.text }
+        if result.text != draft.description {
+            draft.description = result.text
+            // The bundled templates are Hebrew, but the session can retain the user's words:
+            // stamp Hebrew only when the whole text is engine-owned. Mixed or retained text is
+            // unknown until language detection/confirmation ships (separately qualified future work).
+            draft.descriptionLanguage = result.engineOwnedText && !result.text.isEmpty ? ReviewLanguage.hebrew.rawValue : nil
+        }
         templateState = result.state
         templateNeedsReview = result.needsReview != nil
     }
@@ -314,7 +320,7 @@ struct ContentView: View {
         topicPicker = false
         // Category change: text the user really typed stays for the session to freeze; text that
         // only arrived with the draft is cleared so an old plate never reaches a no-plate category.
-        if !userEditedDescription { draft.description = "" }
+        if !userEditedDescription { draft.clearUntouchedDescription() }
         reapplyTemplate()
     }
     // A saved selection whose code left the catalog stays visible and unchanged; only its plate
