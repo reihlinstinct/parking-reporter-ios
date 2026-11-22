@@ -35,7 +35,9 @@ enum CategoryPickerModel {
             if !entry.paths.contains(topic.path) { entry.paths.append(topic.path) }
             byCode[topic.code] = entry
         }
-        return byCode.mapValues { CategoryPickerRow(code: $0.key, names: $0.value.names, paths: $0.value.paths) }
+        return Dictionary(uniqueKeysWithValues: byCode.map { key, entry in
+            (key, CategoryPickerRow(code: key, names: entry.names, paths: entry.paths))
+        })
     }
 
     static func results(query: String, topics: [MunicipalSubject], recentCodes: [String],
