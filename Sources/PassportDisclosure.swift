@@ -36,8 +36,8 @@ enum PassportSupport {
     static func validPassport(_ number: String) -> Bool {
         let trimmed = number.trimmingCharacters(in: .whitespaces)
         guard (3...40).contains(trimmed.count) else { return false }
-        for scalar in trimmed.unicodeScalars {
-            if !(scalar.properties.isLetter || scalar.properties.isNumber || scalar == " " || scalar == "-") { return false }
+        for character in trimmed {
+            if !(character.isLetter || character.isNumber || character == " " || character == "-") { return false }
         }
         guard let last = trimmed.last else { return false }
         return last.isLetter || last.isNumber
