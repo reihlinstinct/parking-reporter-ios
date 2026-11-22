@@ -27,7 +27,8 @@ authentication. Onboarding saves go through the same gate as Settings.
   has no credential, so an early return never leaves an older callback able
   to run a superseded action;
 - the navigation generation at request time: a tab switch, leaving the
-  screen or backgrounding bumps the generation, so a callback that arrives
+  profile route (`ProfileView.onDisappear` invalidates the shared gate)
+  or backgrounding bumps the generation, so a callback that arrives
   afterwards is stale and does nothing;
 - scene state: a callback delivered while the app is not active does nothing.
 
@@ -47,6 +48,12 @@ No tap is silently swallowed.
 The decrypted profile lives only in view state. `ProfileView` and the
 onboarding setup clear it when the view exits and when the app backgrounds;
 after a background the profile view relocks and needs a fresh prompt.
+
+The `--preview-profile` screenshot launch uses always-success preview
+authentication and is therefore wired to an isolated Keychain service and
+profile file, never the production store: real reporter details stay out of
+screenshots and preview writes never touch the saved profile. Cancelled or
+failed prompts in first-run setup surface a visible message.
 
 ## Platform limits: screenshots and the app switcher
 

@@ -61,7 +61,12 @@ struct ProfileView: View {
         }
         .navigationTitle(language.text("הגדרות", "Settings")).navigationBarTitleDisplayMode(.inline)
         .onAppear { if locked { unlock() } }
-        .onDisappear { clearSensitive(unlockedOnReturn: false) }
+        .onDisappear {
+            // Leaving this route retires any pending callback, the same way a tab
+            // switch does: a late success must not unlock it after departure.
+            clearSensitive(unlockedOnReturn: false)
+            gate.invalidate()
+        }
         .onChange(of: scenePhase) { phase in
             // .background only: the authentication prompt itself reads as .inactive,
             // and the switcher snapshot is taken when entering .background.

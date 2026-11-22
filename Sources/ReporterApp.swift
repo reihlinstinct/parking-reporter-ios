@@ -6,7 +6,13 @@ import AVFoundation
     var body: some Scene { WindowGroup {
         if ProcessInfo.processInfo.arguments.contains("--preview-profile") {
             let language = ReviewLanguage.resolve(arguments: ProcessInfo.processInfo.arguments, preferred: Locale.preferredLanguages)
-            NavigationView { ProfileView(language: language, gate: AuthenticationGate(provider: PreviewDeviceAuthentication())) }.environment(\.layoutDirection, language.direction)
+            // Screenshot launches use always-success authentication, so they must never
+            // touch the production profile store: an isolated namespace keeps real
+            // reporter details out of screenshots and preview writes out of the profile.
+            let previewStore = ProfileStore(service: ProfileStore.productionService + ".preview",
+                                            account: "preview",
+                                            filename: "preview-reporter-profile.bin")
+            NavigationView { ProfileView(language: language, store: previewStore, gate: AuthenticationGate(provider: PreviewDeviceAuthentication())) }.environment(\.layoutDirection, language.direction)
         } else { RootTabView() }
     } }
 }
