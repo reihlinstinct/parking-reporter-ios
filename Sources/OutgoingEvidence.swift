@@ -80,6 +80,12 @@ enum OutgoingEvidencePreparer {
         guard CGImageDestinationFinalize(destination) else { throw Failure.invalidOutput }
         guard bytes.length <= maximumBytes else { throw Failure.tooLarge }
         let jpeg = bytes as Data
+        #if DEBUG
+        // SCRATCH DIAGNOSTIC HOOK (diag branches only, never a production fix): lets a focused
+        // test observe the finalized outgoing JPEG before the unchanged validator judges it.
+        // Observation only; it cannot alter the bytes, the verdict or the control flow.
+        DiagnosticJPEGHook.observe?(jpeg)
+        #endif
         try validateOutput(jpeg, width: pixels.width, height: pixels.height)
         return PreparedOutgoingEvidence(jpeg: jpeg, original: original, width: pixels.width, height: pixels.height)
     }
@@ -110,3 +116,10 @@ enum OutgoingEvidencePreparer {
         }
     }
 }
+
+#if DEBUG
+/// SCRATCH DIAGNOSTIC ONLY: observation point for the diag/outgoing-jpeg-129 probe.
+enum DiagnosticJPEGHook {
+    static var observe: ((Data) -> Void)?
+}
+#endif
