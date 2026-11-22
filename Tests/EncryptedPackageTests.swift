@@ -128,10 +128,10 @@ final class EncryptedPackageTests: XCTestCase {
     }
 
     func testApprovalBindsProfileAndOutgoingPhotoSeparatelyFromLocalReview() throws {
-        var report = try report()
-        let digest = try EncryptedPackage.approvalDigest(report)
-        report = report.setting("reporter", report.value("reporter")!.setting("phone", .string("synthetic-change")))
-        XCTAssertNotEqual(digest, try EncryptedPackage.approvalDigest(report))
+        var mutableReport = try report()
+        let digest = try EncryptedPackage.approvalDigest(mutableReport)
+        mutableReport = mutableReport.setting("reporter", mutableReport.value("reporter")!.setting("phone", .string("synthetic-change")))
+        XCTAssertNotEqual(digest, try EncryptedPackage.approvalDigest(mutableReport))
         // Packaging gates on readiness: an edit that breaks readiness (empty plate) throws.
         var broken = try draft()
         broken = PackageReviewDraft(evidence: broken.evidence, plate: "", address: broken.address,
