@@ -12,7 +12,9 @@ import XCTest
 /// suite skips, so local runs keep working with the URLProtocol mock only.
 /// No URL is hard-coded anywhere: every address derives from the
 /// environment. All values synthetic; the mock never talks to the real
-/// city. Issue #94; tracker parking-reporter-app#522.
+/// city. Issue #94; the external-contract tracker on the app side is
+/// being located by the app owner (parking-reporter-app#522 is the
+/// load/scale issue, not this one).
 final class SharedMockServerTests: XCTestCase {
 
     // MARK: - Control adapter (test-only)
