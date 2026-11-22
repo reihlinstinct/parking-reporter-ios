@@ -17,6 +17,9 @@ struct CategoryReviewDraft: Equatable, Codable {
     private(set) var category: ReportCategory = .unknown
     private(set) var plate: String?
     var location = ""
+    // Confirmed report coordinates from the address editor; distinct from the photo's own GPS.
+    var confirmedLatitude: Double?
+    var confirmedLongitude: Double?
     var confirmedTime = ""
     var description = ""
     mutating func select(_ category: ReportCategory) {
