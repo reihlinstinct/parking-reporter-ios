@@ -528,6 +528,72 @@
       "ar": "تأكيد العنوان",
       "ru": "Подтвердить адрес",
       "am": "አድራሻ አረጋግጥ"
+    },
+    "Licenses": {
+      "fr": "Licences",
+      "ar": "التراخيص",
+      "ru": "Лицензии",
+      "am": "ፈቃዶች"
+    },
+    "Licenses and data sources": {
+      "fr": "Licences et sources de données",
+      "ar": "التراخيص ومصادر البيانات",
+      "ru": "Лицензии и источники данных",
+      "am": "ፈቃዶች እና የውሂብ ምንጮች"
+    },
+    "Attributions and licenses for the data sources and components shipped in this version.": {
+      "fr": "Attributions et licences des sources de données et des composants fournis dans cette version.",
+      "ar": "الإسنادات والتراخيص لمصادر البيانات والمكونات المضمنة في هذا الإصدار.",
+      "ru": "Атрибуция и лицензии для источников данных и компонентов, включённых в эту версию.",
+      "am": "በዚህ ስሪት ውስጥ ለተካተቱ የውሂብ ምንጮች እና ክፍሎች የማስገንጣል ማውጫዎች እና ፈቃዶች።"
+    },
+    "Address points (OpenStreetMap)": {
+      "fr": "Points d'adresses (OpenStreetMap)",
+      "ar": "نقاط العناوين (OpenStreetMap)",
+      "ru": "Адресные точки (OpenStreetMap)",
+      "am": "የአድራሻ ነጥቦች (OpenStreetMap)"
+    },
+    "House numbers in the offline address dataset come from © OpenStreetMap contributors, licensed under ODbL 1.0, collected within the Jerusalem municipality boundary.": {
+      "fr": "Les numéros de maison du jeu d'adresses hors ligne proviennent de © OpenStreetMap contributors, sous licence ODbL 1.0, collectés dans les limites de la municipalité de Jérusalem.",
+      "ar": "أرقام المنازل في قاعدة العناوين دون اتصال مصدرها © OpenStreetMap contributors، بموجب ترخيص ODbL 1.0، وجُمعت داخل حدود بلدية القدس.",
+      "ru": "Номера домов в автономной базе адресов взяты из © OpenStreetMap contributors по лицензии ODbL 1.0 и собраны в границах муниципалитета Иерусалима.",
+      "am": "በከፋይል ውጪ የአድራሻ ውሂብ ውስጥ ያሉ የቤት ቁጥሮች ከ© OpenStreetMap contributors የተገኙ ናቸው፣ በODbL 1.0 ፈቃድ፣ በየሩሳሌም ከተማ ወሰን ውስጥ ተሰብስበዋል።"
+    },
+    "Street codes and names": {
+      "fr": "Codes et noms des rues",
+      "ar": "رموز الشوارع وأسماؤها",
+      "ru": "Коды и названия улиц",
+      "am": "የመንገዶች ኮዶች እና ስሞች"
+    },
+    "Street codes and names come from the national street registry of the Population and Immigration Authority on data.gov.il, under that site's terms of use.": {
+      "fr": "Les codes et noms des rues proviennent du registre national des rues de l'Autorité de la population et de l'immigration sur data.gov.il, selon les conditions d'utilisation du site.",
+      "ar": "رموز الشوارع وأسماؤها من السجل الوطني للشوارع التابع لسلطة السكان والهجرة على موقع data.gov.il، وفقًا لشروط استخدام الموقع.",
+      "ru": "Коды и названия улиц взяты из национального реестра улиц Управления населения и иммиграции на сайте data.gov.il в соответствии с условиями использования сайта.",
+      "am": "የመንገድ ኮዶች እና ስሞች ከሕዝብና ኢሚግሬሽን ባለሥልጣን ብሔራዊ የመንገዶች መዝገብ በdata.gov.il ላይ ናቸው፣ እንደ ጣቢያው የአጠቃቀም ውሎች።"
+    },
+    "Report subject catalog": {
+      "fr": "Catalogue des sujets de signalement",
+      "ar": "كتالوج مواضيع البلاغات",
+      "ru": "Каталог тем обращений",
+      "am": "የሪፖርት ርዕሰ ጉዳዮች ካታሎግ"
+    },
+    "The offline subject catalog is a pinned snapshot of the Jerusalem 106 hotline subject catalog, captured on 2026-10-05 and verified against the live catalog on 2026-11-08. It does not update in real time.": {
+      "fr": "Le catalogue hors ligne des sujets est un instantané figé du catalogue des sujets du centre 106 de Jérusalem, capturé le 2026-10-05 et vérifié par rapport au catalogue en ligne le 2026-11-08. Il n'est pas mis à jour en temps réel.",
+      "ar": "كتالوج المواضيع دون اتصال هو نسخة مثبتة من كتالوج مواضيع مركز 106 في القدس، التُقطت في 2026-10-05 وتُحقق منها مقابل الكتالوج المباشر في 2026-11-08. لا يتم تحديثه في الوقت الفعلي.",
+      "ru": "Автономный каталог тем — это закреплённый снимок каталога тем центра 106 Иерусалима, сделанный 2026-10-05 и сверенный с действующим каталогом 2026-11-08. Он не обновляется в реальном времени.",
+      "am": "ከመስመር ውጪ ያለው የርዕሰ ጉዳዮች ካታሎግ የየሩሳሌም 106 ማዕከል የርዕሰ ጉዳዮች ካታሎግ ተጣብቆ የደረሰ ቅጂ ነው፣ በ2026-10-05 ተይዟል እና በ2026-11-08 ከሚኖር ካታሎግ ጋር ተረጋግጧል። በእውነተኛ ጊዜ አይዘምንም።"
+    },
+    "Third-party code": {
+      "fr": "Code tiers",
+      "ar": "شيفرة طرف ثالث",
+      "ru": "Сторонний код",
+      "am": "የሶስተኛ ወገን ኮድ"
+    },
+    "This app builds on Apple system frameworks only and bundles no third-party code libraries.": {
+      "fr": "Cette application s'appuie uniquement sur les frameworks système d'Apple et n'inclut aucune bibliothèque de code tierce.",
+      "ar": "هذا التطبيق مبني على أطر عمل نظام Apple فقط ولا يتضمن أي مكتبات برمجية من طرف ثالث.",
+      "ru": "Это приложение построено только на системных фреймворках Apple и не содержит сторонних библиотек кода.",
+      "am": "ይህ መተግበሪያ በApple የስርዓት ማዕቀፎች ብቻ የተገነባ ነው እና ምንም የሶስተኛ ወገን ኮድ ቤተ-መጽሐፍቶችን አይይዝም።"
     }
   }
 }
