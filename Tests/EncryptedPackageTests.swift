@@ -345,6 +345,16 @@ final class EncryptedPackageTests: XCTestCase {
         XCTAssertThrowsError(try journal.reserve(upload: sealed()))
     }
 
+    func testLockAcquisitionFailureFailsClosed() throws {
+        // flock cannot lock an invalid descriptor (EBADF, not EINTR): acquisition must refuse
+        // rather than let a journal check-and-write run unlocked.
+        XCTAssertThrowsError(try FileUploadJournal.acquireExclusiveLock(-1)) { error in
+            guard case PackageError.rejected = error else {
+                return XCTFail("expected rejection, got \(error)")
+            }
+        }
+    }
+
     func testConcurrentInstancesReserveExactlyOnce() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -352,12 +362,14 @@ final class EncryptedPackageTests: XCTestCase {
         let second = try FileUploadJournal(directory: directory)
         let upload = try sealed()
         var results = [Bool](repeating: false, count: 2)
+        let collect = DispatchQueue(label: "synthetic-collect")
         let queue = DispatchQueue(label: "synthetic-reserve", attributes: .concurrent)
         let group = DispatchGroup()
         for (index, journal) in [first, second].enumerated() {
             group.enter()
             queue.async {
-                results[index] = (try? journal.reserve(upload: upload)) != nil
+                let ok = (try? journal.reserve(upload: upload)) != nil
+                collect.sync { results[index] = ok }  // concurrent Array writes are a data race
                 group.leave()
             }
         }
@@ -382,12 +394,14 @@ final class EncryptedPackageTests: XCTestCase {
         XCTAssertEqual(uploadA.digest, uploadB.digest)
         XCTAssertNotEqual(uploadA.id, uploadB.id)
         var results = [Bool](repeating: false, count: 2)
+        let collect = DispatchQueue(label: "synthetic-collect")
         let queue = DispatchQueue(label: "synthetic-reserve", attributes: .concurrent)
         let group = DispatchGroup()
         for (index, pair) in [(first, uploadA), (second, uploadB)].enumerated() {
             group.enter()
             queue.async {
-                results[index] = (try? pair.0.reserve(upload: pair.1)) != nil
+                let ok = (try? pair.0.reserve(upload: pair.1)) != nil
+                collect.sync { results[index] = ok }  // concurrent Array writes are a data race
                 group.leave()
             }
         }

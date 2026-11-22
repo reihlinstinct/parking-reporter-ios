@@ -64,6 +64,16 @@ final class FileUploadJournal: UploadJournal {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
+    /// Fail-closed lock acquisition: EINTR retries, any other error refuses the operation
+    /// rather than letting the journal body run unlocked. Internal (not private) so tests can
+    /// exercise the failure branch with a descriptor flock cannot lock.
+    static func acquireExclusiveLock(_ fd: Int32) throws {
+        while flock(fd, LOCK_EX) != 0 {
+            if errno == EINTR { continue }
+            throw PackageError.rejected("Journal lock unavailable")
+        }
+    }
+
     /// Cross-instance/process coordination: an flock on a shared lock file, so two journal
     /// instances on the same directory cannot interleave a check-and-reserve pair.
     private func withExclusiveDirectoryAccess<T>(_ body: () throws -> T) throws -> T {
@@ -72,12 +82,11 @@ final class FileUploadJournal: UploadJournal {
             FileManager.default.createFile(atPath: lockURL.path, contents: nil)
         }
         let handle = try FileHandle(forUpdating: lockURL)
-        // Fail closed: a failed lock acquisition must never let the body run unlocked;
-        // EINTR retries, any other error refuses the operation.
-        while flock(handle.fileDescriptor, LOCK_EX) != 0 {
-            if errno == EINTR { continue }
+        do {
+            try Self.acquireExclusiveLock(handle.fileDescriptor)
+        } catch {
             try? handle.close()
-            throw PackageError.rejected("Journal lock unavailable")
+            throw error
         }
         defer { flock(handle.fileDescriptor, LOCK_UN); try? handle.close() }
         return try body()
