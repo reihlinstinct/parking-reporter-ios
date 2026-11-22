@@ -41,6 +41,9 @@ struct ContentView: View {
     @State private var subjectPath = ""
     @State private var topicPicker = false
     @State private var recents = RecentCategories()
+    @State private var templateState = TemplateSession.State()
+    @State private var templateNeedsReview = false
+    @State private var userEditedDescription = false
     @State private var location = ""
     @State private var reportTime = ""
     @State private var detailEditor: DetailField?
@@ -121,8 +124,8 @@ struct ContentView: View {
             if !value.requiresPlate { plate = ""; editing = false }
             else { editing = plate.isEmpty || recognition.needsCorrection }
         }
-        .onChange(of: plate) { draft.correctPlate($0) }
-        .onChange(of: location) { draft.location = $0 }
+        .onChange(of: plate) { draft.correctPlate($0); reapplyTemplate() }
+        .onChange(of: location) { draft.location = $0; reapplyTemplate() }
         .onChange(of: reportTime) { draft.confirmedTime = $0 }
         .onDisappear { permissionGeneration = UUID() }
     }
@@ -197,6 +200,18 @@ struct ContentView: View {
                             Text(String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), coordinates.latitude, coordinates.longitude)).font(.caption.monospaced()).environment(\.layoutDirection, .leftToRight)
                         }
                     }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(language.text("נוסח הדיווח", "Report text")).font(.caption).foregroundColor(.secondary)
+                        TextEditor(text: Binding(get: { draft.description }, set: { draft.description = $0; userEditedDescription = true }))
+                            .frame(minHeight: 96)
+                            .padding(4)
+                            .background(Color(.secondarySystemGroupedBackground)).cornerRadius(10)
+                            .accessibilityIdentifier("report-text-editor")
+                        if templateNeedsReview {
+                            Text(language.text("הקטגוריה השתנתה אצל העירייה; הנוסח לא הוחלף.", "The category changed at the municipality; the text was not replaced."))
+                                .font(.caption).foregroundColor(.orange)
+                        }
+                    }
                     Text(language.text("בדקו את סוג הדיווח, המיקום ומועד הצילום. נתוני התמונה הם הצעה, לא הוכחה לעבירה.", "Check the category, location and photo time. Photo metadata is a suggestion, not proof of an offence.")).font(.caption).foregroundColor(.secondary)
                     Button(language.text("צילום מחדש", "Retake photo")) { review = false }.frame(minHeight: 44)
                     Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
@@ -228,6 +243,17 @@ struct ContentView: View {
             }
         }.frame(minHeight: 56)
     }
+    // Deterministic template application: only facts actually present in the draft drive text.
+    // The session never overwrites a user-edited description.
+    private func reapplyTemplate() {
+        let topic = draft.subjectCode.flatMap { code in catalog?.byCode(code).first }
+            ?? category.municipalSubjectCode.flatMap { code in catalog?.byCode(code).first }
+        let result = TemplateSession.apply(topic, userMapping: [], facts: ReviewTemplateFacts.build(draft),
+                                           currentText: draft.description, state: templateState)
+        if result.text != draft.description { draft.description = result.text }
+        templateState = result.state
+        templateNeedsReview = result.needsReview != nil
+    }
     private var categoryValue: String {
         if draft.subjectCode != nil { return subjectLabel.isEmpty ? (draft.subjectCode ?? "") : subjectLabel }
         return category == .unknown ? "" : category.title(language)
@@ -244,6 +270,10 @@ struct ContentView: View {
         if !requires { plate = ""; editing = false }
         else { editing = plate.isEmpty || recognition.needsCorrection }
         topicPicker = false
+        // Category change: text the user really typed stays for the session to freeze; text that
+        // only arrived with the draft is cleared so an old plate never reaches a no-plate category.
+        if !userEditedDescription { draft.description = "" }
+        reapplyTemplate()
     }
     // A saved selection whose code left the catalog stays visible and unchanged; only its plate
     // requirement turns dormant, mirroring MunicipalPlatePolicy's removed-code rule.
@@ -297,6 +327,7 @@ struct ContentView: View {
         case .success(nil): return
         case .success(let value?): photo = value
         }
+        templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
         busy = true
         let token = UUID(); revision = token
         DispatchQueue.global(qos: .userInitiated).async {
