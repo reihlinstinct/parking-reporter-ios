@@ -32,8 +32,10 @@ struct ContentView: View {
     @State private var templateNeedsReview = false
     @State private var userEditedDescription = false
     @State private var location = ""
+    @State private var addressRepository: AddressRepository?
     @State private var reportTime = ""
     @State private var detailEditor: DetailField?
+    @State private var addressEditor = false
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
     @State private var privacy = false
     private let accent = AppTheme.accent
@@ -54,6 +56,13 @@ struct ContentView: View {
         seeded.select(category)
         _draft = State(initialValue: seeded)
         _catalog = State(initialValue: args.contains("--preview-no-catalog") ? nil : try? MunicipalSubjectCatalog.bundled())
+        _addressRepository = State(initialValue: Self.makeRepository(preview: demo))
+    }
+    private static func makeRepository(preview: Bool) -> AddressRepository? {
+        guard let indexData = try? AddressRepository.bundledIndexData(),
+              let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+                .appendingPathComponent("address-cache", isDirectory: true) else { return nil }
+        return try? AddressRepository(directory: dir, indexData: indexData, fetcher: AddressRepository.liveFetcher())
     }
     var body: some View {
         NavigationView {
@@ -64,7 +73,7 @@ struct ContentView: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $picker) { selected in if selected == .camera { CameraPicker(receive: accept) } else { PhotoPicker(receive: accept) } }
             .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
-            .sheet(isPresented: $topicPicker) {
+.sheet(isPresented: $topicPicker) {
                 if let catalog = catalog {
                     CategoryPickerView(language: language, topics: catalog.subjects,
                                        selectedCode: draft.municipalSubjectCode, recentCodes: recents.recents(),
@@ -75,10 +84,41 @@ struct ContentView: View {
                     CategoryPickerUnavailableView(language: language, dismiss: { topicPicker = false })
                 }
             }
+.sheet(isPresented: $addressEditor) {
+                AddressEditorView(language: language, photoLatitude: nil, photoLongitude: nil,
+                                  capturedAtIso: reportTime.isEmpty ? nil : reportTime,
+                                  addressDataAvailable: addressRepository != nil,
+                                  lookup: { street, house in
+                                      guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
+                                      return try repository.loadForStreets([street]).findConfirmedAddress(street: street, house: house)
+                                  },
+                                  crossingLookup: { streetA, streetB in
+                                      guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
+                                      return try repository.loadForStreets([streetA, streetB]).findIntersectionAddress(streetA: streetA, streetB: streetB)
+                                  },
+                                  suggest: { text in
+                                      // Repository-level suggestions: the pinned index picks the shards.
+                                      (try? addressRepository?.suggestStreets(text)) ?? []
+                                  },
+                                  apply: { model in
+                                      if model.hasConfirmedCoordinates {
+                                          location = model.address
+                                          draft.confirmedLatitude = model.confirmedLatitude
+                                          draft.confirmedLongitude = model.confirmedLongitude
+                                      }
+                                  },
+                                  dismiss: { addressEditor = false })
+            }
             .sheet(item: $detailEditor) { field in
                 NavigationView {
                     Form {
                         if field == .location { TextField(language.text("מיקום", "Location"), text: $location) }
+                        if field == .category {
+                            Picker(language.text("סוג דיווח", "Category"), selection: $category) {
+                                ForEach(ReportCategory.allCases) { value in Text(value.title(language)).tag(value) }
+                            }
+                        }
+                        if field == .location { EmptyView() }
                         if field == .time { TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime) }
                     }.navigationTitle(language.text("עריכת פרט", "Edit detail")).toolbar { Button(language.text("סיום", "Done")) { detailEditor = nil } }
                 }.environment(\.layoutDirection, language.direction)
@@ -213,6 +253,11 @@ struct ContentView: View {
             Spacer()
             if field == .category {
                 Button { topicPicker = true } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel(language.text("תיקון סוג דיווח", "Correct category")).accessibilityIdentifier("open-topic-picker")
+                Menu {
+                    ForEach(ReportCategory.allCases) { value in Button(value.title(language)) { category = value } }
+                } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel(language.text("תיקון סוג דיווח", "Correct category"))
+            } else if field == .location {
+                Button { addressEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title).accessibilityIdentifier("open-address-editor")
             } else {
                 Button { detailEditor = field } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title)
             }
