@@ -37,7 +37,11 @@ final class OutgoingJpegDiagnosticTests: XCTestCase {
         let props = (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any]) ?? [:]
         let tags = (CGImageSourceCopyMetadataAtIndex(source, 0, nil)
             .flatMap { CGImageMetadataCopyTags($0) } as? [CGImageMetadataTag])?
-            .map { "\($0.namespace ?? ""):\($0.name ?? "")" } ?? []
+            .map { tag in
+                let ns = CGImageMetadataTagCopyNamespace(tag) as String? ?? ""
+                let nm = CGImageMetadataTagCopyName(tag) as String? ?? ""
+                return "\(ns):\(nm)"
+            } ?? []
         var uts = utsname(); uname(&uts)
         let machine = withUnsafeBytes(of: &uts.machine) { raw in
             raw.map { $0 == 0 ? nil : Character(UnicodeScalar($0)) }.compactMap { $0 }.map(String.init).joined()
@@ -63,8 +67,14 @@ final class OutgoingJpegDiagnosticTests: XCTestCase {
         try inputBytes.write(to: dir.appendingPathComponent("synthetic-input.jpeg"))
         try jpeg.write(to: dir.appendingPathComponent("finalized-outgoing.jpeg"))
         try Data(report.utf8).write(to: dir.appendingPathComponent("diagnostic-report.txt"))
-        add(XCTAttachment(data: jpeg, uniformTypeIdentifier: "public.jpeg", lifetime: .keepAlways, name: "finalized-outgoing.jpeg"))
-        add(XCTAttachment(data: Data(report.utf8), uniformTypeIdentifier: "public.text", lifetime: .keepAlways, name: "diagnostic-report.txt"))
+        let jpegAttachment = XCTAttachment(data: jpeg, uniformTypeIdentifier: "public.jpeg")
+        jpegAttachment.lifetime = .keepAlways
+        jpegAttachment.name = "finalized-outgoing.jpeg"
+        add(jpegAttachment)
+        let reportAttachment = XCTAttachment(data: Data(report.utf8), uniformTypeIdentifier: "public.text")
+        reportAttachment.lifetime = .keepAlways
+        reportAttachment.name = "diagnostic-report.txt"
+        add(reportAttachment)
     }
 
     /// Walk JPEG markers: type, offset, declared length; APP1 payload signature shown.
