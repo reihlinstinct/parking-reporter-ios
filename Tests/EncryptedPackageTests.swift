@@ -349,9 +349,10 @@ final class EncryptedPackageTests: XCTestCase {
         // flock cannot lock an invalid descriptor (EBADF, not EINTR): acquisition must refuse
         // rather than let a journal check-and-write run unlocked.
         XCTAssertThrowsError(try FileUploadJournal.acquireExclusiveLock(-1)) { error in
-            guard case PackageError.rejected = error else {
+            guard let packageError = error as? PackageError else {
                 return XCTFail("expected rejection, got \(error)")
             }
+            XCTAssertEqual(packageError.message, "Journal lock unavailable")
         }
     }
 
