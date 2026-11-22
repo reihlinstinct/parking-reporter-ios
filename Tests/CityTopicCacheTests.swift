@@ -47,7 +47,10 @@ final class CityTopicCacheTests: XCTestCase {
 
     func testCanonicalFingerprintMatchesPythonRule() {
         // Expected values computed with Python json.dumps + sha256 (the
-        // helper's subjects.catalog_fingerprint rule).
+        // helper's subjects.catalog_fingerprint rule). The flagged row additionally
+        // carries the app's documented "|plateRequired=<flag>" suffix (an intentional
+        // app/helper difference, Android docs/MUNICIPAL_TAXONOMY.md issue #368), so its
+        // value is the app canonical rule, not a helper output.
         let rows = [
             MunicipalSubject(code: "1145", name: "חניה על מדרכה",
                              path: ["עבירות חניה", "חניה על מדרכה"], plateRequired: nil),
@@ -59,7 +62,7 @@ final class CityTopicCacheTests: XCTestCase {
         let flagged = [rows[0], MunicipalSubject(code: rows[1].code, name: rows[1].name,
                                                  path: rows[1].path, plateRequired: true)]
         XCTAssertEqual(MunicipalSubjects.canonicalFingerprint(flagged),
-                       "596a774fe75d9abd002d296efc33e41de97acfb5d946d76e05b65da65cf05199")
+                       "5b43de17e29b7d62adeea1915974dfe302c15d87086cc5b8bfa15542f117bc63")
         XCTAssertEqual(MunicipalSubjects.canonicalRow("1145", "חניה על מדרכה", ["עבירות חניה", "חניה על מדרכה"]),
                        #"["1145", "חניה על מדרכה", ["עבירות חניה", "חניה על מדרכה"]]"#)
     }
@@ -108,6 +111,8 @@ final class CityTopicCacheTests: XCTestCase {
         XCTAssertNil(CityTopicCache(file: corruptFile).read())
         // A stored fingerprint that does not match the rows is refused.
         let mismatched = tempFile()
+        try FileManager.default.createDirectory(at: mismatched.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
         let topic = subject("1145", "חניה על מדרכה")
         let body = PythonJson.dumps(.object([
             ("version", .int(1)),
