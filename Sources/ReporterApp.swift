@@ -22,7 +22,17 @@ struct ContentView: View {
     @State private var recognition: PlateRecognition
     @State private var plate: String
     @State private var status = ""
-    @State private var picker: PickerKind?
+    @State private var picker: PhotoPickerSession?
+    @State private var pickerGeneration = UUID()
+    @State private var permissionGeneration = UUID()
+    @State private var pickerDismissed = true
+    @State private var storedOriginal: StoredPhotoEvidence?
+    @State private var previewEvidence: PhotoEvidence?
+    private var reviewEvidence: PhotoEvidence? { storedOriginal?.evidence ?? previewEvidence }
+    @State private var confirmedPhotoCoordinates: PhotoEvidence.Coordinates?
+    @State private var needsPhotoLocationChoice = false
+    @State private var askPhotoLocation = false
+    @State private var cleanupFailed = false
     @State private var busy = false
     @State private var editing: Bool
     @State private var revision = UUID()
@@ -45,7 +55,8 @@ struct ContentView: View {
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
     @State private var privacy = false
     private let accent = AppTheme.accent
-    enum PickerKind: String, Identifiable { case camera, library; var id: String { rawValue } }
+    enum PickerKind { case camera, library }
+    struct PhotoPickerSession: Identifiable { let id: UUID; let kind: PickerKind }
     init(language: ReviewLanguage) {
         let args = ProcessInfo.processInfo.arguments
         self.language = language
@@ -63,6 +74,11 @@ struct ContentView: View {
         _draft = State(initialValue: seeded)
         _catalog = State(initialValue: args.contains("--preview-no-catalog") ? nil : try? MunicipalSubjectCatalog.bundled())
         _addressRepository = State(initialValue: Self.makeRepository(preview: demo))
+        if demo && args.contains("--preview-photo-metadata"), let evidence = try? ReviewPreview.photoMetadataEvidence() {
+            _previewEvidence = State(initialValue: evidence)
+            _reportTime = State(initialValue: evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? "")
+            _askPhotoLocation = State(initialValue: true)
+        }
     }
     private static func makeRepository(preview: Bool) -> AddressRepository? {
         guard let indexData = try? AddressRepository.bundledIndexData(),
@@ -77,7 +93,19 @@ struct ContentView: View {
             }
             .navigationTitle(language.text(review ? "בדיקת דיווח" : "דיווח חניה", review ? "Review report" : "Parking Reporter"))
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $picker) { selected in if selected == .camera { CameraPicker(receive: accept) } else { PhotoPicker(receive: accept) } }
+            .sheet(item: $picker, onDismiss: {
+                // A picker dismissal invalidates import callbacks, not the independently running OCR.
+                pickerGeneration = UUID(); pickerDismissed = true; showPhotoLocationChoiceIfReady()
+            }) { selected in
+                if selected.kind == .camera { CameraPicker { accept($0, ticket: selected.id) } }
+                else { PhotoPicker { accept($0, ticket: selected.id) } }
+            }
+            .alert(language.text("להשתמש במיקום השמור בתמונה?", "Use location saved in this photo?"), isPresented: $askPhotoLocation) {
+                Button(language.text("שימוש במיקום מהתמונה", "Use photo location")) { confirmedPhotoCoordinates = reviewEvidence?.reviewCoordinates(usePhotoLocation: true) }
+                Button(language.text("דילוג על מיקום מהתמונה", "Skip photo location"), role: .cancel) { confirmedPhotoCoordinates = nil }
+            } message: {
+                Text(language.text("זהו המיקום שבתמונה, לא מיקומכם הנוכחי. אפשר לדלג ולהזין את מיקום הדיווח בעצמכם.", "Location comes from the photo, not your current position. You can skip it and enter the report location yourself."))
+            }
             .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
 .sheet(isPresented: $topicPicker) {
                 if let catalog = catalog {
@@ -143,6 +171,7 @@ struct ContentView: View {
         .onChange(of: plate) { draft.correctPlate($0); reapplyTemplate() }
         .onChange(of: location) { draft.location = $0; reapplyTemplate() }
         .onChange(of: reportTime) { draft.confirmedTime = $0 }
+        .onDisappear { permissionGeneration = UUID() }
     }
     private var capturePage: some View {
         VStack(spacing: 24) {
@@ -154,7 +183,8 @@ struct ContentView: View {
             }
             if busy { ProgressView(language.text("מנתח במכשיר...", "Analyzing on-device...")) }
             Button { requestCamera() } label: { Label(language.text("צילום תמונה", "Take photo"), systemImage: "camera.fill").font(.headline).frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).tint(AppTheme.buttonFill).controlSize(.large).disabled(busy)
-            Button(language.text("או בחרו תמונה קיימת", "Or choose an existing photo")) { picker = .library }.frame(minHeight: 44).disabled(busy)
+            Button(language.text("או בחרו תמונה קיימת", "Or choose an existing photo")) { beginPicker(.library) }.frame(minHeight: 44).disabled(busy)
+            evidenceCleanupWarning
             if !status.isEmpty { Text(status).font(.footnote).foregroundColor(.secondary) }
             Spacer()
             Text(language.text("ניתוח מקומי בלבד • אין שליחה בגרסת הפיתוח", "Local analysis only • No submission in this preview")).font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)
@@ -242,7 +272,14 @@ struct ContentView: View {
                                 .font(.caption).foregroundColor(.orange)
                         }
                     }
-                    Text(language.text("סוג הדיווח, המיקום והמועד טרם נותחו בגרסה זו. השלימו ובדקו את הפרטים; זיהוי אינו הוכחה לעבירה.", "Category, location and photo time are not analyzed in this version yet. Complete and verify the details; recognition is not proof of an offence.")).font(.caption).foregroundColor(.secondary)
+                    evidenceCleanupWarning
+                    if let coordinates = confirmedPhotoCoordinates {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(language.text("קואורדינטות מהתמונה. עדיין צריך לאשר כתובת רחוב.", "Photo coordinates. A street address still needs confirmation.")).font(.caption).foregroundColor(.secondary)
+                            Text(String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), coordinates.latitude, coordinates.longitude)).font(.caption.monospaced()).environment(\.layoutDirection, .leftToRight)
+                        }
+                    }
+                    Text(language.text("בדקו את סוג הדיווח, המיקום ומועד הצילום. נתוני התמונה הם הצעה, לא הוכחה לעבירה.", "Check the category, location and photo time. Photo metadata is a suggestion, not proof of an offence.")).font(.caption).foregroundColor(.secondary)
                     Button(language.text("צילום מחדש", "Retake photo")) { review = false }.frame(minHeight: 44)
                     Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
                 }.padding(16)
@@ -336,34 +373,98 @@ struct ContentView: View {
               catalog.subjects.allSatisfy({ $0.code != code }) else { return }
         draft.subjectRemovedFromCatalog()
     }
+    private var evidenceCleanupWarning: some View {
+        Group {
+            if cleanupFailed {
+                Text(language.text("לא ניתן היה למחוק תמונה שאינה בשימוש. היא עדיין מוגנת במכשיר זה.", "Could not remove an unused photo. It remains protected on this device.")).font(.caption).foregroundColor(.orange)
+            }
+        }
+    }
+    private func discardImport(_ photo: StoredPhotoEvidence) {
+        DispatchQueue.global(qos: .utility).async {
+            do { try PhotoEvidenceStore().discardUnreferencedImport(photo) }
+            catch { DispatchQueue.main.async { cleanupFailed = true } }
+        }
+    }
+    private func beginPicker(_ kind: PickerKind, ticket: UUID = UUID()) {
+        guard !busy else { return }
+        permissionGeneration = UUID(); pickerGeneration = ticket; pickerDismissed = false
+        picker = PhotoPickerSession(id: ticket, kind: kind)
+    }
     private func requestCamera() {
+        guard !busy else { return }
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else { status = language.text("המצלמה אינה זמינה.", "Camera unavailable."); return }
+        let token = UUID(); permissionGeneration = token
         AVCaptureDevice.requestAccess(for: .video) { granted in DispatchQueue.main.async {
-            if granted { picker = .camera } else { status = language.text("אין הרשאת מצלמה. אפשר לבחור תמונה.", "Camera permission denied. Choose a photo instead.") }
+            guard permissionGeneration == token else { return }
+            if granted { beginPicker(.camera) }
+            else { status = language.text("אין הרשאת מצלמה. אפשר לבחור תמונה.", "Camera permission denied. Choose a photo instead.") }
         } }
     }
-    private func accept(_ photo: UIImage?) {
+    private func showPhotoLocationChoiceIfReady() {
+        guard pickerDismissed, !busy, review, needsPhotoLocationChoice else { return }
+        needsPhotoLocationChoice = false; askPhotoLocation = true
+    }
+    private func accept(_ result: PhotoImportResult, ticket: UUID) {
+        guard picker?.id == ticket, pickerGeneration == ticket else {
+            if case .success(let photo?) = result { discardImport(photo) }
+            return
+        }
         picker = nil
-        guard let photo = photo else { return }
-        image = photo; plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0); status = ""; busy = true; category = .unknown; draft = CategoryReviewDraft(); location = ""; reportTime = ""; subjectLabel = ""; subjectPath = ""; templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
+        let photo: StoredPhotoEvidence
+        switch result {
+        case .failure:
+            status = language.text("לא ניתן לקרוא את התמונה. נסו תמונה אחרת.", "Could not read the photo. Try another photo."); return
+        case .success(nil): return
+        case .success(let value?): photo = value
+        }
+        busy = true
         let token = UUID(); revision = token
-        // Re-render orientation and bound work on older phones. Original review image stays untouched in RAM.
         DispatchQueue.global(qos: .userInitiated).async {
-            let maxSide: CGFloat = 2000
-            let ratio = min(1, maxSide / max(photo.size.width, photo.size.height))
-            let size = CGSize(width: max(1, photo.size.width * ratio), height: max(1, photo.size.height * ratio))
-            let format = UIGraphicsImageRendererFormat(); format.scale = 1
-            let normalized = UIGraphicsImageRenderer(size: size, format: format).image { _ in photo.draw(in: CGRect(origin: .zero, size: size)) }
-            var found = PlateRecognition(candidates: [], confidence: 0); var message = "No candidates. Enter the plate manually."
+            let preview: UIImage
+            do { preview = try PhotoEvidenceImage.preview(photo.evidence) }
+            catch {
+                discardImport(photo)
+                DispatchQueue.main.async {
+                    guard revision == token else { return }
+                    busy = false; status = language.text("לא ניתן לקרוא את התמונה. נסו תמונה אחרת.", "Could not read the photo. Try another photo.")
+                }
+                return
+            }
+            DispatchQueue.main.async {
+                guard revision == token else { discardImport(photo); return }
+                let previous = storedOriginal
+                storedOriginal = photo; previewEvidence = nil; image = preview
+                plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
+                status = ""; category = .unknown; draft = CategoryReviewDraft(); location = ""
+                reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
+                subjectLabel = ""; subjectPath = ""; templateState = TemplateSession.State()
+                templateNeedsReview = false; userEditedDescription = false
+                confirmedPhotoCoordinates = nil
+                needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
+                if let previous = previous, previous.evidence.id != photo.evidence.id { discardImport(previous) }
+                recognize(preview, token: token)
+            }
+        }
+    }
+    private func recognize(_ preview: UIImage, token: UUID) {
+        // OCR sees bounded, orientation-correct preview pixels. Evidence bytes and metadata are separate.
+        DispatchQueue.global(qos: .userInitiated).async {
+            var found = PlateRecognition(candidates: [], confidence: 0)
             do {
-                guard let cg = normalized.cgImage else { throw ProfileError.corrupt }
+                guard let cg = preview.cgImage else { throw ProfileError.corrupt }
                 let request = VNRecognizeTextRequest(); request.recognitionLevel = .accurate
                 request.usesLanguageCorrection = false; request.recognitionLanguages = ["en-US"]
                 try VNImageRequestHandler(cgImage: cg).perform([request])
                 found = PlateRecognition.from((request.results ?? []).compactMap { item in item.topCandidates(1).first.map { ($0.string, $0.confidence) } })
-                if !found.candidates.isEmpty { message = "Choose a candidate and verify it against the photo." }
-            } catch { message = "Text recognition failed. Enter the plate manually." }
-            DispatchQueue.main.async { guard revision == token else { return }; recognition = found; plate = found.candidates.count == 1 ? found.candidates[0] : ""; editing = found.needsCorrection; status = found.candidates.isEmpty ? language.text("לא זוהתה לוחית. הקלידו ידנית.", "No plate found. Enter it manually.") : ""; busy = false; review = true }
+            } catch { /* Fixed local fallback below, never log recognized text or source metadata. */ }
+            DispatchQueue.main.async {
+                guard revision == token else { return }
+                recognition = found; plate = found.candidates.count == 1 ? found.candidates[0] : ""
+                editing = found.needsCorrection
+                status = found.candidates.isEmpty ? language.text("לא זוהתה לוחית. הקלידו ידנית.", "No plate found. Enter it manually.") : ""
+                busy = false; review = true; showPhotoLocationChoiceIfReady()
+            }
         }
     }
 }
