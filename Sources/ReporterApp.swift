@@ -32,6 +32,9 @@ struct ContentView: View {
     @State private var location = ""
     @State private var reportTime = ""
     @State private var detailEditor: DetailField?
+    /// Fixed IDs of missing municipal credentials (issue #92), read from the plaintext
+    /// record only: the review screen explains an unavailable Send without decrypting.
+    @State private var missingCredentials: [String] = []
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
     @State private var privacy = false
     private let accent = AppTheme.accent
@@ -149,10 +152,15 @@ struct ContentView: View {
                     Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
                 }.padding(16)
             }.background(Color(.systemGroupedBackground))
+            .onAppear { missingCredentials = MissingCredentialStore().load() }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 6) {
                     Button {} label: { Label(language.text("שלח", "Send"), systemImage: "paperplane.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 48) }.foregroundColor(.white).background(Color.gray).cornerRadius(14).disabled(true)
                     Text(language.text("אין שליחת דיווח בגרסה זו", "No report submission in this version")).font(.caption.weight(.medium)).foregroundColor(accent)
+                    if !missingCredentials.isEmpty {
+                        Text(language.text("שליחה לא זמינה: חסרים פרטי גישה ל-API עירוני: ", "Send unavailable: missing municipal API credential(s): ") + missingCredentials.joined(separator: ", "))
+                            .font(.caption).foregroundColor(.secondary)
+                    }
                 }.padding(.horizontal, 16).padding(.vertical, 8).background(Color(.systemGroupedBackground))
             }
     }
