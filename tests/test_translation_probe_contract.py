@@ -37,6 +37,20 @@ class TranslationProbeContract(unittest.TestCase):
         self.assertIn('- run: brew install xcodegen\n        ' + app_guard, workflow)
         self.assertIn('- run: xcodegen generate\n        ' + app_guard, workflow)
 
+    def test_probe_toolchain_is_local_pinned_and_failure_artifact_is_scoped(self):
+        workflow = (ROOT / '.github/workflows/ios-compat.yml').read_text()
+        self.assertNotIn('brew install cmake', workflow)
+        self.assertNotIn('CMAKE_POLICY_VERSION_MINIMUM', workflow)
+        self.assertIn('python3 -m venv "$RUNNER_TEMP/translation-cmake"', workflow)
+        self.assertIn('--only-binary=:all: --no-deps --require-hashes -r probes/runtime-translation/cmake-requirements.txt', workflow)
+        self.assertIn('export PATH="$RUNNER_TEMP/translation-cmake/bin:$PATH"', workflow)
+        self.assertIn("cmake --version | grep -Fx 'cmake version 3.31.10'", workflow)
+        requirements = (PROBE / 'cmake-requirements.txt').read_text()
+        entries = [line for line in requirements.splitlines() if line and not line.startswith('#')]
+        self.assertEqual(len(entries), 1)
+        self.assertRegex(entries[0], r'^cmake==3\.31\.10 --hash=sha256:[0-9a-f]{64}$')
+        self.assertIn("if: failure() && (github.event_name != 'workflow_dispatch' || !inputs.translation_probe)", workflow)
+
     def test_models_have_both_byte_and_digest_constraints(self):
         records = json.loads((PROBE / 'model-manifest.json').read_text())
         self.assertEqual(len(records), 3)

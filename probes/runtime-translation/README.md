@@ -47,3 +47,25 @@ https://opennmt.net/CTranslate2/installation.html
 On the isolated draft branch only, use the existing iOS compatibility workflow with the explicit manual input `translation_probe=true`. It defaults to false; normal PR and other compatibility-matrix cells do not run this probe. The macos15-oldest job builds the device and simulator probe with deployment target15.0 and runs the simulator binary on its actual installed runtime. Record the runtime version from the artifact, never infer iOS15 execution from a floor15 build. This is not a request to merge the probe or activate a provider. No production app sources or city behavior are changed.
 
 The explicit opt-in dispatch selects only macos15-oldest and skips xcodegen, app builds/tests and the app Info.plist floor check. It still boots the selected installed simulator and compiles/executes the separate synthetic engine probe. Default/PR compatibility retains all three original app-test cells. This avoids repeating the app matrix to qualify an unrelated isolated engine.
+
+## Isolated Apple toolchain pin
+
+Run230 failed during device CMake configure, before native compilation or
+inference, because the runner supplied CMake4.5.0 and the pinned cpuinfo/clog
+still requests a pre3.5 policy baseline. The explicit probe step now uses a
+private temporary venv with CMake3.31.10 and checks that exact version before
+entering the probe. Normal app jobs and deployment floors are unchanged.
+This does not change vendored requirements or globally force newer policies.
+
+The requirements file permits only the macOS universal2 wheel hash verified
+against the downloaded release from
+https://pypi.org/project/cmake/3.31.10/ . The wheel includes both Apple Silicon
+and Intel executables. Installation uses binary-only/no-deps/hash checking;
+the runner's Python3.8+ standard library supplies importlib.metadata. Tool
+version remains recorded by the existing probe provenance step. The app-only
+xcresult upload is skipped in isolated-probe mode, including probe failures.
+
+This repair addresses the observed configure failure only. It is not evidence
+of native execution, translation quality, full-language coverage or iOS15
+runtime support. The next source-qualified run must still establish those
+separate claims that it actually tests.

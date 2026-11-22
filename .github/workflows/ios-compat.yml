@@ -72,7 +72,13 @@ jobs:
       - name: Qualify isolated real translation engine (explicit opt-in only)
         if: github.event_name == 'workflow_dispatch' && inputs.translation_probe && matrix.label == 'macos15-oldest'
         run: |
-          brew install cmake zstd
+          brew install zstd
+          # Runner CMake4 removed old policies used by the pinned upstream clog.
+          # Use one hash-pinned macOS universal2 wheel, not a global policy override.
+          python3 -m venv "$RUNNER_TEMP/translation-cmake"
+          "$RUNNER_TEMP/translation-cmake/bin/python" -m pip install --only-binary=:all: --no-deps --require-hashes -r probes/runtime-translation/cmake-requirements.txt
+          export PATH="$RUNNER_TEMP/translation-cmake/bin:$PATH"
+          cmake --version | grep -Fx 'cmake version 3.31.10'
           bash scripts/run_translation_probe.sh
       - name: Upload translation probe observations, not a quality verdict
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -82,7 +88,7 @@ jobs:
           path: build/translation-probe/
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+        if: failure() && (github.event_name != 'workflow_dispatch' || !inputs.translation_probe)
         with:
           name: compat-${{ matrix.label }}-results
           path: build/Compat.xcresult
