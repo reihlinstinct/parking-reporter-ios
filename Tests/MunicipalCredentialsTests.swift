@@ -187,4 +187,23 @@ final class ProfileSavePipelineTests: XCTestCase {
         try missing.clear()
         XCTAssertEqual(missing.load(), [])
     }
+
+    func testPreviewWiringNeverTouchesProductionMissingRecord() throws {
+        // The --preview-profile wiring uses always-success auth, so its writes must
+        // stay isolated from production state; the profile store is isolated and the
+        // missing-field record must be too (issue #92 review).
+        let view = ProfileView.preview(language: .english)
+        XCTAssertNotEqual(try view.missingStore.fileURL().lastPathComponent,
+                          MissingCredentialStore.productionFilename,
+                          "preview wiring must not point at the production missing-field record")
+        let production = MissingCredentialStore()
+        let before = try? Data(contentsOf: production.fileURL())
+        try view.missingStore.save(["subscription_key"])
+        let after = try? Data(contentsOf: production.fileURL())
+        XCTAssertEqual(before, after, "a preview save leaves the production record unchanged")
+        let defaultView = ProfileView()
+        XCTAssertEqual(try defaultView.missingStore.fileURL().lastPathComponent,
+                       MissingCredentialStore.productionFilename,
+                       "the normal wiring still uses the production record")
+    }
 }

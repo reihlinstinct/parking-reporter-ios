@@ -18,16 +18,32 @@ struct ProfileView: View {
     @State private var touchedMunicipal: Set<String> = []
     /// Fixed IDs of unset credentials from the last fresh read (never values).
     @State private var missingCredentials: [String] = []
-    private let missingStore = MissingCredentialStore()
+    /// Injected with the same isolation as `store`: a preview wiring must never
+    /// write the production missing-field record (issue #92 review).
+    let missingStore: MissingCredentialStore
     /// Starts locked: the saved profile is only shown after a fresh authentication.
     @State private var locked = true
 
     init(language: ReviewLanguage = .english,
          store: ProfileStore = ProfileStore(),
+         missingStore: MissingCredentialStore = MissingCredentialStore(),
          gate: AuthenticationGate = AuthenticationGate(provider: LocalDeviceAuthentication())) {
         self.language = language
         self.store = store
+        self.missingStore = missingStore
         self._gate = ObservedObject(wrappedValue: gate)
+    }
+
+    /// The --preview-profile wiring: always-success preview authentication must never
+    /// reach production state, so BOTH the encrypted profile store and the plaintext
+    /// missing-field record are isolated (issue #85 preview, issue #92 review).
+    static func preview(language: ReviewLanguage) -> ProfileView {
+        ProfileView(language: language,
+                    store: ProfileStore(service: ProfileStore.productionService + ".preview",
+                                        account: "preview",
+                                        filename: "preview-reporter-profile.bin"),
+                    missingStore: MissingCredentialStore(filename: "preview-missing-municipal-fields.json"),
+                    gate: AuthenticationGate(provider: PreviewDeviceAuthentication()))
     }
 
     private var profileValid: Bool {
