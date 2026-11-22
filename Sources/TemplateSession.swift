@@ -73,7 +73,7 @@ enum ReviewTemplateFacts {
     /// "עגנון 5" -> ("עגנון", "5"); a trailing house number with an optional Hebrew suffix letter.
     static func splitAddress(_ address: String) -> (street: String, house: String?) {
         let trimmed = address.trimmingCharacters(in: .whitespaces)
-        let pattern = #"^(.*\S)\s+(\d+\s?[\u{05D0}-\u{05EA}]?)$"#
+        let pattern = "^(.*\\S)\\s+(\\d+\\s?[\u{05D0}-\u{05EA}]?)$"
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
               match.range.location != NSNotFound,

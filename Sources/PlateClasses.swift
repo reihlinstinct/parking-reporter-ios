@@ -37,11 +37,11 @@ enum PlateClasses {
             before = #"(?<![0-9])"#
             after = #"(?![0-9])"#
         case .police:
-            before = #"(?<![0-9A-Za-z\u{2D}\u{05BE}\u{2010}-\u{2015}\u{2212}])"#
-            after = #"(?![0-9\u{05D0}-\u{05EA}])"#
+            before = "(?<![0-9A-Za-z\\-\u{05BE}\u{2010}-\u{2015}\u{2212}])"
+            after = "(?![0-9\u{05D0}-\u{05EA}])"
         case .diplomaticCD, .consularCC:
             before = #"(?<![0-9A-Za-z])"#
-            after = #"(?![0-9]|[ \t\u{00A0}\u{2007}\u{202F}\u{2D}\u{05BE}\u{2010}-\u{2015}\u{2212}]+[0-9])"#
+            after = "(?![0-9]|[ \\t\u{00A0}\u{2007}\u{202F}\\-\u{05BE}\u{2010}-\u{2015}\u{2212}]+[0-9])"
         }
         let pattern = before + NSRegularExpression.escapedPattern(for: shown) + after
         return report.range(of: pattern, options: .regularExpression) != nil
