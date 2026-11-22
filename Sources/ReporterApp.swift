@@ -26,6 +26,8 @@ struct ContentView: View {
     @State private var location = ""
     @State private var addressRepository: AddressRepository?
     @State private var reportTime = ""
+    /// Photo capture time from the asset/camera, never user-editable: it gates the device-location read.
+    @State private var captureTime = ""
     @State private var detailEditor: DetailField?
     @State private var addressEditor = false
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
@@ -63,7 +65,7 @@ struct ContentView: View {
             .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
             .sheet(isPresented: $addressEditor) {
                 AddressEditorView(language: language, photoLatitude: nil, photoLongitude: nil,
-                                  capturedAtIso: reportTime.isEmpty ? nil : reportTime,
+                                  capturedAtIso: captureTime.isEmpty ? nil : captureTime,
                                   addressDataAvailable: addressRepository != nil,
                                   lookup: { street, house in
                                       guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
@@ -208,10 +210,12 @@ struct ContentView: View {
             if granted { picker = .camera } else { status = language.text("אין הרשאת מצלמה. אפשר לבחור תמונה.", "Camera permission denied. Choose a photo instead.") }
         } }
     }
-    private func accept(_ photo: UIImage?) {
+    private func accept(_ photo: UIImage?, _ capturedAt: Date? = nil) {
         picker = nil
         guard let photo = photo else { return }
         image = photo; plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0); status = ""; busy = true; category = .unknown; draft = CategoryReviewDraft(); location = ""; reportTime = ""
+        // Unknown capture time leaves the freshness gate closed, like Android's unknown -> false.
+        captureTime = capturedAt.map { ISO8601DateFormatter().string(from: $0) } ?? ""
         let token = UUID(); revision = token
         // Re-render orientation and bound work on older phones. Original review image stays untouched in RAM.
         DispatchQueue.global(qos: .userInitiated).async {

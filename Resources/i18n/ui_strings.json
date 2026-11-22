@@ -445,12 +445,6 @@
       "ru": "Данные адресов недоступны на этом устройстве.",
       "am": "የአድራሻ ውሂብ በዚህ መሣሪያ ላይ አይገኝም።"
     },
-    "Lookup is local only and sends nothing.": {
-      "fr": "La recherche est locale et n'envoie rien.",
-      "ar": "البحث محلي فقط ولا يرسل شيئاً.",
-      "ru": "Поиск выполняется локально и ничего не отправляет.",
-      "am": "ፍለጋው የአካባቢ ብቻ ነው እና ምንም አይልክም።"
-    },
     "The address and coordinates fill only after confirmation.": {
       "fr": "L'adresse et les coordonnées ne se remplissent qu'après confirmation.",
       "ar": "لا يُملأ العنوان والإحداثيات إلا بعد التأكيد.",
@@ -468,6 +462,12 @@
       "ar": "تأكيد العنوان",
       "ru": "Подтвердить адрес",
       "am": "አድራሻ አረጋግጥ"
+    },
+    "Lookup uses regional address data from the internet or cache. It does not use device location or change the photo.": {
+      "fr": "La recherche utilise les données d'adresses régionales, depuis Internet ou le cache. Elle n'utilise pas la position de l'appareil et ne modifie pas la photo.",
+      "ar": "يستخدم البحث بيانات العناوين الإقليمية من الإنترنت أو الذاكرة المؤقتة. لا يستخدم موقع الجهاز ولا يغيّر الصورة.",
+      "ru": "Поиск использует адреса районов из интернета или кэша. Местоположение устройства не используется, фото не меняется.",
+      "am": "ፍለጋው ከበይነመረብ ወይም ከመሸጎጫ የክልል አድራሻ ውሂብን ይጠቀማል። የመሣሪያውን አካባቢ አይጠቀምም እና ፎቶውን አይቀይርም።"
     }
   }
 }

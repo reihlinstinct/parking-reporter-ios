@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Manual address editor for the review screen. All lookups are offline against the verified
-/// address repository; nothing is confirmed until the user taps confirm. Device location is an
+/// Manual address editor for the review screen. Lookups use the verified regional address
+/// data, from the cache or by downloading the fixed public shard; nothing is confirmed until the user taps confirm. Device location is an
 /// optional one-shot read started only from the explicit button. Port of the Android
 /// ReviewScreen address section. Never submits anything.
 struct AddressEditorView: View {
@@ -49,7 +49,7 @@ struct AddressEditorView: View {
                         }
                     }
                 }
-                if !model.hasConfirmedCoordinates {
+                if !model.hasConfirmedAddress {
                     Section {
                         if CurrentLocation.freshCapture(capturedAtIso) {
                             Button {
@@ -118,7 +118,7 @@ struct AddressEditorView: View {
                             Text(language.text("נתוני הכתובות אינם זמינים במכשיר.", "Address data is unavailable on this device."))
                                 .font(.caption).foregroundColor(.secondary)
                         }
-                        Text(language.text("האיתור מקומי בלבד ואינו שולח דבר.", "Lookup is local only and sends nothing.")).font(.caption).foregroundColor(.secondary)
+                        Text(language.text("החיפוש משתמש בנתוני כתובות לפי אזור, מהאינטרנט או מהמטמון. אין שימוש במיקום המכשיר ואין שינוי בתמונה.", "Lookup uses regional address data from the internet or cache. It does not use device location or change the photo.")).font(.caption).foregroundColor(.secondary)
                     }
                     if let pending = model.pendingResult {
                         Section {

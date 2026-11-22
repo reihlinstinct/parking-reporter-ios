@@ -108,6 +108,24 @@ final class AddressReviewModelTests: XCTestCase {
         XCTAssertEqual(model.photoLatitude, 31.7683)
         model.applyDeviceFix(DeviceFix(latitude: 32.0, longitude: 34.0))
         XCTAssertEqual(model.confirmedLatitude, 31.8)
+        // A device fix supplies no address: the location stays flagged until an address is confirmed.
+        XCTAssertTrue(model.warnings.contains(.locationNeedsConfirmation))
+    }
+    func testDeviceFixKeepsManualAddressPathOpenUntilConfirmed() throws {
+        var model = AddressReviewModel(photoLatitude: nil, photoLongitude: nil)
+        model.applyDeviceFix(DeviceFix(latitude: 31.8, longitude: 35.3))
+        XCTAssertEqual(model.confirmedSource, .device)
+        XCTAssertFalse(model.warnings.contains(.missingGps))
+        XCTAssertTrue(model.warnings.contains(.locationNeedsConfirmation))
+        // The manual entry stays available: address entry is independent of coordinate confirmation.
+        XCTAssertFalse(model.hasConfirmedAddress)
+        let token = model.lookupToken()
+        let result = Result { try directory().findConfirmedAddress(street: "אגריפס", house: "10") }
+        XCTAssertTrue(model.deliver(token: token, result: result))
+        model.confirmPending()
+        XCTAssertEqual(model.address, "אגריפס 10")
+        XCTAssertEqual(model.confirmedSource, .manual)
+        XCTAssertTrue(model.hasConfirmedAddress)
         XCTAssertTrue(model.warnings.isEmpty)
     }
     func testMissingPhotoGpsWarnsAndDeniedKeepsManualPath() {

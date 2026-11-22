@@ -16,7 +16,7 @@ final class AddressEditorUITests: XCTestCase {
         XCTAssertTrue(app.textFields["address-street"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.textFields["address-house"].exists)
         XCTAssertTrue(app.textFields["address-cross"].exists)
-        XCTAssertTrue(app.staticTexts["Lookup is local only and sends nothing."].exists)
+        XCTAssertTrue(app.staticTexts["Lookup uses regional address data from the internet or cache. It does not use device location or change the photo."].exists)
         // Nothing is confirmed until an explicit choice.
         XCTAssertFalse(app.buttons["confirm-address"].exists)
         app.buttons["Done"].tap()
