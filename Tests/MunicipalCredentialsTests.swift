@@ -22,9 +22,11 @@ final class MunicipalCredentialsModelTests: XCTestCase {
 
     func testEncodingOmitsBlankCredentialsLikeAndroid() throws {
         let plain = ReporterProfile(first: "A")
-        let keys = Set((try JSONSerialization.jsonObject(with: JSONEncoder().encode(plain)) as? [String: Any])?.keys ?? [])
+        let plainObject = (try JSONSerialization.jsonObject(with: JSONEncoder().encode(plain)) as? [String: Any]) ?? [:]
+        let keys = Set(plainObject.keys)
         XCTAssertEqual(keys, ["first", "last", "phone", "identifier", "email"], "blank credentials are omitted from stored JSON")
-        let full = Set((try JSONSerialization.jsonObject(with: JSONEncoder().encode(profileWithCredentials())) as? [String: Any])?.keys ?? [])
+        let fullObject = (try JSONSerialization.jsonObject(with: JSONEncoder().encode(profileWithCredentials())) as? [String: Any]) ?? [:]
+        let full = Set(fullObject.keys)
         XCTAssertTrue(full.contains("municipalSubscriptionKey") && full.contains("municipalUsername") && full.contains("municipalPassword"))
     }
 
@@ -171,7 +173,7 @@ final class ProfileSavePipelineTests: XCTestCase {
         var attempted = false
         gate.require(.saveProfile, reason: "test") {
             attempted = true
-            try? pipeline.save(syntheticProfile(), touchedMunicipal: [])
+            try? self.pipeline.save(self.syntheticProfile(), touchedMunicipal: [])
         }
         fake.deliver(.cancelled)
         RunLoop.current.run(until: Date().addingTimeInterval(0.05))
