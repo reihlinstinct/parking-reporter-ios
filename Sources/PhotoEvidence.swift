@@ -27,7 +27,9 @@ struct PhotoEvidence: Equatable {
     init(bytes: Data, id: UUID = UUID()) throws {
         guard !bytes.isEmpty else { throw Failure.empty }
         guard bytes.count <= Self.maximumBytes else { throw Failure.tooLarge }
-        guard let source = CGImageSourceCreateWithData(bytes as CFData,
+        // Detach even a Data value backed by a mutable provider buffer before parsing or hashing.
+        let retained = bytes.withUnsafeBytes { Data($0) }
+        guard let source = CGImageSourceCreateWithData(retained as CFData,
                 [kCGImageSourceShouldCache: false] as CFDictionary),
               CGImageSourceGetStatus(source) == .statusComplete else { throw Failure.invalidImage }
         guard CGImageSourceGetCount(source) == 1 else { throw Failure.unsupportedFrames }
@@ -37,8 +39,8 @@ struct PhotoEvidence: Equatable {
               let w = Self.dimension(width), let h = Self.dimension(height),
               w <= Self.maximumPixels / h else { throw Failure.invalidDimensions }
         self.id = id
-        original = bytes
-        originalSHA256 = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        original = retained
+        originalSHA256 = SHA256.hash(data: retained).map { String(format: "%02x", $0) }.joined()
         pixelWidth = w; pixelHeight = h
         orientation = (properties[kCGImagePropertyOrientation as String] as? NSNumber)
             .flatMap { (1...8).contains($0.intValue) ? $0.intValue : nil }

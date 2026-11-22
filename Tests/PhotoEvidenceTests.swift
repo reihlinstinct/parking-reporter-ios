@@ -6,6 +6,14 @@ import CryptoKit
 @testable import ParkingReporter
 
 final class PhotoEvidenceTests: XCTestCase {
+    func testMutableProviderBufferCannotChangeRetainedEvidence() throws {
+        let original = try jpeg()
+        let provider = NSMutableData(data: original)
+        let evidence = try PhotoEvidence(bytes: Data(referencing: provider))
+        provider.resetBytes(in: NSRange(location: 0, length: provider.length))
+        XCTAssertEqual(evidence.originalBytes(), original)
+        XCTAssertEqual(evidence.originalSHA256, SHA256.hash(data: original).map { String(format: "%02x", $0) }.joined())
+    }
     private func jpeg(time: String? = nil, gps: Bool = false, orientation: Int = 1) throws -> Data {
         let format = UIGraphicsImageRendererFormat(); format.scale = 1
         let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 6), format: format).image { context in
