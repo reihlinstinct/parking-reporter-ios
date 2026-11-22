@@ -58,7 +58,7 @@ final class RegistryLookupTests: XCTestCase {
     func testLicenceDaysRemainingBoundaries() {
         // Today is valid through today; the check date is the Jerusalem
         // date at the lookup instant, not a later clock.
-        let checkedAt = Date(timeIntervalSince1970: 1_769_000_000) // 2026-01-29
+        let checkedAt = Date(timeIntervalSince1970: 1_769_688_000) // 2026-01-29T12:00Z (14:00 in Jerusalem)
         let today = RegistryDate.today(at: checkedAt)
         XCTAssertEqual(licenceDaysRemaining(until: today, checkedAt: checkedAt), 0)
         XCTAssertEqual(licenceDaysRemaining(until: RegistryDate(registryValue: "2026-01-30"), checkedAt: checkedAt), 1)
@@ -193,12 +193,13 @@ final class RegistryLookupTests: XCTestCase {
         let result4 = await client.lookup("1234567")
         XCTAssertEqual(result4, .error(.malformedResponse))
 
-        // Transport failure is a network error, not retried.
+        // Transport failure is a network error, not retried: exactly one
+        // request per lookup, five lookups in this test.
         MockMunicipalServer.enqueueError(URLError(.timedOut))
         client = try vehicleClient(clock: MutableClock())
         let result5 = await client.lookup("1234567")
         XCTAssertEqual(result5, .error(.network))
-        XCTAssertEqual(MockMunicipalServer.recordedCount, 1)
+        XCTAssertEqual(MockMunicipalServer.recordedCount, 5)
     }
 
     func testVehicleInvalidPlateAndRateLimitMakeNoRequest() async throws {

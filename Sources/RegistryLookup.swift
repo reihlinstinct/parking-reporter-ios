@@ -64,7 +64,13 @@ struct RegistryDate: Equatable, Comparable, CustomStringConvertible {
         components.year = year
         components.month = month
         components.day = day
-        guard components.date != nil else { return nil }
+        // DateComponents is lenient: 2027-02-30 resolves to March 2.
+        // Accept only a real calendar date by round-tripping the fields.
+        guard let resolved = components.date else { return nil }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC") ?? .current
+        let roundTrip = utc.dateComponents([.year, .month, .day], from: resolved)
+        guard roundTrip.year == year, roundTrip.month == month, roundTrip.day == day else { return nil }
         self.year = year
         self.month = month
         self.day = day
