@@ -3,14 +3,14 @@ import XCTest
 /// Single-session continuous browsing demo, recorded as one MOV by the
 /// ios-screens continuous-demo job. Unlike the per-state screen captures (which
 /// relaunch the app per state), this drives real in-app transitions end to end:
-/// onboarding -> capture -> category picker -> detail -> history -> settings ->
+/// onboarding -> seeded review -> category picker -> history -> settings ->
 /// privacy. Pauses keep each screen visible long enough to follow in the video.
 final class ContinuousFlowDemoUITests: XCTestCase {
     private func pause(_ seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
 
     func testHebrewContinuousBrowsing() {
         let app = XCUIApplication()
-        app.launchArguments = ["--preview-he", "--preview-onboarding", "--preview-capture"]
+        app.launchArguments = ["--preview-he", "--preview-onboarding"]
         app.launch()
 
         // Onboarding welcome (agreed branding + current-version limitation note).
@@ -21,14 +21,18 @@ final class ContinuousFlowDemoUITests: XCTestCase {
         pause(2)
         let later = app.buttons["onboarding.later"]
         var swipes = 0
-        while !later.exists && swipes < 6 { app.swipeUp(); swipes += 1 }
+        while !later.isHittable && swipes < 6 { app.swipeUp(); swipes += 1 }
         XCTAssertTrue(later.waitForExistence(timeout: 5))
         later.tap()
 
-        // Capture tab: open the municipal subject picker and choose a category.
+        // A synthetic review fixture is seeded at launch, not a captured photo.
+        // All following transitions use the live UI without any relaunch.
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15))
         pause(2)
-        app.buttons["open-topic-picker"].tap()
+        let picker = app.buttons["open-topic-picker"]
+        for _ in 0..<5 where !picker.isHittable { app.swipeUp() }
+        XCTAssertTrue(picker.isHittable)
+        picker.tap()
         XCTAssertTrue(app.navigationBars.staticTexts["נושא הדיווח"].waitForExistence(timeout: 10))
         pause(2)
         let search = app.textFields["picker-search-input"]

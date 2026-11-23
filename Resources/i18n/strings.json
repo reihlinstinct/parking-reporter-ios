@@ -1542,12 +1542,12 @@
       "fr": "Avant le premier envoi, renseignez vos informations de signalant dans les Réglages (protégés par le verrouillage de l'appareil)."
     },
     "firstrun.preview_note": {
-      "he": "בגרסת הפיתוח הנוכחית עדיין אי אפשר לשלוח דיווחים לעירייה. השליחה תופעל בעדכון הבא.",
-      "en": "The current development version cannot send reports to the municipality yet. Sending will be enabled in an upcoming update.",
-      "ar": "لا يمكن للإصدار التجريبي الحالي إرسال البلاغات إلى البلدية بعد. سيتم تفعيل الإرسال في تحديث قادم.",
-      "ru": "Текущая версия для разработки пока не отправляет обращения в мэрию. Отправка будет включена в следующем обновлении.",
-      "am": "የአሁኑ የልማት ስሪት ሪፖርቶችን ወደ ከተማ አስተዳደር መላክ አይችልም። መላኪያው በሚመጣ ዝመና ይነቃል።",
-      "fr": "La version de développement actuelle ne peut pas encore envoyer de signalements à la municipalité. L'envoi sera activé dans une prochaine mise à jour."
+      "he": "בגרסת הפיתוח הנוכחית אין שליחה לעירייה ואין קבלת מספר תיק.",
+      "en": "This development version does not send reports to the municipality or receive case numbers.",
+      "ar": "إصدار التطوير هذا لا يرسل البلاغات إلى البلدية ولا يتلقى أرقام الملفات.",
+      "ru": "Эта версия для разработки не отправляет обращения в мэрию и не получает номера обращений.",
+      "am": "ይህ የልማት ስሪት ሪፖርቶችን ወደ ከተማ አስተዳደር አይልክም ወይም የጉዳይ ቁጥሮችን አይቀበልም።",
+      "fr": "Cette version de développement n'envoie pas de signalements à la municipalité et ne reçoit pas de numéros de dossier."
     },
     "firstrun.start": {
       "he": "מתחילים",
