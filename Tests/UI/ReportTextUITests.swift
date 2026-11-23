@@ -14,7 +14,17 @@ final class ReportTextUITests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         editor.tap()
         editor.typeText("My own words.")
-        XCTAssertEqual(editor.value as? String, "My own words.")
+        // DIAGNOSTIC ONLY (never merge): capture the value trajectory after the
+        // synthesized burst to distinguish delayed commit from persistent loss.
+        var seen: [String] = []
+        for i in 0..<12 {
+            let v = editor.value as? String ?? "<nil>"
+            if seen.last != v { seen.append("[\(i * 500)ms]\(v)") }
+            if v == "My own words." { break }
+            usleep(500_000)
+        }
+        NSLog("TYPING-TRAJECTORY %@", seen.joined(separator: " | "))
+        XCTAssertEqual(editor.value as? String, "My own words.", "trajectory: " + seen.joined(separator: " | "))
     }
     func testChoosingASubjectFillsTheTemplateText() {
         let app = launch(["--preview-en"])
