@@ -127,7 +127,14 @@ final class SentinelErrorPathTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: appSupport.appendingPathComponent(subdir)) }
         let dirPipeline = ProfileSavePipeline(store: store, missingStore: record)
 
-        try dirPipeline.save(sentinelProfile(), touchedMunicipal: ["subscription_key", "api_username", "api_password"])
+        // The previous stored profile deliberately has a NON-empty missing set, so
+        // after the failure the three outcomes are distinguishable: no restore keeps
+        // the failed attempt's ids, restore returns ["subscription_key"], and a
+        // clear would read as [].
+        var previous = sentinelProfile()
+        previous.municipalSubscriptionKey = ""
+        try dirPipeline.save(previous, touchedMunicipal: ["api_username", "api_password"])
+        XCTAssertEqual(record.load(), ["subscription_key"], "setup: previous record holds its own missing ids")
         let bytesBefore = try Data(contentsOf: store.fileURL())
 
         let originalPerms = (try FileManager.default.attributesOfItem(atPath: appSupport.path))[.posixPermissions] as? NSNumber
@@ -139,20 +146,21 @@ final class SentinelErrorPathTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: appSupport.path)
 
         // The attempt blanks the password, so without the restore the record would
-        // keep the failed attempt's ["api_password"].
+        // keep the failed attempt's ["subscription_key", "api_password"].
         var blanked = sentinelProfile()
+        blanked.municipalSubscriptionKey = ""
         blanked.municipalPassword = ""
         XCTAssertThrowsError(try dirPipeline.save(blanked, touchedMunicipal: ["api_password"])) { error in
             assertNoSentinel(String(describing: error), "write-failure error description")
             assertNoSentinel(error.localizedDescription, "write-failure error localizedDescription")
         }
 
-        XCTAssertEqual(record.load(), [],
-                       "the catch must restore the record to the previous stored state, not keep the failed attempt's ids")
+        XCTAssertEqual(record.load(), ["subscription_key"],
+                       "the catch must restore the record to the previous stored state: not the failed attempt's ids, not cleared")
         XCTAssertEqual(try Data(contentsOf: store.fileURL()), bytesBefore,
                        "a failed atomic write must leave the stored profile byte-identical")
         let stored = try store.load()
-        XCTAssertEqual(stored.municipalSubscriptionKey, keySentinel, "stored profile must be unchanged after the failed write")
+        XCTAssertEqual(stored.municipalUsername, userSentinel, "stored profile must be unchanged after the failed write")
         XCTAssertEqual(stored.municipalPassword, passSentinel)
         assertNoSentinel(try? Data(contentsOf: record.fileURL()), "missing-field record after failed write")
     }
