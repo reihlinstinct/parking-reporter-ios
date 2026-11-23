@@ -8,6 +8,60 @@ struct ReporterProfile: Codable, Equatable {
     var phone = ""
     var identifier = ""
     var email = ""
+    // Municipal API credentials (issue #92): optional, entered manually, stored only
+    // inside this encrypted envelope, omitted from JSON entirely when blank (Android
+    // SettingsCodec parity), never logged.
+    var municipalSubscriptionKey = ""
+    var municipalUsername = ""
+    var municipalPassword = ""
+    // Passport mode (issue #93): explicit compatibility mode for reporters without an
+    // Israeli ID. Stored only inside this encrypted envelope, like the profile itself.
+    var passportMode = false
+    var passportNumber = ""
+
+    private enum CodingKeys: String, CodingKey {
+        case first, last, phone, identifier, email
+        case municipalSubscriptionKey, municipalUsername, municipalPassword
+        case passportMode, passportNumber
+    }
+    /// Missing keys decode as empty, so profiles saved before the municipal fields
+    /// existed migrate silently (tested with pre-#92 JSON).
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        first = try container.decodeIfPresent(String.self, forKey: .first) ?? ""
+        last = try container.decodeIfPresent(String.self, forKey: .last) ?? ""
+        phone = try container.decodeIfPresent(String.self, forKey: .phone) ?? ""
+        identifier = try container.decodeIfPresent(String.self, forKey: .identifier) ?? ""
+        email = try container.decodeIfPresent(String.self, forKey: .email) ?? ""
+        municipalSubscriptionKey = try container.decodeIfPresent(String.self, forKey: .municipalSubscriptionKey) ?? ""
+        municipalUsername = try container.decodeIfPresent(String.self, forKey: .municipalUsername) ?? ""
+        municipalPassword = try container.decodeIfPresent(String.self, forKey: .municipalPassword) ?? ""
+        passportMode = try container.decodeIfPresent(Bool.self, forKey: .passportMode) ?? false
+        passportNumber = try container.decodeIfPresent(String.self, forKey: .passportNumber) ?? ""
+    }
+    init(first: String = "", last: String = "", phone: String = "", identifier: String = "", email: String = "",
+         municipalSubscriptionKey: String = "", municipalUsername: String = "", municipalPassword: String = "",
+         passportMode: Bool = false, passportNumber: String = "") {
+        self.first = first; self.last = last; self.phone = phone; self.identifier = identifier; self.email = email
+        self.municipalSubscriptionKey = municipalSubscriptionKey
+        self.municipalUsername = municipalUsername
+        self.municipalPassword = municipalPassword
+        self.passportMode = passportMode
+        self.passportNumber = passportNumber
+    }
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(first, forKey: .first)
+        try container.encode(last, forKey: .last)
+        try container.encode(phone, forKey: .phone)
+        try container.encode(identifier, forKey: .identifier)
+        try container.encode(email, forKey: .email)
+        if !municipalSubscriptionKey.isEmpty { try container.encode(municipalSubscriptionKey, forKey: .municipalSubscriptionKey) }
+        if !municipalUsername.isEmpty { try container.encode(municipalUsername, forKey: .municipalUsername) }
+        if !municipalPassword.isEmpty { try container.encode(municipalPassword, forKey: .municipalPassword) }
+        if passportMode { try container.encode(passportMode, forKey: .passportMode) }
+        if !passportNumber.isEmpty { try container.encode(passportNumber, forKey: .passportNumber) }
+    }
 }
 
 enum ProfileError: Error { case keychain(OSStatus), corrupt, missingKey }
