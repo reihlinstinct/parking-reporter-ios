@@ -1613,14 +1613,6 @@
       "am": "መሠረታዊ ቅንብሮች",
       "fr": "Configuration de base"
     },
-    "setup.auth.failed": {
-      "he": "האימות בוטל או נכשל. הפרטים לא נשמרו.",
-      "en": "Authentication was cancelled or failed. The details were not saved.",
-      "ar": "تم إلغاء المصادقة أو فشلت. لم يتم حفظ التفاصيل.",
-      "ru": "Аутентификация отменена или не удалась. Данные не были сохранены.",
-      "am": "ማረጋገጥ ተሰርዟል ወይም አልተሳካም። ዝርዝሮቹ አልተቀመጡም።",
-      "fr": "L'authentification a été annulée ou a échoué. Les informations n'ont pas été enregistrées."
-    },
     "setup.description": {
       "he": "בחרו שפה ומלאו את פרטי המדווח. אפשר להשלים אחר כך בהגדרות; צילום וייבוא תמונות זמינים גם ללא מילוי הפרטים. שמירה דורשת ביטול נעילת המכשיר.",
       "en": "Choose a language and enter reporter details. You can finish later in Settings; taking and importing photos works without these details. Saving requires unlocking your device.",
@@ -1772,6 +1764,62 @@
       "ru": "Подтвердить адрес события",
       "am": "የክስተቱን አድራሻ አረጋግጥ",
       "fr": "Confirmer l'adresse de l'incident"
+    },
+    "reports.detail.title": {
+      "he": "פרטי דיווח",
+      "en": "Report details",
+      "ar": "تفاصيل البلاغ",
+      "ru": "Сведения об обращении",
+      "am": "የሪፖርት ዝርዝር",
+      "fr": "Détails du signalement"
+    },
+    "reports.detail.case": {
+      "he": "מספר פנייה",
+      "en": "Case number",
+      "ar": "رقم الطلب",
+      "ru": "Номер обращения",
+      "am": "የጥያቄ ቁጥር",
+      "fr": "Numéro de dossier"
+    },
+    "reports.detail.sent": {
+      "he": "נשלח בתאריך",
+      "en": "Sent on",
+      "ar": "أُرسل بتاريخ",
+      "ru": "Отправлено",
+      "am": "የተላከበት ቀን",
+      "fr": "Envoyé le"
+    },
+    "reports.detail.category": {
+      "he": "קטגוריה",
+      "en": "Category",
+      "ar": "الفئة",
+      "ru": "Категория",
+      "am": "ምድብ",
+      "fr": "Catégorie"
+    },
+    "reports.detail.address": {
+      "he": "כתובת",
+      "en": "Address",
+      "ar": "العنوان",
+      "ru": "Адрес",
+      "am": "አድራሻ",
+      "fr": "Adresse"
+    },
+    "reports.detail.back": {
+      "he": "חזרה",
+      "en": "Back",
+      "ar": "رجوع",
+      "ru": "Назад",
+      "am": "ተመለስ",
+      "fr": "Retour"
+    },
+    "setup.auth.failed": {
+      "he": "האימות בוטל או נכשל. הפרטים לא נשמרו.",
+      "en": "Authentication was cancelled or failed. The details were not saved.",
+      "ar": "تم إلغاء المصادقة أو فشلت. لم يتم حفظ التفاصيل.",
+      "ru": "Аутентификация отменена или не удалась. Данные не были сохранены.",
+      "am": "ማረጋገጥ ተሰርዟል ወይም አልተሳካም። ዝርዝሮቹ አልተቀመጡም።",
+      "fr": "L'authentification a été annulée ou a échoué. Les informations n'ont pas été enregistrées."
     },
     "registry.licence.inactive_record": {
       "he": "רישום הרכב במאגר אינו פעיל. התאריך המוצג הוא תאריך הרישיון בלבד.",
