@@ -18,6 +18,8 @@ struct AddressEditorView: View {
     let dismiss: () -> Void
 
     @State private var model: AddressReviewModel
+    private enum AddressInput: Hashable { case street, house, cross }
+    @FocusState private var addressInput: AddressInput?
     @State private var busy = false
     @State private var locationStatus: LocationStatus?
     @State private var reader: OneShotLocationReader?
@@ -86,6 +88,7 @@ struct AddressEditorView: View {
                         TextField(language.text("רחוב", "Street"), text: Binding(get: { model.street }, set: { model.street = $0; model.invalidateLookups() }))
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("address-street")
+                            .focused($addressInput, equals: .street)
                         ForEach(model.street.isEmpty ? [] : suggest(model.street), id: \.self) { candidate in
                             Button(candidate) { model.street = candidate; model.invalidateLookups() }
                                 .frame(minHeight: 44)
@@ -94,6 +97,7 @@ struct AddressEditorView: View {
                         TextField(language.text("מספר בית", "House number"), text: Binding(get: { model.house }, set: { model.house = $0; model.invalidateLookups() }))
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("address-house")
+                            .focused($addressInput, equals: .house)
                         Button {
                             runLookup()
                         } label: { Text(language.text("איתור כתובת", "Find address")).frame(minHeight: 44) }
@@ -102,6 +106,7 @@ struct AddressEditorView: View {
                         TextField(language.text("רחוב חוצה (אם אין מספר בית)", "Cross street (if no house number)"), text: Binding(get: { model.cross }, set: { model.cross = $0; model.invalidateLookups() }))
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("address-cross")
+                            .focused($addressInput, equals: .cross)
                         if !model.cross.isEmpty && model.house.isEmpty {
                             Button {
                                 runCrossingLookup()
@@ -147,6 +152,7 @@ struct AddressEditorView: View {
                     }
                 }
             }
+            .accessibilityIdentifier("address-editor-form")
             .navigationTitle(language.text("מיקום", "Location"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button(language.text("סיום", "Done")) { apply(model); dismiss() } }
@@ -156,6 +162,7 @@ struct AddressEditorView: View {
     }
 
     private func runLookup() {
+        addressInput = nil
         let token = model.lookupToken()
         let street = model.street, house = model.house
         busy = true
@@ -168,6 +175,7 @@ struct AddressEditorView: View {
         }
     }
     private func runCrossingLookup() {
+        addressInput = nil
         let token = model.lookupToken()
         let streetA = model.street, streetB = model.cross
         busy = true

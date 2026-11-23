@@ -47,10 +47,17 @@ final class NativeSendUITests: XCTestCase {
         let find = app.buttons["find-address"]
         reveal(find, in: app); find.tap()
         let confirm = app.buttons["confirm-address"]
-        // The confirmation is below the result coordinates and may be
-        // virtualized while the address keyboard is still open. Scroll the
-        // real form before requiring existence, never bypass confirmation.
-        reveal(confirm, in: app)
+        // Lookup dismisses the keyboard. Scroll the address sheet itself,
+        // not the obscured report, and require an explicit visible confirmation.
+        let form = app.descendants(matching: .any)["address-editor-form"].firstMatch
+        guard form.waitForExistence(timeout: 10) else {
+            XCTFail("Address form must be visible"); return
+        }
+        let keyboardGone = NSPredicate(format: "exists == false")
+        expectation(for: keyboardGone, evaluatedWith: app.keyboards.firstMatch)
+        waitForExpectations(timeout: 10)
+        guard !app.keyboards.firstMatch.exists else { return }
+        for _ in 0..<7 where !confirm.isHittable { form.swipeUp() }
         guard confirm.waitForExistence(timeout: 15), confirm.isHittable else {
             let snapshot = XCTAttachment(string: app.debugDescription)
             snapshot.name = "address-confirmation-not-visible"
