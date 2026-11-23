@@ -9,7 +9,8 @@ import zlib
 
 
 def nonblank(path):
-    raw = open(path, 'rb').read()
+    with open(path, 'rb') as stream:
+        raw = stream.read()
     if not raw.startswith(b'\x89PNG\r\n\x1a\n'):
         raise ValueError('not PNG')
     offset, compressed = 8, bytearray()
