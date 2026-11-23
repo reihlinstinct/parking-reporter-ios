@@ -77,3 +77,26 @@ Manual JSON receipt import is now disabled and always refuses, including when al
 manifest/photo hashes match. Such binding is necessary but does not authenticate
 municipal acceptance. The restart tests use an explicitly synthetic authenticated
 source boundary; real receipt import requires the protected reader below.
+
+### Protected host private reader
+
+`scripts/workflow_private_reader.py` implements the read-only host boundary for
+fixed private `parking-reports/api-trials/<untouched-original>.aesgcm` claims.
+It checks the exact public workflow run, source SHA, owner actor/triggering owner,
+repository IDs, workflow path, original-derived submission branch and first run
+attempt. It reads bounded private Contents data with no redirects, verifies Git
+blob identity, decrypts through the exact qualified owning Android checkout's
+existing authenticated decryptor and binds manifest/original/outgoing/run.
+It distinguishes pending from accepted, recognizes shared-original aggregates,
+refuses secondary pointers and never treats 404, authentication, decryption or
+network failure as absence. Secrets remain host-injected and do not enter iOS.
+A synthetic roundtrip against Android main64be26c's real producer/decryptor passed.
+This reader is not an upload endpoint, dispatch permission or deployed service.
+
+The owning source route was checked at Android main64be26c against
+submission-branch.yml, approved_report.py, supervised_api_trial.py and
+approved_batch_history.py. It preserves the fixed private package destination,
+owner-only first dispatch, source/expiry/writer fencing, VPN and protected reporter
+identity. No existing authenticated iPhone-to-host network endpoint was found in
+that source. Deploying/pairing that entrypoint is distinct from implementing these
+components; no arbitrary host or on-device GitHub token is substituted.
