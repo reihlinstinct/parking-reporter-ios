@@ -203,6 +203,7 @@ struct ContentView: View {
                             Text(language.text("קואורדינטות מהתמונה. עדיין צריך לאשר כתובת רחוב.", "Photo coordinates. A street address still needs confirmation.")).font(.caption).foregroundColor(.secondary)
                             Text(String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), coordinates.latitude, coordinates.longitude)).font(.caption.monospaced()).environment(\.layoutDirection, .leftToRight)
                         }
+                    }
                     let hints = CategorySuggestions.visible(
                         CategorySuggestions.safely(StubCategorySuggester(), SuggestionInput(topics: catalog?.subjects ?? [], recentCodes: recents.recents())),
                         topics: catalog?.subjects ?? [], selectedCode: draft.municipalSubjectCode)
