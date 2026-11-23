@@ -415,18 +415,6 @@
       "ru": "Автомобиль на тротуаре",
       "am": "መኪና በእግረኛ መንገድ ላይ"
     },
-    "Machine-translated text, not yet reviewed by a native speaker. Some wording may be wrong.": {
-      "fr": "Texte traduit automatiquement, pas encore relu par un locuteur natif. Certaines formulations peuvent être erronées.",
-      "ar": "نص مترجم آليًا ولم يراجعه متحدث أصلي بعد. قد تكون بعض الصياغات غير صحيحة.",
-      "ru": "Текст переведён автоматически и ещё не проверен носителем языка. Некоторые формулировки могут быть неверны.",
-      "am": "ጽሑፉ በማሽን የተተረጎመ ነው፣ በአፍ መፍቻ ቋንቋ ተናጋሪ ገና አልተገመገመም። አንዳንድ አገላለጾች ትክክል ላይሆኑ ይችላሉ።"
-    },
-    "Enter a name, a mobile or international phone number and a valid ID to save.": {
-      "fr": "Saisissez un nom, un numéro mobile ou international et une pièce d'identité valide pour enregistrer.",
-      "ar": "أدخل الاسم ورقم هاتف محمول أو دوليًا ورقم هوية صحيحًا للحفظ.",
-      "ru": "Для сохранения введите имя, мобильный или международный номер телефона и действительный номер удостоверения.",
-      "am": "ለማስቀመጥ ስም፣ የሞባይል ወይም ዓለም አቀፍ ስልክ ቁጥር እና ትክክለኛ መታወቂያ ያስገቡ።"
-    },
     "Report subject": {
       "fr": "Sujet du signalement",
       "ar": "موضوع البلاغ",
@@ -607,23 +595,11 @@
       "ru": "Адресные точки (OpenStreetMap)",
       "am": "የአድራሻ ነጥቦች (OpenStreetMap)"
     },
-    "House numbers in the offline address dataset come from © OpenStreetMap contributors, licensed under ODbL 1.0, collected within the Jerusalem municipality boundary.": {
-      "fr": "Les numéros de maison du jeu d'adresses hors ligne proviennent de © OpenStreetMap contributors, sous licence ODbL 1.0, collectés dans les limites de la municipalité de Jérusalem.",
-      "ar": "أرقام المنازل في قاعدة العناوين دون اتصال مصدرها © OpenStreetMap contributors، بموجب ترخيص ODbL 1.0، وجُمعت داخل حدود بلدية القدس.",
-      "ru": "Номера домов в автономной базе адресов взяты из © OpenStreetMap contributors по лицензии ODbL 1.0 и собраны в границах муниципалитета Иерусалима.",
-      "am": "በከፋይል ውጪ የአድራሻ ውሂብ ውስጥ ያሉ የቤት ቁጥሮች ከ© OpenStreetMap contributors የተገኙ ናቸው፣ በODbL 1.0 ፈቃድ፣ በየሩሳሌም ከተማ ወሰን ውስጥ ተሰብስበዋል።"
-    },
     "Street codes and names": {
       "fr": "Codes et noms des rues",
       "ar": "رموز الشوارع وأسماؤها",
       "ru": "Коды и названия улиц",
       "am": "የመንገዶች ኮዶች እና ስሞች"
-    },
-    "Street codes and names come from the national street registry of the Population and Immigration Authority on data.gov.il, under that site's terms of use.": {
-      "fr": "Les codes et noms des rues proviennent du registre national des rues de l'Autorité de la population et de l'immigration sur data.gov.il, selon les conditions d'utilisation du site.",
-      "ar": "رموز الشوارع وأسماؤها من السجل الوطني للشوارع التابع لسلطة السكان والهجرة على موقع data.gov.il، وفقًا لشروط استخدام الموقع.",
-      "ru": "Коды и названия улиц взяты из национального реестра улиц Управления населения и иммиграции на сайте data.gov.il в соответствии с условиями использования сайта.",
-      "am": "የመንገድ ኮዶች እና ስሞች ከሕዝብና ኢሚግሬሽን ባለሥልጣን ብሔራዊ የመንገዶች መዝገብ በdata.gov.il ላይ ናቸው፣ እንደ ጣቢያው የአጠቃቀም ውሎች።"
     },
     "Report subject catalog": {
       "fr": "Catalogue des sujets de signalement",
@@ -738,6 +714,30 @@
       "ar": "الإرسال غير متاح: بيانات اعتماد API البلدية ناقصة: ",
       "ru": "Отправка недоступна: отсутствуют учётные данные муниципального API: ",
       "am": "መላክ አይችልም: የከተማ API ምስክርነቶች ይጎድላሉ: "
+    },
+    "House numbers in the offline address dataset are identified by the project as coming from © OpenStreetMap contributors, licensed under ODbL 1.0, within the Jerusalem municipality boundary. The pinned dataset's original generator and exact source snapshots were not recovered, so this attribution reflects the owner's identification rather than independently recovered provenance.": {
+      "fr": "Les numéros de maison du jeu d'adresses hors ligne sont identifiés par le projet comme provenant de © OpenStreetMap contributors, sous licence ODbL 1.0, dans les limites de la municipalité de Jérusalem. Le générateur d'origine du jeu de données épinglé et ses instantanés sources exacts n'ont pas été retrouvés ; cette attribution reflète donc l'identification par le propriétaire et non une provenance vérifiée de manière indépendante.",
+      "ar": "تُحدَّد أرقام المنازل في مجموعة بيانات العناوين دون اتصال من المشروع على أنها واردة من © OpenStreetMap contributors، بموجب ترخيص ODbL 1.0، ضمن حدود بلدية القدس. لم يُسترجع المولّد الأصلي لمجموعة البيانات المثبَّتة ولا لقطات المصدر الدقيقة، لذا تعكس هذه الإسنادات تحديد المالك وليس مصدرًا مسترجَعًا بشكل مستقل.",
+      "ru": "Номера домов в автономном наборе адресных данных определены проектом как полученные от © OpenStreetMap contributors по лицензии ODbL 1.0 в границах муниципалитета Иерусалима. Исходный генератор закреплённого набора данных и точные снимки источника восстановить не удалось, поэтому эта атрибуция отражает идентификацию владельцем, а не независимо восстановленное происхождение.",
+      "am": "በከፋይመስመር ውጪ የአድራሻ ውሂብ ስብስብ ውስጥ ያሉ የቤት ቁጥሮች በፕሮጀክቱ ከ© OpenStreetMap contributors እንደመጡ ተለይተውታል፣ በODbL 1.0 ፈቃድ፣ በየሩሳሌም ከተማ ወሰን ውስጥ። የተያዘው የውሂብ ስብስብ ዋና አመንጭ እና ትክክለኛ የምንጭ ስናፕሾቶች አልተገኙም፣ ስለዚህ ይህ መገለጫ የባለቤቱን መለያ ያሳያል እንጂ በራሱ የተረጋገጠ ምንጭ አይደለም።"
+    },
+    "Street codes and names are identified as coming from the national street registry of the Population and Immigration Authority on data.gov.il, under that site's terms of use. The pinned dataset's original generator was not recovered, so the street-input provenance is not independently verified.": {
+      "fr": "Les codes et noms des rues sont identifiés comme provenant du registre national des rues de l'Autorité de la population et de l'immigration sur data.gov.il, selon les conditions d'utilisation de ce site. Le générateur d'origine du jeu de données épinglé n'a pas été retrouvé ; la provenance des données de rues n'est donc pas vérifiée de manière indépendante.",
+      "ar": "تُحدَّد رموز الشوارع وأسماؤها على أنها واردة من السجل الوطني للشوارع التابع لسلطة السكان والهجرة على موقع data.gov.il، وفقًا لشروط استخدام ذلك الموقع. لم يُسترجع المولّد الأصلي لمجموعة البيانات المثبَّتة، لذا لم يتم التحقق من مصدر بيانات الشوارع بشكل مستقل.",
+      "ru": "Коды и названия улиц определены как полученные из национального реестра улиц Управления по делам населения и иммиграции на сайте data.gov.il в соответствии с условиями использования этого сайта. Исходный генератор закреплённого набора данных восстановить не удалось, поэтому происхождение данных об улицах не подтверждено независимо.",
+      "am": "የመንገድ ኮዶች እና ስሞች ከሕዝብና ኢሚግሬሽን ባለሥልጣን ብሔራዊ የመንገዶች መዝገብ በdata.gov.il እንደመጡ ተለይተውታል፣ በዚያ ጣቢያ የአጠቃቀም ውሎች ስር። የተያዘው የውሂብ ስብስብ ዋና አመንጭ አልተገኘም፣ ስለዚህ የመንገድ ግብዓት ምንጭ በራሱ አልተረጋገጠም።"
+    },
+    "Statistical area boundaries (CBS)": {
+      "fr": "Limites des zones statistiques (CBS)",
+      "ar": "حدود المناطق الإحصائية (CBS)",
+      "ru": "Границы статистических районов (CBS)",
+      "am": "የስታቲስቲካዊ አካባቢዎች ወሰኖች (CBS)"
+    },
+    "Assigning an address to a region uses the Israel Central Bureau of Statistics (CBS) Statistical Areas 2022 file, accessed 19 November 2026, under the CBS Open License. A disclosed technical derivative is used: the Jerusalem subset, WGS84 conversion and removal of demographic fields. The boundaries may not match the current municipal boundary. CBS does not sponsor or endorse this app.": {
+      "fr": "L'affectation d'une adresse à une zone utilise le fichier Zones statistiques 2022 du Bureau central des statistiques d'Israël (CBS), consulté le 19 novembre 2026, sous la licence ouverte du CBS. Un dérivé technique divulgué est utilisé : le sous-ensemble de Jérusalem, la conversion WGS84 et la suppression des champs démographiques. Les limites peuvent ne pas correspondre à la limite municipale actuelle. Le CBS ne parraine ni n'approuve cette application.",
+      "ar": "يستخدم تعيين العنوان لمنطقة ما ملف المناطق الإحصائية 2022 الصادر عن دائرة الإحصاء المركزية الإسرائيلية (CBS)، الذي تم الوصول إليه في 19 نوفمبر 2026، بموجب الترخيص المفتوح لـ CBS. يُستخدم مشتق تقني معلَن: المجموعة الفرعية للقدس، والتحويل إلى WGS84 وإزالة الحقول الديموغرافية. قد لا تتطابق الحدود مع الحدود البلدية الحالية. لا ترعى CBS هذا التطبيق ولا تؤيده.",
+      "ru": "Для привязки адреса к району используется файл «Статистические районы 2022» Центрального статистического бюро Израиля (CBS), полученный 19 ноября 2026 г., по открытой лицензии CBS. Используется раскрытая техническая производная: подмножество Иерусалима, преобразование в WGS84 и удаление демографических полей. Границы могут не совпадать с актуальной муниципальной границей. CBS не спонсирует и не одобряет это приложение.",
+      "am": "አድራሻን ለአካባቢ ማመዛዘን የእስራኤል ማዕከላዊ የስታቲስቲክስ ቢሮ (CBS) የ2022 ስታቲስቲካዊ አካባቢዎች ፋይል ይጠቀማል፣ የተገኘው በ19 ኖቬምበር 2026፣ በCBS ክፍት ፈቃድ ስር። የተገለጸ ቴክኒካዊ ውጤት ጥቅም ላይ ይዋላል፡ የየሩሳሌም ንዑስ ስብስብ፣ ወደ WGS84 መቀየር እና የዲሞግራፊ መስኮች ማስወገድ። ወሰኖቹ ከአሁኑ የከተማ ወሰን ጋር ላይዛመዱ ይችላሉ። CBS ይህን መተግበሪያ አትደግፍም ወይም አትፅድቅም።"
     }
   }
 }
