@@ -41,6 +41,7 @@ struct OnboardingView: View {
                 Text(t("firstrun.step_capture")); Text(t("firstrun.step_review")); Text(t("firstrun.step_send"))
             }.font(.body)
             Text(t("firstrun.settings_note")).font(.footnote).foregroundColor(.secondary)
+            Text(t("firstrun.preview_note")).font(.footnote).foregroundColor(.secondary)
             if language.isMachineTranslated {
                 Text(language.text("", "Machine-translated text, not yet reviewed by a native speaker. Some wording may be wrong.")).font(.footnote).foregroundColor(.secondary)
             }

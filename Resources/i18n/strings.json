@@ -1541,6 +1541,14 @@
       "am": "ከመጀመሪያው መላክዎ በፊት የሪፖርተር መረጃዎን በቅንብሮች ይሙሉ (በስልክ መቆለፊያ የተጠበቀ)።",
       "fr": "Avant le premier envoi, renseignez vos informations de signalant dans les Réglages (protégés par le verrouillage de l'appareil)."
     },
+    "firstrun.preview_note": {
+      "he": "בגרסת הפיתוח הנוכחית עדיין אי אפשר לשלוח דיווחים לעירייה. השליחה תופעל בעדכון הבא.",
+      "en": "The current development version cannot send reports to the municipality yet. Sending will be enabled in an upcoming update.",
+      "ar": "لا يمكن للإصدار التجريبي الحالي إرسال البلاغات إلى البلدية بعد. سيتم تفعيل الإرسال في تحديث قادم.",
+      "ru": "Текущая версия для разработки пока не отправляет обращения в мэрию. Отправка будет включена в следующем обновлении.",
+      "am": "የአሁኑ የልማት ስሪት ሪፖርቶችን ወደ ከተማ አስተዳደር መላክ አይችልም። መላኪያው በሚመጣ ዝመና ይነቃል።",
+      "fr": "La version de développement actuelle ne peut pas encore envoyer de signalements à la municipalité. L'envoi sera activé dans une prochaine mise à jour."
+    },
     "firstrun.start": {
       "he": "מתחילים",
       "en": "Get started",
