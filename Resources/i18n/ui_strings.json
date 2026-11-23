@@ -427,6 +427,48 @@
       "ru": "Для сохранения введите имя, мобильный или международный номер телефона и действительный номер удостоверения.",
       "am": "ለማስቀመጥ ስም፣ የሞባይል ወይም ዓለም አቀፍ ስልክ ቁጥር እና ትክክለኛ መታወቂያ ያስገቡ።"
     },
+    "Report subject": {
+      "fr": "Sujet du signalement",
+      "ar": "موضوع البلاغ",
+      "ru": "Тема обращения",
+      "am": "የሪፖርት ርዕሰ ጉዳይ"
+    },
+    "Search subject": {
+      "fr": "Rechercher un sujet",
+      "ar": "ابحث عن موضوع",
+      "ru": "Поиск темы",
+      "am": "ርዕሰ ጉዳይ ፈልግ"
+    },
+    "Results": {
+      "fr": "Résultats",
+      "ar": "النتائج",
+      "ru": "Результаты",
+      "am": "ውጤቶች"
+    },
+    "Close": {
+      "fr": "Fermer",
+      "ar": "إغلاق",
+      "ru": "Закрыть",
+      "am": "ዝጋ"
+    },
+    "No matching subjects": {
+      "fr": "Aucun sujet correspondant",
+      "ar": "لا توجد مواضيع مطابقة",
+      "ru": "Подходящих тем нет",
+      "am": "ተመሳሳይ ርዕሰ ጉዳዮች የሉም"
+    },
+    "The saved selection is not in the current catalog and was not replaced": {
+      "fr": "La sélection enregistrée ne figure pas dans le catalogue actuel et n'a pas été remplacée",
+      "ar": "الاختيار المحفوظ غير موجود في الكتالوج الحالي ولم يُستبدل",
+      "ru": "Сохранённый выбор отсутствует в текущем каталоге и не был заменён",
+      "am": "የተቀመጠው ምርጫ በአሁኑ ካታሎግ ውስጥ የለም እና አልተተካም"
+    },
+    "Subject catalog unavailable": {
+      "fr": "Catalogue de sujets indisponible",
+      "ar": "كتالوج المواضيع غير متاح",
+      "ru": "Каталог тем недоступен",
+      "am": "የርዕሰ ጉዳይ ካታሎግ አይገኝም"
+    },
     "No passcode is set on this device. Set one in iPhone Settings to protect reporter details.": {
       "fr": "Aucun code n'est défini sur cet appareil. Définissez-en un dans les Réglages de l'iPhone pour protéger les informations du déclarant.",
       "ar": "لا يوجد رمز مرور على هذا الجهاز. عيّن رمزًا في إعدادات iPhone لحماية بيانات المُبلِّغ.",
