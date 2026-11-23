@@ -59,10 +59,10 @@ enum DataNotices {
                 loadedData: [],
                 title: language.text("קטלוג נושאי הדיווח", "Report subject catalog"),
                 body: language.text(
-                    "קטלוג הנושאים הלא-מקוון הוא עותק מוצמד של קטלוג הנושאים של מוקד 106 ירושלים, שנלכד ב-05.10.2026 ואומת מול הקטלוג המקוון ב-08.11.2026. הוא אינו מתעדכן בזמן אמת.",
-                    "The offline subject catalog is a pinned snapshot of the Jerusalem 106 hotline subject catalog, captured on 2026-10-05 and verified against the live catalog on 2026-11-08. It does not update in real time."
+                    "קטלוג הנושאים הלא-מקוון הוא עותק מוצמד של רשימת נושאי הדיווח של מוקד 106 של עיריית ירושלים (תגובת GetSubjectCategories), שנלכדה מהשירות הציבורי ב-05.10.2026 ואומתה כזהה לקטלוג המקוון ב-08.11.2026. הוא אינו מתעדכן בזמן אמת. לא נמצא רישיון שימוש חוזר ייעודי לרשימה בחומרים שפרסמה העירייה, ותנאי האתר הכלליים של העירייה שומרים על הזכויות. הרשימה עובדתית (קודי נושאים, שמות והיררכיה) ונכללת עם ייחוס לצורך התאמת דיווחים לקודי הנושאים של העירייה; זהו תיעוד מקור, לא קביעה משפטית.",
+                    "The offline subject catalog is a pinned snapshot of the Jerusalem municipality 106 hotline report-subject list (GetSubjectCategories response), captured from the public service on 2026-10-05 and verified identical to the live catalog on 2026-11-08. It does not update in real time. No dedicated reuse license for the list was found in the municipality's published material, and the city's general site terms reserve rights. The list is factual (subject codes, names and hierarchy) and is included with attribution to map reports to municipal subject codes; this documents the source and is not a legal determination."
                 ),
-                links: []
+                links: ["https://www.jerusalem.muni.il/he/online-services/106", "https://www.jerusalem.muni.il/he/city/info"]
             ),
             DataNotice(
                 id: "cbs-geography",
