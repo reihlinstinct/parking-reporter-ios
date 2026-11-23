@@ -78,6 +78,10 @@ final class SentinelErrorPathTests: XCTestCase {
     /// Failure path: a save that fails closed (destroyed Keychain key) must leave
     /// neither the record nor any error rendering carrying the sentinel values that
     /// were in scope for the attempted save.
+    /// Boundary note: the destroyed key makes the merge's fresh read throw BEFORE
+    /// the write begins, so this covers the load-throw boundary only; the
+    /// write-failure restore branch is covered by
+    /// testFailedWriteRestoresPreviousRecordWithoutSentinel below.
     func testFailedSaveLeavesNoSentinelInRecordOrError() throws {
         try pipeline.save(sentinelProfile(), touchedMunicipal: ["subscription_key", "api_username", "api_password"])
         SecItemDelete([kSecClass as String: kSecClassGenericPassword,
@@ -94,6 +98,8 @@ final class SentinelErrorPathTests: XCTestCase {
 
     /// Failure path: corrupt storage makes the merge's fresh read throw; the error
     /// output must not carry the in-scope sentinel values and no record is written.
+    /// Same load-throw boundary as the destroyed-key test: the write itself never
+    /// starts here, so the catch's restore/clear branch is not what this asserts.
     func testCorruptStorageErrorCarriesNoSentinel() throws {
         try Data(repeating: 0x41, count: 64).write(to: store.fileURL())
         XCTAssertThrowsError(try pipeline.save(sentinelProfile(), touchedMunicipal: [])) { error in
@@ -101,6 +107,54 @@ final class SentinelErrorPathTests: XCTestCase {
             assertNoSentinel(error.localizedDescription, "corrupt-storage error localizedDescription")
         }
         assertNoSentinel(try? Data(contentsOf: missing.fileURL()), "missing-field record after corrupt read")
+    }
+
+    /// Failure path: the encrypted write itself fails while the fresh read still
+    /// succeeds, so the restore branch inside the pipeline's catch actually runs.
+    /// The Application Support directory is made read-only for the duration of the
+    /// failing save: the record file lives in a writable subdirectory (its write
+    /// precedes the profile write, so it must be able to succeed), while the
+    /// profile's atomic temp-file write in the read-only parent fails. The record
+    /// must then hold the PREVIOUS stored profile's missing fields, not the failed
+    /// attempt's; the stored profile must stay intact; and no sentinel may leak.
+    func testFailedWriteRestoresPreviousRecordWithoutSentinel() throws {
+        let subdir = "sentinel-dir-\(id)"
+        let record = MissingCredentialStore(filename: "\(subdir)/record.json")
+        let appSupport = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                     appropriateFor: nil, create: true)
+        try FileManager.default.createDirectory(at: appSupport.appendingPathComponent(subdir),
+                                                withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: appSupport.appendingPathComponent(subdir)) }
+        let dirPipeline = ProfileSavePipeline(store: store, missingStore: record)
+
+        try dirPipeline.save(sentinelProfile(), touchedMunicipal: ["subscription_key", "api_username", "api_password"])
+        let bytesBefore = try Data(contentsOf: store.fileURL())
+
+        let originalPerms = (try FileManager.default.attributesOfItem(atPath: appSupport.path))[.posixPermissions] as? NSNumber
+        defer {
+            if let originalPerms {
+                try? FileManager.default.setAttributes([.posixPermissions: originalPerms], ofItemAtPath: appSupport.path)
+            }
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: appSupport.path)
+
+        // The attempt blanks the password, so without the restore the record would
+        // keep the failed attempt's ["api_password"].
+        var blanked = sentinelProfile()
+        blanked.municipalPassword = ""
+        XCTAssertThrowsError(try dirPipeline.save(blanked, touchedMunicipal: ["api_password"])) { error in
+            assertNoSentinel(String(describing: error), "write-failure error description")
+            assertNoSentinel(error.localizedDescription, "write-failure error localizedDescription")
+        }
+
+        XCTAssertEqual(record.load(), [],
+                       "the catch must restore the record to the previous stored state, not keep the failed attempt's ids")
+        XCTAssertEqual(try Data(contentsOf: store.fileURL()), bytesBefore,
+                       "a failed atomic write must leave the stored profile byte-identical")
+        let stored = try store.load()
+        XCTAssertEqual(stored.municipalSubscriptionKey, keySentinel, "stored profile must be unchanged after the failed write")
+        XCTAssertEqual(stored.municipalPassword, passSentinel)
+        assertNoSentinel(try? Data(contentsOf: record.fileURL()), "missing-field record after failed write")
     }
 
     /// Failure record poisoning: a record file whose raw contents were replaced by
