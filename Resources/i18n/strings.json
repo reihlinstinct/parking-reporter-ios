@@ -1526,12 +1526,12 @@
       "fr": "2. Vérifiez le texte et l'adresse avant l'envoi."
     },
     "firstrun.step_send": {
-      "he": "3. שולחים לעירייה ומקבלים מספר תיק.",
-      "en": "3. Send to the municipality and get a case number.",
-      "ar": "3. أرسل إلى البلدية واحصل على رقم ملف.",
-      "ru": "3. Отправьте в муниципалитет и получите номер обращения.",
-      "am": "3. ለከተማ አስተዳደር ይላኩ እና የጉዳይ ቁጥር ይቀበሉ።",
-      "fr": "3. Envoyez à la municipalité et obtenez un numéro de dossier."
+      "he": "3. היעד בהמשך: שליחה לעירייה וקבלת אישור תיק.",
+      "en": "3. Planned next: send to the municipality and receive a case receipt.",
+      "ar": "3. المخطط لاحقًا: الإرسال إلى البلدية وتلقي تأكيد للبلاغ.",
+      "ru": "3. Следующий этап: отправка в муниципалитет и получение подтверждения обращения.",
+      "am": "3. ቀጣይ እቅድ፦ ወደ ማዘጋጃ ቤት መላክ እና የጉዳይ ማረጋገጫ መቀበል።",
+      "fr": "3. Étape prévue : envoyer à la municipalité et recevoir un accusé de réception."
     },
     "firstrun.settings_note": {
       "he": "לפני השליחה הראשונה ממלאים את פרטי המדווח במסך ההגדרות (נעול בביטול נעילת המכשיר).",

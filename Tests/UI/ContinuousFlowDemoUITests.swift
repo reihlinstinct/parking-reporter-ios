@@ -18,6 +18,7 @@ final class ContinuousFlowDemoUITests: XCTestCase {
 
         // Onboarding welcome (agreed branding + current-version limitation note).
         XCTAssertTrue(app.staticTexts["ברוכים הבאים לדיווח ל-106 עיריית ירושלים"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["בגרסת הפיתוח הנוכחית אין שליחה לעירייה ואין קבלת מספר תיק."].exists)
         pause(3)
         app.buttons["מתחילים"].tap()
         XCTAssertTrue(app.navigationBars["הגדרות בסיסיות"].waitForExistence(timeout: 10))
@@ -57,6 +58,9 @@ final class ContinuousFlowDemoUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         pause(2)
         row.tap()
+        XCTAssertTrue(app.staticTexts["חנייה אסורה - חנייה על מדרכה"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["שלח"].isEnabled)
+        XCTAssertTrue(app.staticTexts["אין שליחת דיווח בגרסה זו"].exists)
         pause(3)
 
         // History tab.
