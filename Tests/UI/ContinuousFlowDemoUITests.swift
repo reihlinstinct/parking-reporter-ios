@@ -74,5 +74,14 @@ final class ContinuousFlowDemoUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["פרטי המדווח"].waitForExistence(timeout: 10))
         pause(2)
+
+        // Finish on SpringBoard once, after all in-app browsing, so the real
+        // installed icon and device display name can be visually inspected.
+        XCUIDevice.shared.press(.home)
+        pause(3)
+        let home = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        home.name = "installed-app-icon-and-display-name"
+        home.lifetime = .keepAlways
+        add(home)
     }
 }
