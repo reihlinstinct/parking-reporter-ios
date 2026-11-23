@@ -60,7 +60,7 @@ final class ContinuousFlowDemoUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(app.staticTexts["חנייה אסורה - חנייה על מדרכה"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["שלח"].isEnabled)
-        XCTAssertTrue(app.staticTexts["אין שליחת דיווח בגרסה זו"].exists)
+        XCTAssertTrue(app.staticTexts["אין שליחת דיווח בגרסת הפיתוח"].exists)
         pause(3)
 
         // History tab.
