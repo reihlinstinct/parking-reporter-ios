@@ -37,10 +37,21 @@ final class ContinuousFlowDemoUITests: XCTestCase {
         let library = app.buttons["או בחרו תמונה קיימת"]
         XCTAssertTrue(library.waitForExistence(timeout: 10))
         library.tap()
-        let photoCell = app.collectionViews.cells.firstMatch
-        XCTAssertTrue(photoCell.waitForExistence(timeout: 15), "System photo picker must expose the synthetic image")
+        // iOS 26 exposes PHPicker thumbnails as Image elements rather than
+        // CollectionView cells. The failed run's accessibility snapshot and
+        // video both show the newly seeded artificial icon first in this grid.
+        let photo = app.scrollViews["photosView_content_scroll_view"]
+            .images.matching(identifier: "PXGGridLayout-Info").firstMatch
+        guard photo.waitForExistence(timeout: 15) else {
+            let snapshot = XCTAttachment(string: app.debugDescription)
+            snapshot.name = "system-picker-accessibility"
+            snapshot.lifetime = .keepAlways
+            add(snapshot)
+            XCTFail("System photo picker must expose the seeded artificial image")
+            return
+        }
         pause(2)
-        photoCell.tap()
+        photo.tap()
         let review = app.navigationBars["בדיקת דיווח"]
         XCTAssertTrue(review.waitForExistence(timeout: 30), "Real library import and OCR must reach review")
         pause(3)
