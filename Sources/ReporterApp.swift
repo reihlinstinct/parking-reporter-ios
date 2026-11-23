@@ -279,18 +279,6 @@ struct ContentView: View {
                             Text(String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), coordinates.latitude, coordinates.longitude)).font(.caption.monospaced()).environment(\.layoutDirection, .leftToRight)
                         }
                     }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(language.text("נוסח הדיווח", "Report text")).font(.caption).foregroundColor(.secondary)
-                        TextEditor(text: Binding(get: { draft.description }, set: { draft.applyUserEdit($0); userEditedDescription = true }))
-                            .frame(minHeight: 96)
-                            .padding(4)
-                            .background(Color(.secondarySystemGroupedBackground)).cornerRadius(10)
-                            .accessibilityIdentifier("report-text-editor")
-                        if templateNeedsReview {
-                            Text(language.text("הקטגוריה השתנתה אצל העירייה; הנוסח לא הוחלף.", "The category changed at the municipality; the text was not replaced."))
-                                .font(.caption).foregroundColor(.orange)
-                        }
-                    }
                     Text(language.text("בדקו את סוג הדיווח, המיקום ומועד הצילום. נתוני התמונה הם הצעה, לא הוכחה לעבירה.", "Check the category, location and photo time. Photo metadata is a suggestion, not proof of an offence.")).font(.caption).foregroundColor(.secondary)
                     Button(language.text("צילום מחדש", "Retake photo")) { review = false }.frame(minHeight: 44)
                     Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
