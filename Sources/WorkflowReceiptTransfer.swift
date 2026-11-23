@@ -1,12 +1,10 @@
 import Foundation
 
-/// User-mediated receipt return: share the protected export to the existing approved
-/// filing route, then import the claim record it produces. No network, token or
-/// municipal client in the app; the authoritative create/attach stays with the
-/// existing protected workflow outside the app.
+/// Protected export sharing only. Manual receipt JSON is deliberately refused:
+/// hash binding cannot prove the municipality accepted a report.
 enum WorkflowReceiptTransfer {
-    /// Reads the claim's runId itself, then runs the importer's full binding checks
-    /// against the exact on-device export directory (survives app restarts).
+    /// Compatibility entrypoint, always fail-closed until replaced by an
+    /// authenticated private-primary source, never user-selected claim bytes.
     static func importClaim(_ claimBytes: Data, exportDirectory: URL,
                             submissionsDirectory: URL) throws -> ImportedWorkflowReceipt {
         // User-selected JSON can match every hash without proving city

@@ -18,6 +18,8 @@ struct ContentView: View {
     /// Explicitly provisioned protected route only. Default nil keeps release
     /// sending unavailable until deployment/pairing is qualified.
     private let workflowBroker: WorkflowApprovedReportBroker?
+    @StateObject private var sendAuthentication: AuthenticationGate
+    @Environment(\.scenePhase) private var scenePhase
     @State private var image: UIImage?
     @State private var recognition: PlateRecognition
     @State private var plate: String
@@ -81,6 +83,7 @@ struct ContentView: View {
         let args = ProcessInfo.processInfo.arguments
         self.language = language
         self.workflowBroker = workflowBroker
+        _sendAuthentication = StateObject(wrappedValue: AuthenticationGate(provider: LocalDeviceAuthentication()))
         let demo = ReviewLanguage.allCases.contains { args.contains("--preview-\($0.rawValue)") }
         let uncertain = args.contains("--preview-uncertain")
         _image = State(initialValue: demo ? ReviewPreview.image() : nil)
@@ -235,7 +238,11 @@ struct ContentView: View {
         .onChange(of: location) { draft.location = $0; reapplyTemplate() }
         .onChange(of: reportTime) { draft.confirmedTime = $0 }
         .onAppear { importWorkflowSyntheticInputIfRequested() }
-        .onDisappear { permissionGeneration = UUID() }
+        .onDisappear { permissionGeneration = UUID(); sendAuthentication.invalidate() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .background { sendAuthentication.sceneDidBackground() }
+            else if phase == .active { sendAuthentication.sceneDidBecomeActive() }
+        }
     }
     private var capturePage: some View {
         VStack(spacing: 24) {
@@ -426,7 +433,12 @@ struct ContentView: View {
         }
     }
     private func runSend() {
-        if workflowBroker != nil { runProtectedSend(); return }
+        if workflowBroker != nil {
+            let started = sendAuthentication.require(.sendReport,
+                reason: language.text("בטלו נעילה כדי לשלוח דיווח", "Unlock to send the report")) { runProtectedSend() }
+            if !started { pendingSendReview = nil }
+            return
+        }
         guard let route = SendController.route(), let snapshot = pendingSendReview, !sending else { return }
         pendingSendReview = nil
         do {
