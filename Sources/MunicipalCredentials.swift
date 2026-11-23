@@ -37,6 +37,9 @@ extension ReporterProfile {
         if merged.phone.trimmingCharacters(in: .whitespaces).isEmpty { merged.phone = stored?.phone ?? "" }
         if merged.identifier.trimmingCharacters(in: .whitespaces).isEmpty { merged.identifier = stored?.identifier ?? "" }
         if merged.email.trimmingCharacters(in: .whitespaces).isEmpty { merged.email = stored?.email ?? "" }
+        // A blank passport keeps the stored one (Android merge parity): deletion is
+        // explicit and authenticated, never an untouched blank (issue #93).
+        if merged.passportNumber.trimmingCharacters(in: .whitespaces).isEmpty { merged.passportNumber = stored?.passportNumber ?? "" }
         if !touchedMunicipal.contains(MunicipalFieldID.subscriptionKey.rawValue) { merged.municipalSubscriptionKey = stored?.municipalSubscriptionKey ?? "" }
         if !touchedMunicipal.contains(MunicipalFieldID.apiUsername.rawValue) { merged.municipalUsername = stored?.municipalUsername ?? "" }
         if !touchedMunicipal.contains(MunicipalFieldID.apiPassword.rawValue) { merged.municipalPassword = stored?.municipalPassword ?? "" }
