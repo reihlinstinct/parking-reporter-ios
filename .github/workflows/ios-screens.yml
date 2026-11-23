@@ -1,9 +1,17 @@
 name: iOS screens on newer runtimes
-on: [pull_request, workflow_dispatch]
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ios-screens-${{ github.ref }}
+  # PR runs: one group per PR ref, a new head cancels the stale run.
+  # Main pushes: SHA-scoped groups, because GitHub replaces an older *pending*
+  # run in a shared group even with cancel-in-progress: false; a merged head
+  # still queued for a macOS runner must keep its MOV-producing run.
+  group: ios-screens-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   screens:
