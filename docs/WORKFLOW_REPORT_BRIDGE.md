@@ -150,3 +150,11 @@ or deletion, and exactly one request on ambiguous acknowledgement. It is not
 configured with real tokens and has made no live write. The remaining authority
 provider must derive exact owner approval, reporter/source/history/fence checks
 and persist run discovery; hosting and secure pairing are still unconfigured.
+
+The actual review-screen Send caller now accepts an explicitly injected protected
+broker. It freezes/rechecks the full review and JPEG, confirms the protected route,
+creates the durable session/export root, runs the protected broker and displays
+only the authenticated complete receipt that real history reads. Default app
+construction injects nil: no endpoint/pairing or live activation is inferred.
+The debug loopback lane remains separately labelled and never selects municipal
+credentials. Native caller verification remains pending exact-head CI.

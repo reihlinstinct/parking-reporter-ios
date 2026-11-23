@@ -877,6 +877,24 @@
       "ar": "يُرسل البلاغ إلى خادم اختبار محلي، وليس إلى البلدية. لا توجد إعادة محاولة تلقائية.",
       "ru": "Отчёт поступит на локальный тестовый сервер, не в муниципалитет. Автоматического повтора нет.",
       "am": "ሪፖርቱ ወደ አካባቢ የሙከራ አገልጋይ ይላካል፣ ወደ ማዘጋጃ ቤት አይደለም። ራስ-ሰር ድጋሚ ሙከራ የለም።"
+    },
+    "Case acceptance saved in history: ": {
+      "fr": "Accusé de réception enregistré : ",
+      "ar": "تم حفظ قبول البلاغ في السجل: ",
+      "ru": "Подтверждение обращения сохранено: ",
+      "am": "የጉዳዩ ማረጋገጫ በታሪክ ተቀምጧል፦ "
+    },
+    "Send through the protected workflow": {
+      "fr": "Envoyer via le circuit protégé",
+      "ar": "الإرسال عبر المسار المحمي",
+      "ru": "Отправить через защищённый процесс",
+      "am": "በተጠበቀው የስራ ሂደት ላክ"
+    },
+    "The report will enter the protected filing workflow after authority checks. No automatic retry.": {
+      "fr": "Le signalement sera transmis au circuit protégé après vérification de l’autorisation. Aucun nouvel essai automatique.",
+      "ar": "سيدخل البلاغ مسار الإرسال المحمي بعد التحقق من التفويض. لا توجد إعادة محاولة تلقائية.",
+      "ru": "Отчёт поступит в защищённый процесс после проверки разрешения. Автоматического повтора нет.",
+      "am": "ፈቃድ ከተረጋገጠ በኋላ ሪፖርቱ ወደ ተጠበቀው የማስገባት ሂደት ይገባል። ራስ-ሰር ድጋሚ ሙከራ የለም።"
     }
   }
 }

@@ -15,6 +15,9 @@ import AVFoundation
 }
 struct ContentView: View {
     private let language: ReviewLanguage
+    /// Explicitly provisioned protected route only. Default nil keeps release
+    /// sending unavailable until deployment/pairing is qualified.
+    private let workflowBroker: WorkflowApprovedReportBroker?
     @State private var image: UIImage?
     @State private var recognition: PlateRecognition
     @State private var plate: String
@@ -74,9 +77,10 @@ struct ContentView: View {
     private let accent = AppTheme.accent
     enum PickerKind { case camera, library }
     struct PhotoPickerSession: Identifiable { let id: UUID; let kind: PickerKind }
-    init(language: ReviewLanguage) {
+    init(language: ReviewLanguage, workflowBroker: WorkflowApprovedReportBroker? = nil) {
         let args = ProcessInfo.processInfo.arguments
         self.language = language
+        self.workflowBroker = workflowBroker
         let demo = ReviewLanguage.allCases.contains { args.contains("--preview-\($0.rawValue)") }
         let uncertain = args.contains("--preview-uncertain")
         _image = State(initialValue: demo ? ReviewPreview.image() : nil)
@@ -346,7 +350,7 @@ struct ContentView: View {
             .onAppear { missingCredentials = MissingCredentialStore().load() }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 6) {
-                    if SendController.route() != nil {
+                    if SendController.route() != nil || workflowBroker != nil {
                         Button { prepareSend() } label: {
                             Label(language.text("שלח", "Send"), systemImage: "paperplane.fill")
                                 .font(.headline).frame(maxWidth: .infinity).frame(height: 48)
@@ -363,11 +367,15 @@ struct ContentView: View {
                     }
                 }.padding(.horizontal, 16).padding(.vertical, 8).background(Color(.systemGroupedBackground))
             }
-            .alert(language.text("שליחה לשרת בדיקה מקומי בלבד", "Send to local mock server only"), isPresented: $sendConfirmation) {
+            .alert(workflowBroker != nil
+                ? language.text("שליחה במסלול המוגן", "Send through the protected workflow")
+                : language.text("שליחה לשרת בדיקה מקומי בלבד", "Send to local mock server only"), isPresented: $sendConfirmation) {
                 Button(language.text("ביטול", "Cancel"), role: .cancel) { pendingSendReview = nil }
                 Button(language.text("שלח", "Send")) { runSend() }
             } message: {
-                Text(language.text("הדיווח יישלח לשרת בדיקה מקומי, לא לעירייה. אין ניסיון חוזר אוטומטי.", "The report goes to a local mock server, not the municipality. No automatic retry.")
+                Text((workflowBroker != nil
+                    ? language.text("הדיווח יועבר למסלול ההגשה המוגן לאחר בדיקת ההרשאה. אין ניסיון חוזר אוטומטי.", "The report will enter the protected filing workflow after authority checks. No automatic retry.")
+                    : language.text("הדיווח יישלח לשרת בדיקה מקומי, לא לעירייה. אין ניסיון חוזר אוטומטי.", "The report goes to a local mock server, not the municipality. No automatic retry."))
                      + "\n" + categoryValue + " • " + (pendingSendReview?.fields.locationDescription ?? ""))
             }
     }
@@ -404,7 +412,7 @@ struct ContentView: View {
         #endif
     }
     private func prepareSend() {
-        guard SendController.route() != nil, !sending else { return }
+        guard (SendController.route() != nil || workflowBroker != nil), !sending else { return }
         do {
             let snapshot = try currentWorkflowReview()
             guard !snapshot.fields.streetCode.isEmpty,
@@ -418,6 +426,7 @@ struct ContentView: View {
         }
     }
     private func runSend() {
+        if workflowBroker != nil { runProtectedSend(); return }
         guard let route = SendController.route(), let snapshot = pendingSendReview, !sending else { return }
         pendingSendReview = nil
         do {
@@ -440,6 +449,39 @@ struct ContentView: View {
                     status = language.text("אישור משרת הבדיקה נשמר בהיסטוריה: ", "Mock acceptance saved in history: ") + identifier
                 } catch {
                     // Do not display raw network errors or credential-bearing diagnostics.
+                    status = language.text("השליחה לא הושלמה. בדקו את ההיסטוריה לפני ניסיון נוסף; אין ניסיון חוזר אוטומטי.", "Sending did not complete. Check history before another attempt; no automatic retry.")
+                }
+            }
+        } catch {
+            status = language.text("הפרטים השתנו או שלא ניתן לייצא. בדקו שוב; שום דיווח לא נשלח.", "Details changed or export failed. Review again; no report was sent.")
+        }
+    }
+    private func runProtectedSend() {
+        guard let broker = workflowBroker, let snapshot = pendingSendReview, !sending else { return }
+        pendingSendReview = nil
+        do {
+            let current = try currentWorkflowReview()
+            let approval = snapshot.approve()
+            try current.require(approval)
+            guard reviewedOutgoingSHA256 == current.prepared.outgoingSHA256 else {
+                throw WorkflowBridgeError.reviewRequired
+            }
+            let support = try FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true)
+            let exportParent = support.appendingPathComponent("approved-report-exports", isDirectory: true)
+            try FileManager.default.createDirectory(at: exportParent, withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.complete, .posixPermissions: 0o700])
+            let session = WorkflowSubmissionSession(broker: broker,
+                journal: try WorkflowAttemptJournal(directory: support),
+                exportParent: exportParent,
+                submissionsDirectory: support.appendingPathComponent("submissions", isDirectory: true))
+            sending = true
+            Task { @MainActor in
+                defer { sending = false }
+                do {
+                    let receipt = try await session.submit(current: current, approval: approval)
+                    status = language.text("אישור התיק נשמר בהיסטוריה: ", "Case acceptance saved in history: ") + receipt.identifier
+                } catch {
                     status = language.text("השליחה לא הושלמה. בדקו את ההיסטוריה לפני ניסיון נוסף; אין ניסיון חוזר אוטומטי.", "Sending did not complete. Check history before another attempt; no automatic retry.")
                 }
             }
