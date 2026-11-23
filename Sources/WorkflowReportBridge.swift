@@ -55,6 +55,8 @@ enum WorkflowDigest {
 /// No profile/credentials, encryption key, GitHub token or network client belongs here.
 /// The existing protected runner supplies its already-approved reporter identity.
 struct WorkflowReportReview: Identifiable {
+    enum Purpose { case genericExport, nativeSend }
+    let purpose: Purpose
     var id: UUID { original.id }
     let fields: WorkflowReportFields
     let original: PhotoEvidence
@@ -64,13 +66,19 @@ struct WorkflowReportReview: Identifiable {
     let manifestSHA256: String
 
     init(fields: WorkflowReportFields, original: PhotoEvidence,
-         prepared: PreparedOutgoingEvidence, unresolved: Set<String>) throws {
+         prepared: PreparedOutgoingEvidence, unresolved: Set<String>,
+         purpose: Purpose = .genericExport) throws {
         try fields.validate()
         guard unresolved.isEmpty else { throw WorkflowBridgeError.reviewRequired }
         _ = try prepared.jpegForSubmission(original: original, reviewedSHA256: prepared.outgoingSHA256)
         let bytes = original.originalBytes()
         let path: String
-        if bytes.starts(with: [0xFF, 0xD8]) { path = "originals/photo-1.jpg" }
+        if purpose == .nativeSend {
+            // The native client sends only the separately reviewed JPEG. Any
+            // original admitted by PhotoEvidence stays exact and on-device;
+            // do not apply the generic GitHub package's JPEG/PNG restriction.
+            path = "originals/photo-1.source"
+        } else if bytes.starts(with: [0xFF, 0xD8]) { path = "originals/photo-1.jpg" }
         else if bytes.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) { path = "originals/photo-1.png" }
         else {
             // The selected generic runner admits JPEG/PNG originals only. Never transcode
@@ -90,6 +98,7 @@ struct WorkflowReportReview: Identifiable {
             "originals": [["path": path, "sha256": original.originalSHA256]]]
         let json = try JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys, .withoutEscapingSlashes])
         guard json.count <= 65_536 else { throw WorkflowBridgeError.reviewRequired }
+        self.purpose = purpose
         self.fields = fields; self.original = original; self.prepared = prepared
         originalPath = path; manifestData = json; manifestSHA256 = WorkflowDigest.sha256(json)
     }
@@ -121,6 +130,7 @@ struct WorkflowReportApproval {
 struct WorkflowReportExporter {
     static func write(review: WorkflowReportReview, approval: WorkflowReportApproval,
                       parent: URL) throws -> URL {
+        guard review.purpose == .genericExport else { throw WorkflowBridgeError.unsupportedOriginal }
         try review.require(approval)
         let root = parent.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false,

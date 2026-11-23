@@ -1,5 +1,7 @@
 import XCTest
 import UIKit
+import ImageIO
+import UniformTypeIdentifiers
 @testable import ParkingReporter
 
 final class WorkflowReportBridgeTests: XCTestCase {
@@ -78,6 +80,35 @@ final class WorkflowReportBridgeTests: XCTestCase {
         for bad in [fields(text: ""), fields(subject: "label-not-code"), fields(address: ""), fields(x: 0)] {
             XCTAssertThrowsError(try review(source, fields: bad))
         }
+    }
+
+    func testNativeReviewAdmitsHEICWithoutChangingOriginalOrExportContract() throws {
+        let jpeg = try original()
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(jpeg.originalBytes() as CFData, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let bytes = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(bytes, UTType.heic.identifier as CFString, 1, nil) else {
+            throw XCTSkip("HEIC encoder unavailable on this runtime")
+        }
+        CGImageDestinationAddImage(destination, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        let retained = try PhotoEvidence(bytes: bytes as Data)
+        let prepared = try OutgoingEvidencePreparer.prepare(retained)
+        let native = try WorkflowReportReview(fields: fields(), original: retained,
+            prepared: prepared, unresolved: [], purpose: .nativeSend)
+        try native.require(native.approve())
+        XCTAssertEqual(native.original.originalBytes(), bytes as Data)
+        XCTAssertEqual(native.original.originalSHA256, WorkflowDigest.sha256(bytes as Data))
+        XCTAssertFalse(try prepared.jpegForSubmission(original: retained,
+            reviewedSHA256: prepared.outgoingSHA256).isEmpty)
+        XCTAssertThrowsError(try review(retained)) // generic runner still refuses HEIC
+        let parent = try directory()
+        XCTAssertThrowsError(try WorkflowReportExporter.write(review: native,
+            approval: native.approve(), parent: parent))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: parent.path), [])
+        let changed = try WorkflowReportReview(fields: fields(text: "נוסח שונה"), original: retained,
+            prepared: prepared, unresolved: [], purpose: .nativeSend)
+        XCTAssertThrowsError(try changed.require(native.approve()))
     }
 
     func testStaleApprovalFailsBeforeCreatingAnyExportDirectory() throws {

@@ -233,7 +233,7 @@ struct SettingsView: View {
                     NavigationLink(destination: PrivacyView(language: language)) {
                         Label(language.text("פרטיות", "Privacy"), systemImage: "lock.shield")
                     }
-                    Text(language.text("אין שליחת דיווחים בגרסה זו.", "Reports are not submitted in this version."))
+                    Text(Localizer.shared.string("firstrun.intro", language))
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }.navigationTitle(language.text("הגדרות", "Settings"))
@@ -245,7 +245,7 @@ struct PrivacyView: View {
     let language: ReviewLanguage
     var body: some View {
         ScrollView {
-            Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding()
+            Text(Localizer.shared.string("privacy.submission", language)).padding()
         }.navigationTitle(language.text("פרטיות", "Privacy")).navigationBarTitleDisplayMode(.inline)
     }
 }

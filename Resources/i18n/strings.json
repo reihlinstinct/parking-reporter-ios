@@ -1956,6 +1956,22 @@
       "ru": "Парковочная карта для инвалидов, символ инвалидной коляски",
       "am": "የአካል ጉዳተኞች ማቆሚያ ካርድ፣ የዊልቸር ምልክት",
       "fr": "Macaron de stationnement handicapé, fauteuil roulant"
+    },
+    "privacy.submission": {
+      "he": "זיהוי הטקסט נעשה במכשיר. רק לאחר בדיקה, אישור ואימות במכשיר, ה-JPEG המאושר, פרטי הדיווח ופרטי המדווח נשלחים לעירייה. פרטי הגישה ל-API משמשים לאימות מול העירייה. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.",
+      "en": "Text recognition runs on-device. Only after review, confirmation and device authentication are the approved JPEG, report and reporter details sent to the municipality. API credentials authenticate with the municipality. No analytics SDK. The profile uses a device-only Keychain key.",
+      "fr": "La reconnaissance du texte se fait sur l’appareil. Le JPEG approuvé, le signalement et les informations du signalant ne sont envoyés à la municipalité qu’après vérification, confirmation et authentification sur l’appareil. Les identifiants API servent à l’authentification auprès de la municipalité. Aucun SDK analytique. Le profil utilise une clé Keychain propre à cet appareil.",
+      "ar": "يتم التعرف على النص على الجهاز. تُرسل صورة JPEG المعتمدة وبيانات البلاغ والمُبلّغ إلى البلدية فقط بعد المراجعة والتأكيد والمصادقة على الجهاز. تُستخدم بيانات API للمصادقة لدى البلدية. لا توجد حزمة تحليلات. يُشفّر الملف الشخصي بمفتاح Keychain خاص بهذا الجهاز.",
+      "ru": "Распознавание текста выполняется на устройстве. Только после проверки, подтверждения и аутентификации на устройстве одобренный JPEG, обращение и данные заявителя отправляются в муниципалитет. Данные API используются для аутентификации в муниципалитете. Нет SDK аналитики. Профиль зашифрован ключом Keychain только для этого устройства.",
+      "am": "የጽሑፍ ማወቂያ በስልኩ ላይ ይሰራል። ከግምገማ፣ ማረጋገጫ እና በስልኩ ማንነት ማረጋገጥ በኋላ ብቻ የጸደቀው JPEG፣ ሪፖርቱ እና የሪፖርተሩ መረጃ ለከተማ አስተዳደር ይላካሉ። የAPI መግቢያ መረጃ ለከተማው ማረጋገጫ ይጠቅማል። የትንታኔ SDK የለም። ፕሮፋይሉ ለዚህ ስልክ ብቻ በሆነ የKeychain ቁልፍ ይመሰጠራል።"
+    },
+    "credentials.submission": {
+      "he": "נשמר רק בפרופיל המוצפן במכשיר. משמש לאימות מול העירייה רק בשליחה שאישרתם. לעולם לא נרשם בלוג.",
+      "en": "Stored only in the encrypted on-device profile. Used to authenticate with the municipality only for a send you confirm. Never logged.",
+      "fr": "Conservés uniquement dans le profil chiffré sur l’appareil. Utilisés pour l’authentification auprès de la municipalité uniquement pour un envoi que vous confirmez. Jamais journalisés.",
+      "ar": "تُحفظ فقط في الملف الشخصي المشفر على الجهاز. تُستخدم للمصادقة لدى البلدية فقط عند إرسال تؤكده. لا تُسجّل أبداً في السجلات.",
+      "ru": "Хранятся только в зашифрованном профиле на устройстве. Используются для аутентификации в муниципалитете только при подтверждённой вами отправке. Никогда не записываются в журналы.",
+      "am": "በስልኩ ላይ ባለው የተመሰጠረ ፕሮፋይል ብቻ ይቀመጣሉ። እርስዎ ላረጋገጡት መላክ ብቻ ከከተማ አስተዳደር ጋር ለማረጋገጥ ይጠቅማሉ። በሎግ አይመዘገቡም።"
     }
   }
 }

@@ -177,7 +177,7 @@ struct ContentView: View {
             } message: {
                 Text(language.text("זהו המיקום שבתמונה, לא מיקומכם הנוכחי. אפשר לדלג ולהזין את מיקום הדיווח בעצמכם.", "Location comes from the photo, not your current position. You can skip it and enter the report location yourself."))
             }
-            .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
+            .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(Localizer.shared.string("privacy.submission", language)).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
             .sheet(isPresented: $topicPicker) {
                 if let catalog = catalog {
                     CategoryPickerView(language: language, topics: catalog.subjects,
@@ -364,11 +364,11 @@ struct ContentView: View {
                             Button(language.text("יבוא אישור תיק", "Import case receipt")) { importReceipt = true }
                                 .frame(minHeight: 44).disabled(true).accessibilityIdentifier("workflow-import-receipt")
                         }
-                        Text(language.text("ההגשה עצמה מתבצעת רק במסלול הקיים והמאושר. האפליקציה לא שולחת דבר.", "Filing itself happens only through the existing approved route. The app sends nothing."))
+                        Text(Localizer.shared.string("firstrun.intro", language))
                             .font(.caption).foregroundColor(.secondary)
                     }
                     Button(language.text("צילום מחדש", "Retake photo")) { review = false }.frame(minHeight: 44)
-                    Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
+                    Text(Localizer.shared.string("firstrun.intro", language)).font(.caption).foregroundColor(Color(.secondaryLabel))
                 }.padding(16)
     }
     // Extracted from reviewPage: the Swift type-checker timed out on the
@@ -448,7 +448,7 @@ struct ContentView: View {
     private func prepareSend() {
         guard (SendController.route(hasMunicipalCredentials: profileCredentialsReady) != nil || workflowBroker != nil), !sending else { return }
         do {
-            let snapshot = try currentWorkflowReview()
+            let snapshot = try currentWorkflowReview(purpose: workflowBroker == nil ? .nativeSend : .genericExport)
             guard !snapshot.fields.streetCode.isEmpty,
                   reviewedOutgoingSHA256 == snapshot.prepared.outgoingSHA256 else {
                 throw WorkflowBridgeError.reviewRequired
@@ -482,7 +482,7 @@ struct ContentView: View {
         guard let snapshot = pendingSendReview, !sending else { return }
         pendingSendReview = nil
         do {
-            let current = try currentWorkflowReview()
+            let current = try currentWorkflowReview(purpose: .nativeSend)
             try current.require(snapshot.approve())
             guard reviewedOutgoingSHA256 == current.prepared.outgoingSHA256 else {
                 throw WorkflowBridgeError.reviewRequired
@@ -546,7 +546,7 @@ struct ContentView: View {
             status = language.text("הפרטים השתנו או שלא ניתן לייצא. בדקו שוב; שום דיווח לא נשלח.", "Details changed or export failed. Review again; no report was sent.")
         }
     }
-    private func currentWorkflowReview() throws -> WorkflowReportReview {
+    private func currentWorkflowReview(purpose: WorkflowReportReview.Purpose = .genericExport) throws -> WorkflowReportReview {
         guard let original = storedOriginal?.evidence, let prepared = preparedOutgoing,
               let subject = draft.municipalSubjectCode, let catalog = catalog,
               catalog.byCode(subject).count == 1, !templateNeedsReview,
@@ -565,7 +565,7 @@ struct ContentView: View {
             locationDescription: draft.location, coordinateX: coordinates.x, coordinateY: coordinates.y,
             plate: required ? draft.detectedPlate?.number : nil,
             plateClass: required ? draft.detectedPlate?.kind.rawValue : nil)
-        return try WorkflowReportReview(fields: fields, original: original, prepared: prepared, unresolved: [])
+        return try WorkflowReportReview(fields: fields, original: original, prepared: prepared, unresolved: [], purpose: purpose)
     }
     private func exportWorkflowReport(_ approval: WorkflowReportApproval) {
         do {

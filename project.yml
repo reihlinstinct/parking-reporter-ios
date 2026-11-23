@@ -11,9 +11,9 @@ settings:
     CODE_SIGNING_REQUIRED: NO
     PRODUCT_BUNDLE_IDENTIFIER: org.sidewalks.ParkingReporter
     GENERATE_INFOPLIST_FILE: YES
-    INFOPLIST_KEY_NSCameraUsageDescription: Take a photo for local review. Nothing is submitted.
-    INFOPLIST_KEY_NSFaceIDUsageDescription: Unlock to view or change reporter details. Nothing is submitted.
-    INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: One current-location read, only when you tap the button, to fill the report coordinates. Nothing is submitted.
+    INFOPLIST_KEY_NSCameraUsageDescription: Take a photo for review. Sending requires your confirmation and device authentication.
+    INFOPLIST_KEY_NSFaceIDUsageDescription: Unlock to view or change reporter details or confirm sending a report.
+    INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: One location read when you tap to fill report coordinates. Coordinates are sent only with a report you confirm.
     INFOPLIST_KEY_UILaunchScreen_Generation: YES
     INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
     TARGETED_DEVICE_FAMILY: '1'
