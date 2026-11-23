@@ -38,6 +38,8 @@ struct ContentView: View {
     @State private var workflowReview: WorkflowReportReview?
     @State private var workflowReportID = UUID().uuidString
     @State private var workflowExport: URL?
+    @State private var shareExport = false
+    @State private var importReceipt = false
     @State private var busy = false
     @State private var editing: Bool
     @State private var revision = UUID()
@@ -128,6 +130,27 @@ struct ContentView: View {
             .sheet(item: $workflowReview) { snapshot in
                 WorkflowReportReviewView(review: snapshot, categoryTitle: categoryValue, language: language,
                     approve: { approval in exportWorkflowReport(approval) }, cancel: { workflowReview = nil })
+            }
+            .sheet(isPresented: $shareExport) {
+                if let export = workflowExport,
+                   let items = try? WorkflowReceiptTransfer.shareItems(exportDirectory: export) {
+                    ActivityShareSheet(items: items)
+                }
+            }
+            .sheet(isPresented: $importReceipt) {
+                ReceiptClaimPicker { bytes in
+                    guard let bytes = bytes, let export = workflowExport else { return }
+                    do {
+                        let support = try FileManager.default.url(for: .applicationSupportDirectory,
+                            in: .userDomainMask, appropriateFor: nil, create: true)
+                        let receipt = try WorkflowReceiptTransfer.importClaim(bytes,
+                            exportDirectory: export,
+                            submissionsDirectory: support.appendingPathComponent("submissions", isDirectory: true))
+                        status = language.text("אישור התיק נקלט להיסטוריה: ", "Case receipt imported into history: ") + receipt.identifier
+                    } catch {
+                        status = language.text("אישור התיק לא תואם את החבילה או אינו מקובל. שום דבר לא סומן.", "The receipt does not match this package or is not accepted. Nothing was marked.")
+                    }
+                }
             }
             .sheet(isPresented: $showOutgoingReview) {
                 if let prepared = preparedOutgoing {
@@ -314,6 +337,16 @@ struct ContentView: View {
                         catch { status = language.text("יש להשלים ולבדוק קטגוריה, כתובת, נוסח ותמונה לפני ייצוא.", "Complete and review category, address, text and photo before export.") }
                     }.frame(minHeight: 44).disabled(busy || storedOriginal == nil)
                         .accessibilityIdentifier("workflow-review-export")
+                    if workflowExport != nil {
+                        HStack(spacing: 12) {
+                            Button(language.text("שיתוף החבילה למסלול ההגשה", "Share package to the filing route")) { shareExport = true }
+                                .frame(minHeight: 44).accessibilityIdentifier("workflow-share-export")
+                            Button(language.text("יבוא אישור תיק", "Import case receipt")) { importReceipt = true }
+                                .frame(minHeight: 44).accessibilityIdentifier("workflow-import-receipt")
+                        }
+                        Text(language.text("ההגשה עצמה מתבצעת רק במסלול הקיים והמאושר. האפליקציה לא שולחת דבר.", "Filing itself happens only through the existing approved route. The app sends nothing."))
+                            .font(.caption).foregroundColor(.secondary)
+                    }
                     Button(language.text("צילום מחדש", "Retake photo")) { review = false }.frame(minHeight: 44)
                     Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
                 }.padding(16)

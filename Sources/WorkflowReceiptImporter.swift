@@ -36,8 +36,58 @@ struct WorkflowReceiptImporter {
             manifestSHA256: review.manifestSHA256, originalSHA256: review.original.originalSHA256,
             outgoingSHA256: review.prepared.outgoingSHA256)
         let bytes = try source.readVerifiedPrimaryClaim(expected: expected)
+        return try finish(expected: expected, manifestData: review.manifestData,
+                          reportID: review.fields.reportID, runID: runID, bytes: bytes)
+    }
+
+    /// Post-restart path: rebuild the exact binding from the protected on-device
+    /// export directory instead of the in-memory review. The directory must still
+    /// hold the exact manifest/original/outgoing bytes; any drift refuses. Same
+    /// strict claim rules as the in-memory path.
+    func importCompleted(exportDirectory: URL, runID: String,
+                         source: WorkflowReceiptVerifying) throws -> ImportedWorkflowReceipt {
+        let manifestData = try Self.readBounded(exportDirectory.appendingPathComponent("trial.json"), limit: 65_537)
+        let manifest = try Self.strictJSON(manifestData)
+        guard case .object = manifest,
+              manifest.value("schemaVersion") == .int(1),
+              let report = manifest.value("report"), case .object = report,
+              let reportID = report.value("reportId")?.stringValue, !reportID.isEmpty,
+              let originals = manifest.value("originals"), case .array(let oEntries) = originals, oEntries.count == 1,
+              let originalPath = oEntries[0].value("path")?.stringValue,
+              let originalSHA = oEntries[0].value("sha256")?.stringValue,
+              let photos = report.value("photos"), case .array(let pEntries) = photos, pEntries.count == 1,
+              pEntries[0].value("path")?.stringValue == "photos/approved-1.jpg",
+              let outgoingSHA = pEntries[0].value("sha256")?.stringValue,
+              Self.safeRelative(originalPath) else { throw WorkflowBridgeError.invalidReceipt }
+        let originalBytes = try Self.readBounded(exportDirectory.appendingPathComponent(originalPath), limit: 67_108_864)
+        let outgoingBytes = try Self.readBounded(exportDirectory.appendingPathComponent("photos/approved-1.jpg"), limit: 67_108_864)
+        guard WorkflowDigest.sha256(originalBytes) == originalSHA,
+              WorkflowDigest.sha256(outgoingBytes) == outgoingSHA else { throw WorkflowBridgeError.invalidReceipt }
+        let expected = WorkflowReceiptExpectation(runID: runID, reportID: reportID,
+            manifestSHA256: WorkflowDigest.sha256(manifestData),
+            originalSHA256: originalSHA, outgoingSHA256: outgoingSHA)
+        let bytes = try source.readVerifiedPrimaryClaim(expected: expected)
+        return try finish(expected: expected, manifestData: manifestData,
+                          reportID: reportID, runID: runID, bytes: bytes)
+    }
+
+    private static func safeRelative(_ path: String) -> Bool {
+        !path.isEmpty && !path.hasPrefix("/") && !path.contains("..") && !path.contains("\\")
+    }
+    private static func readBounded(_ url: URL, limit: Int) throws -> Data {
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard values.isRegularFile == true, let size = values.fileSize, size > 0, size <= limit else {
+            throw WorkflowBridgeError.invalidReceipt
+        }
+        return try Data(contentsOf: url)
+    }
+
+    private func finish(expected: WorkflowReceiptExpectation, manifestData: Data,
+                        reportID: String, runID: String, bytes: Data) throws -> ImportedWorkflowReceipt {
+        guard runID.range(of: "^[1-9][0-9]{0,19}$", options: .regularExpression) != nil,
+              runID == expected.runID else { throw WorkflowBridgeError.invalidReceipt }
         let record = try Self.strictJSON(bytes)
-        let manifest = try Self.strictJSON(review.manifestData)
+        let manifest = try Self.strictJSON(manifestData)
         let required: Set<String> = ["schemaVersion", "manifest", "runId", "state", "noReplay", "photos",
                                       "case", "municipalCreateAccepted", "photosAttached"]
         guard case .object(let fields) = record,
@@ -81,7 +131,7 @@ struct WorkflowReceiptImporter {
         // Reuse the SAME report claim as direct submissions/deletion. Existing held,
         // uncertain or complete state is never overwritten by a late receipt import.
         return try FileSubmissionStateStore.withDeletionClaim(submissionsDir: submissionsDirectory,
-                                                               stableId: review.fields.reportID) { file in
+                                                               stableId: reportID) { file in
             let store = FileSubmissionStateStore(file: file)
             if let existing = try store.read() {
                 guard existing.value("route") == .string("github-vpn-approved-report"),
@@ -91,7 +141,7 @@ struct WorkflowReceiptImporter {
                       let previous = existing.value("workflow_record"), Self.same(previous, record) else {
                     throw WorkflowBridgeError.reconciliationRequired
                 }
-                return ImportedWorkflowReceipt(reportID: review.fields.reportID, identifier: identifier)
+                return ImportedWorkflowReceipt(reportID: reportID, identifier: identifier)
             }
             try FileManager.default.createDirectory(at: submissionsDirectory, withIntermediateDirectories: true,
                 attributes: [.protectionKey: FileProtectionType.complete, .posixPermissions: 0o700])
@@ -103,11 +153,11 @@ struct WorkflowReceiptImporter {
             try protected.setResourceValues(values)
             // This is import into local history, not permission to create or attach.
             try WorkflowProtectedFiles.publishCreateOnly(Data(PythonJson.dumps(state).utf8), at: file)
-            return ImportedWorkflowReceipt(reportID: review.fields.reportID, identifier: identifier)
+            return ImportedWorkflowReceipt(reportID: reportID, identifier: identifier)
         }
     }
 
-    private static func strictJSON(_ bytes: Data) throws -> PyValue {
+    static func strictJSON(_ bytes: Data) throws -> PyValue {
         guard !bytes.isEmpty, bytes.count <= 262_144,
               let text = String(data: bytes, encoding: .utf8) else { throw WorkflowBridgeError.invalidReceipt }
         // Bound nesting BEFORE the recursive existing parser sees external bytes.

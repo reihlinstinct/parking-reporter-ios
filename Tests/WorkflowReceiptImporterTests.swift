@@ -41,6 +41,50 @@ final class WorkflowReceiptImporterTests: XCTestCase {
         SyntheticSource(bytes: Data(PythonJson.dumps(record).utf8), expectedDigest: review.manifestSHA256)
     }
 
+
+    func testExportDirectoryReceiptImportSurvivesRestartAndBindsExactBytes() throws {
+        let review = try review(), root = try directory(), record = try record(review)
+        let export = try WorkflowReportExporter.write(review: review, approval: review.approve(), parent: root)
+        let claim = Data(PythonJson.dumps(record).utf8)
+        let submissions = root.appendingPathComponent("submissions", isDirectory: true)
+        let imported = try WorkflowReceiptTransfer.importClaim(claim, exportDirectory: export,
+                                                               submissionsDirectory: submissions)
+        XCTAssertEqual(imported.identifier, "synthetic-web-receipt")
+        let inventory = SentReportsLog(submissionsDir: submissions).scan()
+        XCTAssertEqual(inventory.entries.map { $0.identifier }, ["synthetic-web-receipt"])
+        // Idempotent reread from the same claim and export directory.
+        _ = try WorkflowReceiptTransfer.importClaim(claim, exportDirectory: export,
+                                                    submissionsDirectory: submissions)
+        XCTAssertEqual(SentReportsLog(submissionsDir: submissions).scan().entries.count, 1)
+    }
+
+    func testExportDirectoryReceiptImportRefusesDriftedExportAndForeignClaim() throws {
+        let review = try review(), root = try directory(), record = try record(review)
+        let export = try WorkflowReportExporter.write(review: review, approval: review.approve(), parent: root)
+        let claim = Data(PythonJson.dumps(record).utf8)
+        let submissions = root.appendingPathComponent("submissions", isDirectory: true)
+        // Export drift after approval: the outgoing JPEG changed on disk.
+        var drifted = try Data(contentsOf: export.appendingPathComponent("photos/approved-1.jpg"))
+        drifted[0] ^= 0x01
+        // Overwrite is a host simulation of disk drift only; the app never rewrites exports.
+        try drifted.write(to: export.appendingPathComponent("photos/approved-1.jpg"))
+        XCTAssertThrowsError(try WorkflowReceiptTransfer.importClaim(claim, exportDirectory: export,
+                                                                     submissionsDirectory: submissions))
+        XCTAssertTrue(SentReportsLog(submissionsDir: submissions).scan().entries.isEmpty)
+        // A foreign claim (different outgoing hash) refuses against an intact export.
+        let intact = try WorkflowReportExporter.write(review: review, approval: review.approve(), parent: root)
+        var foreign = record
+        if case .object(var fields) = foreign {
+            fields = fields.map { entry in
+                entry.0 == "photos" ? (entry.0, .array([.object([("sha256", .string(String(repeating: "0", count: 64))), ("state", .string("attached"))])])) : entry
+            }
+            foreign = .object(fields)
+        }
+        XCTAssertThrowsError(try WorkflowReceiptTransfer.importClaim(Data(PythonJson.dumps(foreign).utf8),
+            exportDirectory: intact, submissionsDirectory: submissions))
+        XCTAssertTrue(SentReportsLog(submissionsDir: submissions).scan().entries.isEmpty)
+    }
+
     func testAcceptedPrimaryClaimEntersActualHistoryWithExactWebFallbackAndNoReplayGrouping() throws {
         let review = try review(), root = try directory(), record = try record(review)
         let importer = WorkflowReceiptImporter(submissionsDirectory: root)

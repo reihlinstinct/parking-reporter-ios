@@ -817,6 +817,36 @@
       "ar": "تعذر التحقق مما تم إرساله بالفعل؛ العناصر الجاهزة للإرسال مخفية الآن.",
       "ru": "Не удалось проверить, что уже было отправлено; готовые к отправке элементы пока скрыты.",
       "am": "ቀድሞ የተላከውን ማረጋገጥ አልተቻለም፤ ለመላክ ዝግጁ የሆኑ ንጥረ ነገሮች ለጊዜው ተደብቀዋል።"
+    },
+    "Share package to the filing route": {
+      "fr": "Partager le paquet vers le circuit de dépôt",
+      "ar": "مشاركة الحزمة إلى مسار التقديم",
+      "ru": "Поделиться пакетом для существующего маршрута подачи",
+      "am": "ጥቅሉን ወደ አለባበሱ የማቅረቢያ መስመር ያጋሩ"
+    },
+    "Import case receipt": {
+      "fr": "Importer la confirmation du dossier",
+      "ar": "استيراد تأكيد الملف",
+      "ru": "Импортировать подтверждение обращения",
+      "am": "የጉዳይ ደረሰኝ አስገባ"
+    },
+    "Case receipt imported into history: ": {
+      "fr": "Confirmation du dossier importée dans l'historique : ",
+      "ar": "تم استيراد تأكيد الملف إلى السجل: ",
+      "ru": "Подтверждение обращения импортировано в историю: ",
+      "am": "የጉዳይ ደረሰኝ ወደ ታሪክ ገብቷል: "
+    },
+    "The receipt does not match this package or is not accepted. Nothing was marked.": {
+      "fr": "La confirmation ne correspond pas à ce paquet ou n'est pas acceptée. Rien n'a été marqué.",
+      "ar": "التأكيد لا يطابق هذه الحزمة أو غير مقبول. لم يتم تعليم أي شيء.",
+      "ru": "Подтверждение не соответствует этому пакету или не принято. Ничего не отмечено.",
+      "am": "ደረሰኙ ከዚህ ጥቅል ጋር አይመሳሰልም ወይም አልተቀበለም። ምንም አልተመለከተም።"
+    },
+    "Filing itself happens only through the existing approved route. The app sends nothing.": {
+      "fr": "Le dépôt lui-même passe uniquement par le circuit existant et approuvé. L'application n'envoie rien.",
+      "ar": "يحدث التقديم نفسه فقط عبر المسار الحالي المعتمد. التطبيق لا يرسل شيئًا.",
+      "ru": "Сама подача происходит только через существующий одобренный маршрут. Приложение ничего не отправляет.",
+      "am": "ማቅረብ ራሱ በአለባበሱ በጸደቀው መስመር ብቻ ነው። መተግበሪያው ምንም አይልክም።"
     }
   }
 }
