@@ -1,0 +1,117 @@
+import XCTest
+import UIKit
+@testable import ParkingReporter
+
+final class WorkflowReceiptImporterTests: XCTestCase {
+    private struct SyntheticSource: WorkflowReceiptVerifying {
+        let bytes: Data
+        let expectedDigest: String
+        var refuse = false
+        func readVerifiedPrimaryClaim(expected: WorkflowReceiptExpectation) throws -> Data {
+            guard !refuse, expected.manifestSHA256 == expectedDigest else { throw WorkflowBridgeError.unavailable }
+            return bytes
+        }
+    }
+    private func directory() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        return dir
+    }
+    private func review() throws -> WorkflowReportReview {
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 30), format: format).image { context in
+            UIColor.blue.setFill(); context.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
+        }
+        let original = try PhotoEvidence(bytes: PhotoEvidenceImage.cameraBytes(image, metadata: [:]))
+        let fields = WorkflowReportFields(reportID: "synthetic-report", text: "דיווח סינתטי בלבד", subjectCode: "9000",
+            streetCode: "", streetName: "", houseNumber: "", locationDescription: "מיקום סינתטי",
+            coordinateX: 220_000, coordinateY: 630_000, plate: nil, plateClass: nil)
+        return try WorkflowReportReview(fields: fields, original: original,
+            prepared: OutgoingEvidencePreparer.prepare(original), unresolved: [])
+    }
+    private func record(_ review: WorkflowReportReview) throws -> PyValue {
+        .object([("schemaVersion", .int(1)), ("manifest", try PythonJson.loadBytes(Array(review.manifestData))),
+            ("runId", .string("7")), ("state", .string("complete")), ("noReplay", .bool(true)),
+            ("municipalCreateAccepted", .bool(true)), ("photosAttached", .bool(true)),
+            ("photos", .array([.object([("sha256", .string(review.prepared.outgoingSHA256)), ("state", .string("attached"))])])),
+            ("case", .object([("CaseIdInCRM", .string("0")), ("WebCaseIdInCRM", .string("synthetic-web-receipt"))]))])
+    }
+    private func source(_ record: PyValue, review: WorkflowReportReview) -> SyntheticSource {
+        SyntheticSource(bytes: Data(PythonJson.dumps(record).utf8), expectedDigest: review.manifestSHA256)
+    }
+
+    func testAcceptedPrimaryClaimEntersActualHistoryWithExactWebFallbackAndNoReplayGrouping() throws {
+        let review = try review(), root = try directory(), record = try record(review)
+        let importer = WorkflowReceiptImporter(submissionsDirectory: root)
+        let imported = try importer.importCompleted(review: review, runID: "7", source: source(record, review: review))
+        XCTAssertEqual(imported.identifier, "synthetic-web-receipt")
+        let inventory = SentReportsLog(submissionsDir: root).scan()
+        XCTAssertFalse(inventory.incomplete)
+        XCTAssertEqual(inventory.entries.map { $0.identifier }, ["synthetic-web-receipt"])
+        XCTAssertEqual(inventory.entries.map { $0.stableId }, [review.fields.reportID])
+        let pending = [LedgerRecord(stableId: review.fields.reportID, draftJson: "", reviewedDigest: review.manifestSHA256)]
+        XCTAssertTrue(readyReports(pending, sentStableIds: Set(inventory.entries.map { $0.stableId }),
+                                   sentInventoryComplete: !inventory.incomplete).isEmpty)
+        // Idempotent receipt reread does not create a second row or alter case identity.
+        _ = try importer.importCompleted(review: review, runID: "7", source: source(record, review: review))
+        XCTAssertEqual(SentReportsLog(submissionsDir: root).scan().entries.count, 1)
+    }
+
+    func testAcceptedNumericCaseNumberIsPreservedRatherThanDerived() throws {
+        let review = try review(), root = try directory()
+        let record = try record(review).setting("case", .object([
+            ("CaseIdInCRM", .string("synthetic-crm")), ("WebCaseIdInCRM", .string("synthetic-web")),
+            ("CaseNumberInCRM", .string("synthetic-returned-number"))]))
+        let result = try WorkflowReceiptImporter(submissionsDirectory: root)
+            .importCompleted(review: review, runID: "7", source: source(record, review: review))
+        XCTAssertEqual(result.identifier, "synthetic-returned-number")
+    }
+
+    func testPartialUnknownOrMismatchedRecordsNeverBecomeCompleteHistory() throws {
+        let review = try review(), good = try record(review)
+        let variants = [good.setting("state", .string("creating")), good.setting("state", .string("attaching")),
+            good.setting("photosAttached", .bool(false)), good.setting("noReplay", .bool(false)),
+            good.setting("municipalCreateAccepted", .bool(false)), good.setting("runId", .string("8")),
+            good.setting("schemaVersion", .bool(true)),
+            good.setting("photos", .array([.object([("sha256", .string(String(repeating: "a", count: 64))), ("state", .string("attached"))])])),
+            good.setting("manifest", good.value("manifest")!.setting("report", good.value("manifest")!.value("report")!.setting("text", .string("changed"))))]
+        for invalid in variants {
+            let root = try directory()
+            XCTAssertThrowsError(try WorkflowReceiptImporter(submissionsDirectory: root)
+                .importCompleted(review: review, runID: "7", source: source(invalid, review: review)))
+            XCTAssertTrue(SentReportsLog(submissionsDir: root).scan().entries.isEmpty)
+        }
+    }
+
+    func testDuplicateNestedKeysAndExcessiveNestingAreRejectedBeforeHistoryWrite() throws {
+        let review = try review(), root = try directory(), good = try record(review)
+        let duplicate = good.setting("case", .object([("CaseIdInCRM", .string("synthetic")),
+            ("WebCaseIdInCRM", .string("one")), ("WebCaseIdInCRM", .string("two"))]))
+        let importer = WorkflowReceiptImporter(submissionsDirectory: root)
+        XCTAssertThrowsError(try importer.importCompleted(review: review, runID: "7", source: source(duplicate, review: review)))
+        let nested = Data((String(repeating: "[", count: 40) + "0" + String(repeating: "]", count: 40)).utf8)
+        XCTAssertThrowsError(try importer.importCompleted(review: review, runID: "7",
+            source: SyntheticSource(bytes: nested, expectedDigest: review.manifestSHA256)))
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
+    }
+
+    func testExistingUncertainStateIsNeverOverwrittenByLateReceipt() throws {
+        let review = try review(), root = try directory(), record = try record(review)
+        let file = root.appendingPathComponent(review.fields.reportID + ".json")
+        let before = Data("{\"version\":1,\"status\":\"creating\"}".utf8)
+        try before.write(to: file)
+        XCTAssertThrowsError(try WorkflowReceiptImporter(submissionsDirectory: root)
+            .importCompleted(review: review, runID: "7", source: source(record, review: review)))
+        XCTAssertEqual(try Data(contentsOf: file), before)
+        XCTAssertTrue(SentReportsLog(submissionsDir: root).scan().incomplete)
+    }
+
+    func testUnavailablePrivateVerifierCannotBeReplacedWithSuccessMarker() throws {
+        let review = try review(), root = try directory(), record = try record(review)
+        var refused = source(record, review: review); refused.refuse = true
+        XCTAssertThrowsError(try WorkflowReceiptImporter(submissionsDirectory: root)
+            .importCompleted(review: review, runID: "7", source: refused))
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
+    }
+}
