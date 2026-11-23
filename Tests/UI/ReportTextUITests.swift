@@ -27,9 +27,26 @@ final class ReportTextUITests: XCTestCase {
     func testChoosingASubjectFillsTheTemplateText() {
         let app = launch(["--preview-en"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
-        app.buttons["open-topic-picker"].tap()
+        let opener = app.buttons["open-topic-picker"]
+        XCTAssertTrue(opener.waitForExistence(timeout: 10))
+        opener.tap()
+        // Do not depend on a previous test's recents or a virtualized blank
+        // list row. Open the real picker and filter the intended category.
+        let search = app.textFields["picker-search-input"]
+        guard search.waitForExistence(timeout: 10) else {
+            let snapshot = XCTAttachment(string: app.debugDescription)
+            snapshot.name = "report-text-picker-not-open"
+            snapshot.lifetime = .keepAlways
+            add(snapshot)
+            XCTFail("Category picker must open before choosing a subject")
+            return
+        }
+        search.tap(); search.typeText("מדרכה")
         let row = app.buttons["picker-row-1145"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        guard row.waitForExistence(timeout: 10) else {
+            XCTFail("Filtered sidewalk category must be visible")
+            return
+        }
         row.tap()
         let editor = app.textViews["report-text-editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
