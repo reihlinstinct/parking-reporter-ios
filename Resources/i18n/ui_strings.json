@@ -516,6 +516,72 @@
       "ar": "الإرسال غير متاح: بيانات اعتماد API البلدية ناقصة: ",
       "ru": "Отправка недоступна: отсутствуют учётные данные муниципального API: ",
       "am": "መላክ አይችልም: የከተማ API ምስክርነቶች ይጎድላሉ: "
+    },
+    "Passport mode (no Israeli ID)": {
+      "fr": "Mode passeport (sans carte d'identité israélienne)",
+      "ar": "وضع جواز السفر (بدون هوية إسرائيلية)",
+      "ru": "Режим паспорта (без израильского удостоверения)",
+      "am": "የፓስፖርት ሁነታ (የእስራኤል መታወቂያ የለም)"
+    },
+    "Passport number": {
+      "fr": "Numéro de passeport",
+      "ar": "رقم جواز السفر",
+      "ru": "Номер паспорта",
+      "am": "የፓስፖርት ቁጥር"
+    },
+    "Invalid passport number": {
+      "fr": "Numéro de passeport invalide",
+      "ar": "رقم جواز سفر غير صالح",
+      "ru": "Недопустимый номер паспорта",
+      "am": "ልክ ያልሆነ የፓስፖርት ቁጥር"
+    },
+    "Passport number is required in passport mode": {
+      "fr": "Le numéro de passeport est requis en mode passeport",
+      "ar": "رقم جواز السفر مطلوب في وضع جواز السفر",
+      "ru": "В режиме паспорта требуется номер паспорта",
+      "am": "በፓስፖርት ሁነታ የፓስፖርት ቁጥር ያስፈልጋል"
+    },
+    "International number: the report will state it explicitly.": {
+      "fr": "Numéro international : le rapport l'indiquera explicitement.",
+      "ar": "رقم دولي: سيذكره البلاغ صراحةً.",
+      "ru": "Международный номер: в отчёте он будет указан явно.",
+      "am": "አለምአቀፍ ቁጥር: ሪፖርቱ በግልጽ ይጠቁመዋል።"
+    },
+    "Delete saved passport": {
+      "fr": "Supprimer le passeport enregistré",
+      "ar": "حذف جواز السفر المحفوظ",
+      "ru": "Удалить сохранённый паспорт",
+      "am": "የተቀመጠውን ፓስፖርት ሰርዝ"
+    },
+    "Delete the saved passport? The Israeli ID and the rest of the profile stay saved.": {
+      "fr": "Supprimer le passeport enregistré ? La carte d'identité israélienne et le reste du profil restent enregistrés.",
+      "ar": "حذف جواز السفر المحفوظ؟ تبقى الهوية الإسرائيلية وباقي الملف الشخصي محفوظين.",
+      "ru": "Удалить сохранённый паспорт? Израильское удостоверение и остальной профиль остаются сохранёнными.",
+      "am": "የተቀመጠውን ፓስፖርት ይሰርዙ? የእስራኤል መታወቂያ እና የተቀሩት የመገለጫ ክፍሎች ቀጥለው ይቆያሉ።"
+    },
+    "Passport deleted.": {
+      "fr": "Passeport supprimé.",
+      "ar": "تم حذف جواز السفر.",
+      "ru": "Паспорт удалён.",
+      "am": "ፓስፖርት ተሰርዟል።"
+    },
+    "Could not delete the passport.": {
+      "fr": "Impossible de supprimer le passeport.",
+      "ar": "تعذر حذف جواز السفر.",
+      "ru": "Не удалось удалить паспорт.",
+      "am": "ፓስፖርቱን መሰረዝ አልተቻለም።"
+    },
+    "Unlock to delete the saved passport": {
+      "fr": "Déverrouillez pour supprimer le passeport enregistré",
+      "ar": "افتح القفل لحذف جواز السفر المحفوظ",
+      "ru": "Разблокируйте, чтобы удалить сохранённый паспорт",
+      "am": "የተቀመጠውን ፓስፖርት ለመሰረዝ ይክፈቱ"
+    },
+    "Cancel": {
+      "fr": "Annuler",
+      "ar": "إلغاء",
+      "ru": "Отмена",
+      "am": "ሰርዝ"
     }
   }
 }

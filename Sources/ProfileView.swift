@@ -21,6 +21,10 @@ struct ProfileView: View {
     /// Injected with the same isolation as `store`: a preview wiring must never
     /// write the production missing-field record (issue #92 review).
     let missingStore: MissingCredentialStore
+    /// The stored passport (issue #93): the field itself is never pre-filled, but the
+    /// baseline is needed for effective validation and for explicit deletion.
+    @State private var storedPassportNumber = ""
+    @State private var confirmPassportDelete = false
     /// Starts locked: the saved profile is only shown after a fresh authentication.
     @State private var locked = true
 
@@ -46,10 +50,27 @@ struct ProfileView: View {
                     gate: AuthenticationGate(provider: PreviewDeviceAuthentication()))
     }
 
+    private var effectivePassport: String {
+        profile.passportNumber.isEmpty ? storedPassportNumber : profile.passportNumber
+    }
     private var profileValid: Bool {
-        ReporterValidation.validName(profile.first) && ReporterValidation.validName(profile.last)
-            && ReporterValidation.validPhone(profile.phone) && ReporterValidation.validID(profile.identifier)
+        let identityValid = profile.passportMode
+            ? PassportSupport.validPassport(effectivePassport)
+            : ReporterValidation.validID(profile.identifier)
+        return ReporterValidation.validName(profile.first) && ReporterValidation.validName(profile.last)
+            && ReporterValidation.validPhone(profile.phone) && identityValid
             && ReporterValidation.validEmail(profile.email)
+    }
+    private var passportInvalid: Bool {
+        !profile.passportNumber.isEmpty && !PassportSupport.validPassport(profile.passportNumber)
+    }
+    private var passportMissing: Bool {
+        profile.passportMode && effectivePassport.isEmpty
+    }
+    private var phoneIsInternational: Bool {
+        !profile.phone.isEmpty
+            && !PassportSupport.isIsraeliPhone(ReporterValidation.canonicalPhone(profile.phone))
+            && ReporterValidation.validPhone(profile.phone)
     }
     private var noLockNote: String {
         language.text("במכשיר אין קוד גישה. הגדירו קוד גישה בהגדרות ה-iPhone כדי להגן על פרטי המדווח.",
@@ -72,9 +93,20 @@ struct ProfileView: View {
                     TextField(language.text("שם פרטי", "First name"), text: $profile.first).disableAutocorrection(true).textContentType(nil)
                     TextField(language.text("שם משפחה", "Last name"), text: $profile.last).disableAutocorrection(true).textContentType(nil)
                     TextField(language.text("טלפון", "Phone"), text: $profile.phone).disableAutocorrection(true).textContentType(nil).keyboardType(.phonePad)
-                    SecureField(language.text("תעודת זהות", "ID"), text: $profile.identifier).disableAutocorrection(true).textContentType(nil).keyboardType(.numberPad)
+                    Toggle(language.text("מצב דרכון (ללא תעודת זהות)", "Passport mode (no Israeli ID)"), isOn: $profile.passportMode)
+                    if profile.passportMode {
+                        SecureField(language.text("מספר דרכון", "Passport number"), text: $profile.passportNumber).disableAutocorrection(true).textContentType(nil)
+                        if passportInvalid { Text(language.text("מספר דרכון לא תקין", "Invalid passport number")).font(.footnote).foregroundColor(.red) }
+                        else if passportMissing { Text(language.text("נדרש מספר דרכון במצב דרכון", "Passport number is required in passport mode")).font(.footnote).foregroundColor(.secondary) }
+                    } else {
+                        SecureField(language.text("תעודת זהות", "ID"), text: $profile.identifier).disableAutocorrection(true).textContentType(nil).keyboardType(.numberPad)
+                    }
                     TextField(language.text("דוא״ל", "Email"), text: $profile.email).disableAutocorrection(true).textContentType(nil).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                    if phoneIsInternational { Text(language.text("מספר בינלאומי: הדיווח יציין אותו במפורש.", "International number: the report will state it explicitly.")).font(.footnote).foregroundColor(.secondary) }
                     Button(language.text("שמירה במכשיר", "Save locally")) { save() }.disabled(!canSave || !profileValid)
+                    if !storedPassportNumber.isEmpty {
+                        Button(language.text("מחיקת הדרכון השמור", "Delete saved passport"), role: .destructive) { confirmPassportDelete = true }
+                    }
                     Button(language.text("מחיקת הפרופיל", "Delete local profile"), role: .destructive) { deleteProfile() }
                     if !profileValid && canSave { Text(language.text("יש להשלים שם, טלפון נייד או מספר בינלאומי, ותעודת זהות תקינה כדי לשמור.", "Enter a name, a mobile or international phone number and a valid ID to save.")).font(.footnote).foregroundColor(.secondary) }
                 }
@@ -95,6 +127,12 @@ struct ProfileView: View {
             if !status.isEmpty { Section { Text(status) } }
         }
         .navigationTitle(language.text("הגדרות", "Settings")).navigationBarTitleDisplayMode(.inline)
+        .alert(language.text("מחיקת הדרכון השמור", "Delete saved passport"), isPresented: $confirmPassportDelete) {
+            Button(language.text("מחיקת הדרכון השמור", "Delete saved passport"), role: .destructive) { deleteSavedPassport() }
+            Button(language.text("ביטול", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(language.text("למחוק את הדרכון השמור? תעודת הזהות ושאר הפרופיל נשארים.", "Delete the saved passport? The Israeli ID and the rest of the profile stay saved."))
+        }
         .onAppear { if locked { unlock() } }
         .onDisappear {
             // Leaving this route retires any pending callback, the same way a tab
@@ -142,6 +180,8 @@ struct ProfileView: View {
                 profile.municipalSubscriptionKey = ""
                 profile.municipalUsername = ""
                 profile.municipalPassword = ""
+                profile.passportNumber = ""
+                storedPassportNumber = loaded.passportNumber
                 missingCredentials = loaded.missingMunicipalFields()
                 touchedMunicipal = []
                 canSave = true
@@ -165,8 +205,11 @@ struct ProfileView: View {
                 profile.municipalSubscriptionKey = ""
                 profile.municipalUsername = ""
                 profile.municipalPassword = ""
+                profile.passportNumber = ""
                 touchedMunicipal = []
-                missingCredentials = (try? store.load().missingMunicipalFields()) ?? []
+                let reloaded = try? store.load()
+                missingCredentials = reloaded?.missingMunicipalFields() ?? []
+                storedPassportNumber = reloaded?.passportNumber ?? ""
                 status = language.text("נשמר במכשיר.", "Saved on this device.")
             } catch {
                 status = language.text("השמירה נכשלה. שום פרט לא נשלח.", "Could not save. No profile was sent.")
@@ -184,10 +227,34 @@ struct ProfileView: View {
                 profile = ReporterProfile()
                 touchedMunicipal = []
                 missingCredentials = []
+                storedPassportNumber = ""
                 canSave = true
                 status = language.text("נמחק.", "Deleted.")
             } catch {
                 status = language.text("מחיקת הפרופיל נכשלה.", "Could not delete the profile.")
+            }
+        }
+        if !started { status = noLockNote }
+    }
+
+    /// Explicit, confirmed, authenticated passport deletion (issue #93): writes the
+    /// stored profile without the passport directly - never through the blank-keeping
+    /// merge, so deletion can never be confused with an untouched field. The Israeli
+    /// ID and the rest of the profile stay saved.
+    private func deleteSavedPassport() {
+        let started = gate.require(.deletePassport,
+                                   reason: language.text("בטלו נעילה כדי למחוק את הדרכון השמור", "Unlock to delete the saved passport")) {
+            do {
+                var stored = try store.load()
+                stored.passportNumber = ""
+                stored.passportMode = false
+                try store.save(stored)
+                profile.passportNumber = ""
+                profile.passportMode = false
+                storedPassportNumber = ""
+                status = language.text("הדרכון נמחק.", "Passport deleted.")
+            } catch {
+                status = language.text("מחיקת הדרכון נכשלה.", "Could not delete the passport.")
             }
         }
         if !started { status = noLockNote }
@@ -200,6 +267,7 @@ struct ProfileView: View {
         profile = ReporterProfile()
         touchedMunicipal = []
         missingCredentials = []
+        storedPassportNumber = ""
         canSave = false
         locked = true
         status = unlockedOnReturn
