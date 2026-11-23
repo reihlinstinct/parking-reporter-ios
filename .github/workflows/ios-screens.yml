@@ -144,8 +144,29 @@ jobs:
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100
           xcodebuild -project ParkingReporter.xcodeproj -scheme ParkingReporter -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build-for-testing
           mkdir -p build/demo; echo "iOS $RTVER" > build/demo/ios-version.txt
+          # The app icon is an obviously artificial, non-personal image. Import
+          # it through the real system library picker, never a review-state bypass.
+          xcrun simctl addmedia "$UDID" Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+          # Xcode's UI-test runner receives its own explicit environment. Other
+          # suites skip this demo, which requires this single seeded library.
+          python3 - <<'PY'
+          import glob, plistlib
+          paths = glob.glob('build/Build/Products/*.xctestrun')
+          assert len(paths) == 1, paths
+          path = paths[0]
+          with open(path, 'rb') as f: data = plistlib.load(f)
+          def visit(value):
+              if isinstance(value, dict):
+                  if 'TestBundlePath' in value:
+                      value.setdefault('EnvironmentVariables', {})['RUN_CONTINUOUS_DEMO'] = '1'
+                  for child in value.values(): visit(child)
+              elif isinstance(value, list):
+                  for child in value: visit(child)
+          visit(data)
+          with open(path, 'wb') as f: plistlib.dump(data, f)
+          PY
           # One uninterrupted recording of real in-app browsing (no per-state
-          # relaunches): ContinuousFlowDemoUITests drives onboarding -> seeded review ->
+          # relaunches): ContinuousFlowDemoUITests drives onboarding -> library import -> review ->
           # picker -> history -> settings -> privacy in a single session while the
           # simulator screen is recorded. Same recorder discipline as the screens job.
           xcrun simctl io "$UDID" recordVideo build/demo/continuous-he.mov 2>build/demo/recorder.log & REC=$!
@@ -178,7 +199,7 @@ jobs:
             cat build/demo/recorder.log
             exit 1
           fi
-          xcodebuild -project ParkingReporter.xcodeproj -scheme ParkingReporter -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building -parallel-testing-enabled NO -only-testing:ParkingReporterUITests/ContinuousFlowDemoUITests
+          xcodebuild -xctestrun "$(find build/Build/Products -maxdepth 1 -name '*.xctestrun' -print -quit)" -destination "platform=iOS Simulator,id=$UDID" test-without-building -parallel-testing-enabled NO -only-testing:ParkingReporterUITests/ContinuousFlowDemoUITests
           finalize
           trap - EXIT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
