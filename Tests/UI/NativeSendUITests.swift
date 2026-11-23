@@ -68,7 +68,10 @@ final class NativeSendUITests: XCTestCase {
         let accepted = XCTAttachment(screenshot: app.screenshot())
         accepted.name = "native-send-local-mock-authoritative-response"; accepted.lifetime = .keepAlways; add(accepted)
         app.tabBars.buttons["הדיווחים שלי"].tap()
-        XCTAssertTrue(app.staticTexts[identifier].waitForExistence(timeout: 15))
+        let savedReceipt = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label == %@", "history-identifier-", identifier)).firstMatch
+        XCTAssertTrue(savedReceipt.waitForExistence(timeout: 15))
+        XCTAssertEqual(savedReceipt.label, identifier)
         let history = XCTAttachment(screenshot: app.screenshot())
         history.name = "native-send-same-receipt-real-history"; history.lifetime = .keepAlways; add(history)
     }
