@@ -107,7 +107,7 @@ struct ContentView: View {
                 Text(language.text("זהו המיקום שבתמונה, לא מיקומכם הנוכחי. אפשר לדלג ולהזין את מיקום הדיווח בעצמכם.", "Location comes from the photo, not your current position. You can skip it and enter the report location yourself."))
             }
             .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
-.sheet(isPresented: $topicPicker) {
+            .sheet(isPresented: $topicPicker) {
                 if let catalog = catalog {
                     CategoryPickerView(language: language, topics: catalog.subjects,
                                        selectedCode: draft.municipalSubjectCode, recentCodes: recents.recents(),
@@ -118,7 +118,7 @@ struct ContentView: View {
                     CategoryPickerUnavailableView(language: language, dismiss: { topicPicker = false })
                 }
             }
-.sheet(isPresented: $addressEditor) {
+            .sheet(isPresented: $addressEditor) {
                 AddressEditorView(language: language, photoLatitude: nil, photoLongitude: nil,
                                   capturedAtIso: reportTime.isEmpty ? nil : reportTime,
                                   addressDataAvailable: addressRepository != nil,
@@ -438,7 +438,7 @@ struct ContentView: View {
                 let previous = storedOriginal
                 storedOriginal = photo; previewEvidence = nil; image = preview
                 plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
-                status = ""; category = .unknown; draft = CategoryReviewDraft(); location = ""
+                status = ""; category = .unknown; draft = CategoryReviewDraft(); location = ""; subjectLabel = ""; subjectPath = ""
                 reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
                 subjectLabel = ""; subjectPath = ""; templateState = TemplateSession.State()
                 templateNeedsReview = false; userEditedDescription = false

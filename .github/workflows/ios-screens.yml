@@ -45,6 +45,44 @@ jobs:
           APP=build/Build/Products/Debug-iphonesimulator/ParkingReporter.app
           xcrun simctl install "$UDID" "$APP"
           mkdir -p build/screens; echo "iOS $RTVER" > build/screens/ios-version.txt
+          # Record the same synthetic pass as a real .mov (transitions/animations, not
+          # stitched stills). The recorder's stderr is captured for forensics; the
+          # expected SIGINT stop is classified separately from real recorder failures,
+          # and the finalized MOV is validated before this step may succeed.
+          xcrun simctl io "$UDID" recordVideo build/screens/app-pass.mov 2>build/screens/recorder.log & REC=$!
+          finalize() {
+            kill -INT "$REC" 2>/dev/null || true
+            RC=0; wait "$REC" 2>/dev/null || RC=$?
+            echo "recorder wait status: $RC"
+            # 0 = clean exit after SIGINT, 130 = 128+SIGINT signal exit: both are
+            # the expected stop path. Anything else is a real recorder failure.
+            if [ "$RC" != 0 ] && [ "$RC" != 130 ]; then
+              echo "::error::recorder exited with unexpected status $RC"
+              cat build/screens/recorder.log
+              return 1
+            fi
+            if [ ! -f build/screens/app-pass.mov ]; then
+              echo "::error::recorder produced no MOV"
+              cat build/screens/recorder.log
+              return 1
+            fi
+            SIZE=$(stat -f%z build/screens/app-pass.mov)
+            if [ "$SIZE" -lt 100000 ]; then
+              echo "::error::MOV implausibly small ($SIZE bytes) - recording failed"
+              cat build/screens/recorder.log
+              return 1
+            fi
+            echo "recording finalized: $SIZE bytes"
+          }
+          trap 'finalize' EXIT
+          # Readiness: a recorder that dies at start must fail loudly here, not
+          # after the whole pass ran unrecorded.
+          sleep 2
+          if ! kill -0 "$REC" 2>/dev/null; then
+            echo "::error::recorder failed to start"
+            cat build/screens/recorder.log
+            exit 1
+          fi
           for LANG in he en; do
             for STATE in capture confident history settings onboarding; do
               FLAG=""
@@ -58,6 +96,8 @@ jobs:
               xcrun simctl io "$UDID" screenshot "build/screens/$LANG-$STATE.png"
             done
           done
+          finalize
+          trap - EXIT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

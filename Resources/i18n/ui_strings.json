@@ -457,6 +457,162 @@
       "ru": "Каталог тем недоступен",
       "am": "የርዕሰ ጉዳይ ካታሎግ አይገኝም"
     },
+    "No passcode is set on this device. Set one in iPhone Settings to protect reporter details.": {
+      "fr": "Aucun code n'est défini sur cet appareil. Définissez-en un dans les Réglages de l'iPhone pour protéger les informations du déclarant.",
+      "ar": "لا يوجد رمز مرور على هذا الجهاز. عيّن رمزًا في إعدادات iPhone لحماية بيانات المُبلِّغ.",
+      "ru": "На этом устройстве не задан код-пароль. Задайте его в настройках iPhone, чтобы защитить данные заявителя.",
+      "am": "በዚህ መሣሪያ ላይ ምንም የይለፍ ኮድ አልተቀመጠም። የሪፖርተር ዝርዝሮችን ለመጠበቅ በiPhone ቅንብሮች ውስጥ አንዱን ያዘጋጁ።"
+    },
+    "Reporter details are locked": {
+      "fr": "Les informations du déclarant sont verrouillées",
+      "ar": "بيانات المُبلِّغ مقفلة",
+      "ru": "Данные заявителя заблокированы",
+      "am": "የሪፖርተር ዝርዝሮች ተቆልፈዋል"
+    },
+    "Unlock": {
+      "fr": "Déverrouiller",
+      "ar": "فتح القفل",
+      "ru": "Разблокировать",
+      "am": "ክፈት"
+    },
+    "Authentication was cancelled or failed. Nothing changed.": {
+      "fr": "L'authentification a été annulée ou a échoué. Rien n'a changé.",
+      "ar": "تم إلغاء المصادقة أو فشلت. لم يتغير شيء.",
+      "ru": "Аутентификация отменена или не удалась. Ничего не изменилось.",
+      "am": "ማረጋገጥ ተሰርዟል ወይም አልተሳካም። ምንም ነገር አልተቀየረም።"
+    },
+    "Unlock to open reporter details": {
+      "fr": "Déverrouillez pour ouvrir les informations du déclarant",
+      "ar": "افتح القفل لعرض بيانات المُبلِّغ",
+      "ru": "Разблокируйте, чтобы открыть данные заявителя",
+      "am": "የሪፖርተር ዝርዝሮችን ለመክፈት ይክፈቱ"
+    },
+    "Unlock to save reporter details": {
+      "fr": "Déverrouillez pour enregistrer les informations du déclarant",
+      "ar": "افتح القفل لحفظ بيانات المُبلِّغ",
+      "ru": "Разблокируйте, чтобы сохранить данные заявителя",
+      "am": "የሪፖርተር ዝርዝሮችን ለማስቀመጥ ይክፈቱ"
+    },
+    "Unlock to delete the profile": {
+      "fr": "Déverrouillez pour supprimer le profil",
+      "ar": "افتح القفل لحذف الملف الشخصي",
+      "ru": "Разблокируйте, чтобы удалить профиль",
+      "am": "መገለጫውን ለመሰረዝ ይክፈቱ"
+    },
+    "Details were cleared when the app went to the background. Unlock to load them again.": {
+      "fr": "Les informations ont été effacées lorsque l'app est passée en arrière-plan. Déverrouillez pour les recharger.",
+      "ar": "تم مسح البيانات عندما انتقل التطبيق إلى الخلفية. افتح القفل لتحميلها مرة أخرى.",
+      "ru": "Данные были очищены при переходе приложения в фоновый режим. Разблокируйте, чтобы загрузить их снова.",
+      "am": "መተግበሪያው ወደ ኋላ ሲሄድ ዝርዝሮቹ ጠርገዋል። እንደገና ለመጫን ይክፈቱ።"
+    },
+    "Advanced: municipal API (106)": {
+      "fr": "Avancé : API municipale (106)",
+      "ar": "متقدم: واجهة برمجة التطبيقات البلدية (106)",
+      "ru": "Дополнительно: муниципальный API (106)",
+      "am": "የላቀ: የከተማ API (106)"
+    },
+    "Optional in this development version. Stored only inside the encrypted on-device profile; never logged or sent.": {
+      "fr": "Facultatif dans cette version de développement. Stocké uniquement dans le profil chiffré de l'appareil ; jamais consigné ni envoyé.",
+      "ar": "اختياري في نسخة التطوير هذه. يُحفظ فقط داخل الملف الشخصي المشفر على الجهاز؛ لا يُسجَّل ولا يُرسَل أبدًا.",
+      "ru": "Необязательно в этой версии разработки. Хранится только внутри зашифрованного профиля на устройстве; никогда не записывается в журнал и не отправляется.",
+      "am": "በዚህ የልማት ስሪት አማራጭ ነው። በመሣሪያው ላይ ባለው በተመሰጠረው መገለጫ ውስጥ ብቻ ይቀመጣል፤ በቅጂ አይመዘገብም እና አይላክም።"
+    },
+    "Subscription key": {
+      "fr": "Clé d'abonnement",
+      "ar": "مفتاح الاشتراك",
+      "ru": "Ключ подписки",
+      "am": "የደንበኝነት ምዝገባ ቁልፍ"
+    },
+    "API username": {
+      "fr": "Nom d'utilisateur API",
+      "ar": "اسم مستخدم API",
+      "ru": "Имя пользователя API",
+      "am": "የAPI ተጠቃሚ ስም"
+    },
+    "API password": {
+      "fr": "Mot de passe API",
+      "ar": "كلمة مرور API",
+      "ru": "Пароль API",
+      "am": "የAPI የይለፍ ቃል"
+    },
+    "Missing: ": {
+      "fr": "Manquant : ",
+      "ar": "ناقص: ",
+      "ru": "Отсутствует: ",
+      "am": "ይጎድላል: "
+    },
+    "Send unavailable: missing municipal API credential(s): ": {
+      "fr": "Envoi indisponible : identifiants API municipaux manquants : ",
+      "ar": "الإرسال غير متاح: بيانات اعتماد API البلدية ناقصة: ",
+      "ru": "Отправка недоступна: отсутствуют учётные данные муниципального API: ",
+      "am": "መላክ አይችልም: የከተማ API ምስክርነቶች ይጎድላሉ: "
+    },
+    "Passport mode (no Israeli ID)": {
+      "fr": "Mode passeport (sans carte d'identité israélienne)",
+      "ar": "وضع جواز السفر (بدون هوية إسرائيلية)",
+      "ru": "Режим паспорта (без израильского удостоверения)",
+      "am": "የፓስፖርት ሁነታ (የእስራኤል መታወቂያ የለም)"
+    },
+    "Passport number": {
+      "fr": "Numéro de passeport",
+      "ar": "رقم جواز السفر",
+      "ru": "Номер паспорта",
+      "am": "የፓስፖርት ቁጥር"
+    },
+    "Invalid passport number": {
+      "fr": "Numéro de passeport invalide",
+      "ar": "رقم جواز سفر غير صالح",
+      "ru": "Недопустимый номер паспорта",
+      "am": "ልክ ያልሆነ የፓስፖርት ቁጥር"
+    },
+    "Passport number is required in passport mode": {
+      "fr": "Le numéro de passeport est requis en mode passeport",
+      "ar": "رقم جواز السفر مطلوب في وضع جواز السفر",
+      "ru": "В режиме паспорта требуется номер паспорта",
+      "am": "በፓስፖርት ሁነታ የፓስፖርት ቁጥር ያስፈልጋል"
+    },
+    "International number: the report will state it explicitly.": {
+      "fr": "Numéro international : le rapport l'indiquera explicitement.",
+      "ar": "رقم دولي: سيذكره البلاغ صراحةً.",
+      "ru": "Международный номер: в отчёте он будет указан явно.",
+      "am": "አለምአቀፍ ቁጥር: ሪፖርቱ በግልጽ ይጠቁመዋል።"
+    },
+    "Delete saved passport": {
+      "fr": "Supprimer le passeport enregistré",
+      "ar": "حذف جواز السفر المحفوظ",
+      "ru": "Удалить сохранённый паспорт",
+      "am": "የተቀመጠውን ፓስፖርት ሰርዝ"
+    },
+    "Delete the saved passport? The Israeli ID and the rest of the profile stay saved.": {
+      "fr": "Supprimer le passeport enregistré ? La carte d'identité israélienne et le reste du profil restent enregistrés.",
+      "ar": "حذف جواز السفر المحفوظ؟ تبقى الهوية الإسرائيلية وباقي الملف الشخصي محفوظين.",
+      "ru": "Удалить сохранённый паспорт? Израильское удостоверение и остальной профиль остаются сохранёнными.",
+      "am": "የተቀመጠውን ፓስፖርት ይሰርዙ? የእስራኤል መታወቂያ እና የተቀሩት የመገለጫ ክፍሎች ቀጥለው ይቆያሉ።"
+    },
+    "Passport deleted.": {
+      "fr": "Passeport supprimé.",
+      "ar": "تم حذف جواز السفر.",
+      "ru": "Паспорт удалён.",
+      "am": "ፓስፖርት ተሰርዟል።"
+    },
+    "Could not delete the passport.": {
+      "fr": "Impossible de supprimer le passeport.",
+      "ar": "تعذر حذف جواز السفر.",
+      "ru": "Не удалось удалить паспорт.",
+      "am": "ፓስፖርቱን መሰረዝ አልተቻለም።"
+    },
+    "Unlock to delete the saved passport": {
+      "fr": "Déverrouillez pour supprimer le passeport enregistré",
+      "ar": "افتح القفل لحذف جواز السفر المحفوظ",
+      "ru": "Разблокируйте, чтобы удалить сохранённый паспорт",
+      "am": "የተቀመጠውን ፓስፖርት ለመሰረዝ ይክፈቱ"
+    },
+    "Cancel": {
+      "fr": "Annuler",
+      "ar": "إلغاء",
+      "ru": "Отмена",
+      "am": "ሰርዝ"
+    },
     "Report text": {
       "fr": "Texte du signalement",
       "ar": "نص البلاغ",
@@ -618,96 +774,6 @@
       "ar": "هذا التطبيق مبني على أطر عمل نظام Apple فقط ولا يتضمن أي مكتبات برمجية من طرف ثالث.",
       "ru": "Это приложение построено только на системных фреймворках Apple и не содержит сторонних библиотек кода.",
       "am": "ይህ መተግበሪያ በApple የስርዓት ማዕቀፎች ብቻ የተገነባ ነው እና ምንም የሶስተኛ ወገን ኮድ ቤተ-መጽሐፍቶችን አይይዝም።"
-    },
-    "No passcode is set on this device. Set one in iPhone Settings to protect reporter details.": {
-      "fr": "Aucun code n'est défini sur cet appareil. Définissez-en un dans les Réglages de l'iPhone pour protéger les informations du déclarant.",
-      "ar": "لا يوجد رمز مرور على هذا الجهاز. عيّن رمزًا في إعدادات iPhone لحماية بيانات المُبلِّغ.",
-      "ru": "На этом устройстве не задан код-пароль. Задайте его в настройках iPhone, чтобы защитить данные заявителя.",
-      "am": "በዚህ መሣሪያ ላይ ምንም የይለፍ ኮድ አልተቀመጠም። የሪፖርተር ዝርዝሮችን ለመጠበቅ በiPhone ቅንብሮች ውስጥ አንዱን ያዘጋጁ።"
-    },
-    "Reporter details are locked": {
-      "fr": "Les informations du déclarant sont verrouillées",
-      "ar": "بيانات المُبلِّغ مقفلة",
-      "ru": "Данные заявителя заблокированы",
-      "am": "የሪፖርተር ዝርዝሮች ተቆልፈዋል"
-    },
-    "Unlock": {
-      "fr": "Déverrouiller",
-      "ar": "فتح القفل",
-      "ru": "Разблокировать",
-      "am": "ክፈት"
-    },
-    "Authentication was cancelled or failed. Nothing changed.": {
-      "fr": "L'authentification a été annulée ou a échoué. Rien n'a changé.",
-      "ar": "تم إلغاء المصادقة أو فشلت. لم يتغير شيء.",
-      "ru": "Аутентификация отменена или не удалась. Ничего не изменилось.",
-      "am": "ማረጋገጥ ተሰርዟል ወይም አልተሳካም። ምንም ነገር አልተቀየረም።"
-    },
-    "Unlock to open reporter details": {
-      "fr": "Déverrouillez pour ouvrir les informations du déclarant",
-      "ar": "افتح القفل لعرض بيانات المُبلِّغ",
-      "ru": "Разблокируйте, чтобы открыть данные заявителя",
-      "am": "የሪፖርተር ዝርዝሮችን ለመክፈት ይክፈቱ"
-    },
-    "Unlock to save reporter details": {
-      "fr": "Déverrouillez pour enregistrer les informations du déclarant",
-      "ar": "افتح القفل لحفظ بيانات المُبلِّغ",
-      "ru": "Разблокируйте, чтобы сохранить данные заявителя",
-      "am": "የሪፖርተር ዝርዝሮችን ለማስቀመጥ ይክፈቱ"
-    },
-    "Unlock to delete the profile": {
-      "fr": "Déverrouillez pour supprimer le profil",
-      "ar": "افتح القفل لحذف الملف الشخصي",
-      "ru": "Разблокируйте, чтобы удалить профиль",
-      "am": "መገለጫውን ለመሰረዝ ይክፈቱ"
-    },
-    "Details were cleared when the app went to the background. Unlock to load them again.": {
-      "fr": "Les informations ont été effacées lorsque l'app est passée en arrière-plan. Déverrouillez pour les recharger.",
-      "ar": "تم مسح البيانات عندما انتقل التطبيق إلى الخلفية. افتح القفل لتحميلها مرة أخرى.",
-      "ru": "Данные были очищены при переходе приложения в фоновый режим. Разблокируйте, чтобы загрузить их снова.",
-      "am": "መተግበሪያው ወደ ኋላ ሲሄድ ዝርዝሮቹ ጠርገዋል። እንደገና ለመጫን ይክፈቱ።"
-    },
-    "Advanced: municipal API (106)": {
-      "fr": "Avancé : API municipale (106)",
-      "ar": "متقدم: واجهة برمجة التطبيقات البلدية (106)",
-      "ru": "Дополнительно: муниципальный API (106)",
-      "am": "የላቀ: የከተማ API (106)"
-    },
-    "Optional in this development version. Stored only inside the encrypted on-device profile; never logged or sent.": {
-      "fr": "Facultatif dans cette version de développement. Stocké uniquement dans le profil chiffré de l'appareil ; jamais consigné ni envoyé.",
-      "ar": "اختياري في نسخة التطوير هذه. يُحفظ فقط داخل الملف الشخصي المشفر على الجهاز؛ لا يُسجَّل ولا يُرسَل أبدًا.",
-      "ru": "Необязательно в этой версии разработки. Хранится только внутри зашифрованного профиля на устройстве; никогда не записывается в журнал и не отправляется.",
-      "am": "በዚህ የልማት ስሪት አማራጭ ነው። በመሣሪያው ላይ ባለው በተመሰጠረው መገለጫ ውስጥ ብቻ ይቀመጣል፤ በቅጂ አይመዘገብም እና አይላክም።"
-    },
-    "Subscription key": {
-      "fr": "Clé d'abonnement",
-      "ar": "مفتاح الاشتراك",
-      "ru": "Ключ подписки",
-      "am": "የደንበኝነት ምዝገባ ቁልፍ"
-    },
-    "API username": {
-      "fr": "Nom d'utilisateur API",
-      "ar": "اسم مستخدم API",
-      "ru": "Имя пользователя API",
-      "am": "የAPI ተጠቃሚ ስም"
-    },
-    "API password": {
-      "fr": "Mot de passe API",
-      "ar": "كلمة مرور API",
-      "ru": "Пароль API",
-      "am": "የAPI የይለፍ ቃል"
-    },
-    "Missing: ": {
-      "fr": "Manquant : ",
-      "ar": "ناقص: ",
-      "ru": "Отсутствует: ",
-      "am": "ይጎድላል: "
-    },
-    "Send unavailable: missing municipal API credential(s): ": {
-      "fr": "Envoi indisponible : identifiants API municipaux manquants : ",
-      "ar": "الإرسال غير متاح: بيانات اعتماد API البلدية ناقصة: ",
-      "ru": "Отправка недоступна: отсутствуют учётные данные муниципального API: ",
-      "am": "መላክ አይችልም: የከተማ API ምስክርነቶች ይጎድላሉ: "
     },
     "House numbers in the offline address dataset are identified by the project as coming from © OpenStreetMap contributors, licensed under ODbL 1.0, within the Jerusalem municipality boundary. The pinned dataset's original generator and exact source snapshots were not recovered, so this attribution reflects the owner's identification rather than independently recovered provenance.": {
       "fr": "Les numéros de maison du jeu d'adresses hors ligne sont identifiés par le projet comme provenant de © OpenStreetMap contributors, sous licence ODbL 1.0, dans les limites de la municipalité de Jérusalem. Le générateur d'origine du jeu de données épinglé et ses instantanés sources exacts n'ont pas été retrouvés ; cette attribution reflète donc l'identification par le propriétaire et non une provenance vérifiée de manière indépendante.",
