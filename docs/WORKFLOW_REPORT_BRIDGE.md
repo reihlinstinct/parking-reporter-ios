@@ -121,3 +121,23 @@ The backend is intentionally required, not a permissive success stub. Five host
 core synthetic tests cover authentication, unchanged bytes, uncertainty/restart
 no-replay, pending receipts and preflight without effects. Native transport tests
 remain unrun pending macOS CI. This is implementation progress, not deployed E2E.
+
+### Dormant production-route backend preparation
+
+`workflow_github_backend.py` now prepares the actual owning validator package,
+OpenSSL outer encryption, fixed private create-only staging, exact source mirror
+and first single-report dispatch inputs. Source/incident/reporter/history/writer
+checks are a required protected authority provider, never accepted from uploaded
+booleans. Authority is rechecked before every remote write. Each prepared request
+is consumed before any write; private write/branch/dispatch uncertainty cannot
+retry. Run ID discovery is required from protected state because GitHub dispatch
+acknowledgement does not supply a run ID. The authoritative reader consumes the
+remembered run/source/manifest, not caller assertions.
+
+Three synthetic boundary tests cover exact dispatch inputs, source/identity
+fencing, changed bytes and no replay after ambiguous private write. A separate
+synthetic exercise used actual Android64be26c `validate_package` and actual
+OpenSSL encryption successfully, without network or real credentials.
+The backend is dormant: no concrete live GitHub writer, authenticated owner
+authority provider, live run discovery or hosted entrypoint is configured.
+These are remaining integration work, not evidence that any report was filed.
