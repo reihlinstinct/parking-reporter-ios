@@ -816,6 +816,25 @@
       "ar": "افتح القفل لحذف جواز السفر المحفوظ",
       "ru": "Разблокируйте, чтобы удалить сохранённый паспорт",
       "am": "የተቀመጠውን ፓስፖርት ለመሰረዝ ይክፈቱ"
+    },
+    "Report storage is unavailable; nothing was changed.": {
+      "he": "אחסון הדיווחים אינו זמין; דבר לא השתנה.",
+      "fr": "Le stockage des rapports est indisponible ; rien n'a été modifié.",
+      "ar": "تخزين البلاغات غير متاح؛ لم يتغير شيء.",
+      "ru": "Хранилище отчётов недоступно; ничего не изменилось.",
+      "am": "የሪፖርቶች ማከማቻ አይገኝም፤ ምንም አልተቀየረም።"
+    },
+    "Some submission records could not be read; this list may be incomplete.": {
+      "fr": "Certains enregistrements d'envoi n'ont pas pu être lus ; cette liste peut être incomplète.",
+      "ar": "تعذرت قراءة بعض سجلات الإرسال؛ قد تكون هذه القائمة غير مكتملة.",
+      "ru": "Некоторые записи об отправке не удалось прочитать; список может быть неполным.",
+      "am": "አንዳንድ የላክ መዝገቦች ማንበብ አልተቻለም፤ ይህ ዝርዝር ያልተሟላ ሊሆን ይችላል።"
+    },
+    "What was already sent could not be verified; ready-to-send items are hidden for now.": {
+      "fr": "Impossible de vérifier ce qui a déjà été envoyé ; les éléments prêts à envoyer sont masqués pour l'instant.",
+      "ar": "تعذر التحقق مما تم إرساله بالفعل؛ العناصر الجاهزة للإرسال مخفية الآن.",
+      "ru": "Не удалось проверить, что уже было отправлено; готовые к отправке элементы пока скрыты.",
+      "am": "ቀድሞ የተላከውን ማረጋገጥ አልተቻለም፤ ለመላክ ዝግጁ የሆኑ ንጥረ ነገሮች ለጊዜው ተደብቀዋል።"
     }
   }
 }
