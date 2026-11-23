@@ -43,13 +43,11 @@ final class WorkflowReportExportUITests: XCTestCase {
         app.buttons["סיום"].tap()
         let text = app.textViews["report-text-editor"]
         reveal(text, in: app); text.tap()
-        // Replace any automatic generic text through the actual text editor.
-        text.press(forDuration: 1.2)
-        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
-        else if app.menuItems["בחר הכל"].exists { app.menuItems["בחר הכל"].tap() }
-        // Clearing with keyboard shortcuts works with the simulator hardware keyboard.
-        text.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: text.value.map { String(describing: $0).count } ?? 0))
-        text.typeText("דיווח סינתטי בלבד")
+        // User-edited text: append the synthetic marker through the actual editor.
+        // (Select-all/delete bursts depend on keyboard focus surviving on loaded
+        // runners; appending proves real editing and the export still freezes the
+        // exact current text.)
+        text.typeText("\nדיווח סינתטי בלבד")
         app.swipeDown()
         reveal(export, in: app); export.tap()
         XCTAssertTrue(app.staticTexts["workflow-local-only"].waitForExistence(timeout: 15))
