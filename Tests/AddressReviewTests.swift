@@ -80,6 +80,40 @@ final class AddressReviewModelTests: XCTestCase {
         XCTAssertNil(model.confirmedStreetName)
         XCTAssertNil(model.confirmedHouse)
     }
+    func testNoOpFieldCommitsPreserveInflightAndPendingLookup() throws {
+        var model = AddressReviewModel(photoLatitude: nil, photoLongitude: nil)
+        model.updateStreet("אגריפס")
+        model.updateHouse("10")
+        let token = model.lookupToken()
+        let value = try directory().findConfirmedAddress(street: "אגריפס", house: "10")
+        // Focus resignation may repeat commits before or after async delivery.
+        model.updateStreet("אגריפס"); model.updateHouse("10"); model.updateCross("")
+        XCTAssertEqual(model.lookupToken(), token)
+        XCTAssertTrue(model.deliver(token: token, result: .success(value)))
+        model.updateStreet("אגריפס"); model.updateHouse("10"); model.updateCross("")
+        XCTAssertEqual(model.pendingResult, value)
+        XCTAssertFalse(model.hasConfirmedAddress)
+        model.confirmPending()
+        XCTAssertEqual(model.address, "אגריפס 10")
+    }
+    func testChangedFieldCommitStillInvalidatesPendingAndInflightLookup() throws {
+        let value = try directory().findConfirmedAddress(street: "אגריפס", house: "10")
+        for field in 0..<3 {
+            var model = AddressReviewModel(photoLatitude: nil, photoLongitude: nil)
+            model.updateStreet("אגריפס"); model.updateHouse("10")
+            let token = model.lookupToken()
+            XCTAssertTrue(model.deliver(token: token, result: .success(value)))
+            switch field {
+            case 0: model.updateStreet("יפו")
+            case 1: model.updateHouse("12")
+            default: model.updateCross("יפו")
+            }
+            XCTAssertNil(model.pendingResult)
+            XCTAssertFalse(model.deliver(token: token, result: .success(value)))
+            model.confirmPending()
+            XCTAssertFalse(model.hasConfirmedAddress)
+        }
+    }
     func testStaleCallbacksAreIgnored() throws {
         var model = AddressReviewModel(photoLatitude: nil, photoLongitude: nil)
         let stale = model.lookupToken()

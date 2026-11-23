@@ -85,16 +85,16 @@ struct AddressEditorView: View {
                         }
                     }
                     Section {
-                        TextField(language.text("רחוב", "Street"), text: Binding(get: { model.street }, set: { model.street = $0; model.invalidateLookups() }))
+                        TextField(language.text("רחוב", "Street"), text: Binding(get: { model.street }, set: { model.updateStreet($0) }))
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("address-street")
                             .focused($addressInput, equals: .street)
                         ForEach(model.street.isEmpty ? [] : suggest(model.street), id: \.self) { candidate in
-                            Button(candidate) { model.street = candidate; model.invalidateLookups() }
+                            Button(candidate) { model.updateStreet(candidate) }
                                 .frame(minHeight: 44)
                                 .accessibilityIdentifier("street-suggestion")
                         }
-                        TextField(language.text("מספר בית", "House number"), text: Binding(get: { model.house }, set: { model.house = $0; model.invalidateLookups() }))
+                        TextField(language.text("מספר בית", "House number"), text: Binding(get: { model.house }, set: { model.updateHouse($0) }))
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("address-house")
                             .focused($addressInput, equals: .house)
@@ -103,7 +103,7 @@ struct AddressEditorView: View {
                         } label: { Text(language.text("איתור כתובת", "Find address")).frame(minHeight: 44) }
                         .disabled(!addressDataAvailable || busy || model.street.isEmpty || model.house.isEmpty)
                         .accessibilityIdentifier("find-address")
-                        TextField(language.text("רחוב חוצה (אם אין מספר בית)", "Cross street (if no house number)"), text: Binding(get: { model.cross }, set: { model.cross = $0; model.invalidateLookups() }))
+                        TextField(language.text("רחוב חוצה (אם אין מספר בית)", "Cross street (if no house number)"), text: Binding(get: { model.cross }, set: { model.updateCross($0) }))
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("address-cross")
                             .focused($addressInput, equals: .cross)

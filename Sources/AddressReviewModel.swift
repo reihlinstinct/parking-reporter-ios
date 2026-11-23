@@ -31,6 +31,24 @@ struct AddressReviewModel: Equatable {
     var house = ""
     var cross = ""
 
+    /// SwiftUI may commit the same text again when focus changes. Only a real
+    /// input change invalidates an in-flight or displayed lookup.
+    mutating func updateStreet(_ value: String) {
+        guard street != value else { return }
+        street = value
+        invalidateLookups()
+    }
+    mutating func updateHouse(_ value: String) {
+        guard house != value else { return }
+        house = value
+        invalidateLookups()
+    }
+    mutating func updateCross(_ value: String) {
+        guard cross != value else { return }
+        cross = value
+        invalidateLookups()
+    }
+
     /// Pending lookup result awaiting the user's explicit confirmation.
     private(set) var pendingResult: StreetDirectory.ConfirmableAddress?
     private(set) var pendingCrossing: StreetDirectory.IntersectionAddress?
