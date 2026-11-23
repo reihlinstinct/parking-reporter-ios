@@ -263,7 +263,24 @@ struct ContentView: View {
         }.padding(24).background(Color(.systemGroupedBackground))
     }
     private var reviewPage: some View {
-            ScrollView {
+            ScrollView { reviewContent }
+            .background(Color(.systemGroupedBackground))
+            .onAppear {
+                missingCredentials = MissingCredentialStore().load()
+                profileCredentialsReady = (try? ProfileStore().load().hasMunicipalCredentials()) ?? false
+            }
+            .safeAreaInset(edge: .bottom) { sendFooter }
+            .alert(sendAlertTitle, isPresented: $sendConfirmation) {
+                Button(language.text("ביטול", "Cancel"), role: .cancel) { pendingSendReview = nil }
+                Button(language.text("שלח", "Send")) { runSend() }
+            } message: {
+                Text(sendAlertMessage
+                     + "\n" + categoryValue + " • " + (pendingSendReview?.fields.locationDescription ?? ""))
+            }
+    }
+    // The review scroll content, extracted so the page expression and the
+    // content expression each stay inside the type-checker budget.
+    private var reviewContent: some View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
                         Label(language.text("תצוגת פיתוח", "Development preview"), systemImage: "hammer.fill")
@@ -354,37 +371,27 @@ struct ContentView: View {
                     Button(language.text("צילום מחדש", "Retake photo")) { review = false }.frame(minHeight: 44)
                     Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
                 }.padding(16)
-            }.background(Color(.systemGroupedBackground))
-            .onAppear {
-                missingCredentials = MissingCredentialStore().load()
-                profileCredentialsReady = (try? ProfileStore().load().hasMunicipalCredentials()) ?? false
+    }
+    // Extracted from reviewPage: the Swift type-checker timed out on the
+    // combined body expression once the municipal route footer joined it.
+    private var sendFooter: some View {
+        VStack(spacing: 6) {
+            if SendController.route(hasMunicipalCredentials: profileCredentialsReady) != nil || workflowBroker != nil {
+                Button { prepareSend() } label: {
+                    Label(language.text("שלח", "Send"), systemImage: "paperplane.fill")
+                        .font(.headline).frame(maxWidth: .infinity).frame(height: 48)
+                }.foregroundColor(.white).background(sending ? Color.gray : accent).cornerRadius(14)
+                    .disabled(busy || sending || storedOriginal == nil)
+                    .accessibilityIdentifier("send-report")
+            } else {
+                Button {} label: { Label(language.text("שלח", "Send"), systemImage: "paperplane.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 48) }.foregroundColor(.white).background(Color.gray).cornerRadius(14).disabled(true)
+                Text(language.text("שליחה לא זמינה", "Send unavailable")).font(.caption.weight(.medium)).foregroundColor(accent)
+                if !missingCredentials.isEmpty {
+                    Text(language.text("שליחה לא זמינה: חסרים פרטי גישה ל-API עירוני: ", "Send unavailable: missing municipal API credential(s): ") + missingCredentials.joined(separator: ", "))
+                        .font(.caption).foregroundColor(.secondary)
+                }
             }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 6) {
-                    if SendController.route(hasMunicipalCredentials: profileCredentialsReady) != nil || workflowBroker != nil {
-                        Button { prepareSend() } label: {
-                            Label(language.text("שלח", "Send"), systemImage: "paperplane.fill")
-                                .font(.headline).frame(maxWidth: .infinity).frame(height: 48)
-                        }.foregroundColor(.white).background(sending ? Color.gray : accent).cornerRadius(14)
-                            .disabled(busy || sending || storedOriginal == nil)
-                            .accessibilityIdentifier("send-report")
-                    } else {
-                        Button {} label: { Label(language.text("שלח", "Send"), systemImage: "paperplane.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 48) }.foregroundColor(.white).background(Color.gray).cornerRadius(14).disabled(true)
-                        Text(language.text("שליחה לא זמינה", "Send unavailable")).font(.caption.weight(.medium)).foregroundColor(accent)
-                        if !missingCredentials.isEmpty {
-                            Text(language.text("שליחה לא זמינה: חסרים פרטי גישה ל-API עירוני: ", "Send unavailable: missing municipal API credential(s): ") + missingCredentials.joined(separator: ", "))
-                                .font(.caption).foregroundColor(.secondary)
-                        }
-                    }
-                }.padding(.horizontal, 16).padding(.vertical, 8).background(Color(.systemGroupedBackground))
-            }
-            .alert(sendAlertTitle, isPresented: $sendConfirmation) {
-                Button(language.text("ביטול", "Cancel"), role: .cancel) { pendingSendReview = nil }
-                Button(language.text("שלח", "Send")) { runSend() }
-            } message: {
-                Text(sendAlertMessage
-                     + "\n" + categoryValue + " • " + (pendingSendReview?.fields.locationDescription ?? ""))
-            }
+        }.padding(.horizontal, 16).padding(.vertical, 8).background(Color(.systemGroupedBackground))
     }
     private var sendAlertTitle: String {
         if workflowBroker != nil { return language.text("שליחה במסלול המוגן", "Send through the protected workflow") }
