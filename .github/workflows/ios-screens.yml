@@ -112,3 +112,78 @@ jobs:
           name: screens-${{ matrix.label }}
           path: build/screens/
           retention-days: 7
+
+  continuous-demo:
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Pick newest iOS runtime and device
+        run: |
+          xcodebuild -version; xcrun simctl list runtimes
+          xcrun simctl list runtimes -j > /tmp/runtimes.json
+          python3 - <<'PY' > /tmp/sim.env
+          import json
+          rts = [r for r in json.load(open('/tmp/runtimes.json'))['runtimes'] if r['name'].startswith('iOS') and r['isAvailable']]
+          rt = sorted(rts, key=lambda r: [int(x) for x in r['version'].split('.')])[-1]
+          types = [t for t in rt['supportedDeviceTypes'] if t['name'].startswith('iPhone')]
+          pick = next((t for t in types if t['name'].startswith('iPhone 16') and 'Pro' not in t['name'] and 'Plus' not in t['name']), types[0])
+          print('RT=%s' % rt['identifier']); print('TYPE=%s' % pick['identifier']); print('RTVER=%s' % rt['version'])
+          PY
+          cat /tmp/sim.env
+      - name: Build and record the continuous in-app demo
+        run: |
+          . /tmp/sim.env
+          UDID=$(xcrun simctl create demo "$TYPE" "$RT")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100
+          xcodebuild -project ParkingReporter.xcodeproj -scheme ParkingReporter -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build-for-testing
+          mkdir -p build/demo; echo "iOS $RTVER" > build/demo/ios-version.txt
+          # One uninterrupted recording of real in-app browsing (no per-state
+          # relaunches): ContinuousFlowDemoUITests drives onboarding -> capture ->
+          # picker -> history -> settings -> privacy in a single session while the
+          # simulator screen is recorded. Same recorder discipline as the screens job.
+          xcrun simctl io "$UDID" recordVideo build/demo/continuous-he.mov 2>build/demo/recorder.log & REC=$!
+          finalize() {
+            kill -INT "$REC" 2>/dev/null || true
+            RC=0; wait "$REC" 2>/dev/null || RC=$?
+            echo "recorder wait status: $RC"
+            if [ "$RC" != 0 ] && [ "$RC" != 130 ]; then
+              echo "::error::recorder exited with unexpected status $RC"
+              cat build/demo/recorder.log
+              return 1
+            fi
+            if [ ! -f build/demo/continuous-he.mov ]; then
+              echo "::error::recorder produced no MOV"
+              cat build/demo/recorder.log
+              return 1
+            fi
+            SIZE=$(stat -f%z build/demo/continuous-he.mov)
+            if [ "$SIZE" -lt 100000 ]; then
+              echo "::error::MOV implausibly small ($SIZE bytes) - recording failed"
+              cat build/demo/recorder.log
+              return 1
+            fi
+            echo "recording finalized: $SIZE bytes"
+          }
+          trap 'finalize' EXIT
+          sleep 2
+          if ! kill -0 "$REC" 2>/dev/null; then
+            echo "::error::recorder failed to start"
+            cat build/demo/recorder.log
+            exit 1
+          fi
+          xcodebuild -project ParkingReporter.xcodeproj -scheme ParkingReporter -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building -only-testing:ParkingReporterUITests/ContinuousFlowDemoUITests
+          finalize
+          trap - EXIT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: continuous-demo
+          path: build/demo/
+          retention-days: 7
