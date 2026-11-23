@@ -141,3 +141,12 @@ OpenSSL encryption successfully, without network or real credentials.
 The backend is dormant: no concrete live GitHub writer, authenticated owner
 authority provider, live run discovery or hosted entrypoint is configured.
 These are remaining integration work, not evidence that any report was filed.
+
+`workflow_github_transport.py` supplies the previously missing concrete fixed-
+repository writer, with separate host-provisioned workflow/private identities,
+strict create-only endpoint allowlist, no redirects/retries and sanitized errors.
+Three synthetic tests verify separate identities, no arbitrary repo/branch update
+or deletion, and exactly one request on ambiguous acknowledgement. It is not
+configured with real tokens and has made no live write. The remaining authority
+provider must derive exact owner approval, reporter/source/history/fence checks
+and persist run discovery; hosting and secure pairing are still unconfigured.

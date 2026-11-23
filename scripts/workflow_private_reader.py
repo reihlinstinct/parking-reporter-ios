@@ -58,10 +58,10 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 class GitHubReadOnly:
     """Token is host-injected and never serialized or included in exceptions."""
-    def __init__(self, token):
+    def __init__(self, token, opener=None):
         need(isinstance(token, str) and bool(token.strip()))
         self._token = token
-        self._opener = urllib.request.build_opener(NoRedirect())
+        self._opener = opener or urllib.request.build_opener(NoRedirect())
 
     def get(self, repo, path):
         need(repo in {PUBLIC_REPO, PRIVATE_REPO})
