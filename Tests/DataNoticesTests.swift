@@ -13,6 +13,16 @@ final class DataNoticesTests: XCTestCase {
         }
     }
 
+    func testEveryLoadedDatasetHasANotice() {
+        for dataset in DataNotices.loadedDatasets {
+            XCTAssertTrue(notices.contains { $0.loadedData.contains(dataset) }, "no notice covers loaded dataset \(dataset)")
+        }
+    }
+
+    func testNoticeLoadedDataMatchLoadedDatasets() {
+        XCTAssertEqual(Set(notices.flatMap { $0.loadedData }), Set(DataNotices.loadedDatasets))
+    }
+
     func testNoticeResourcesMatchShippedDatasets() {
         XCTAssertEqual(Set(notices.flatMap { $0.resources }), Set(DataNotices.shippedDataResources))
     }
