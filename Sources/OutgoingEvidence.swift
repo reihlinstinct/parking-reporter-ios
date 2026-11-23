@@ -79,9 +79,42 @@ enum OutgoingEvidencePreparer {
             [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw Failure.invalidOutput }
         guard bytes.length <= maximumBytes else { throw Failure.tooLarge }
-        let jpeg = bytes as Data
+        // Current ImageIO runtimes may add a technical EXIF dictionary (pixel dimensions,
+        // orientation) even for fresh pixels; the outgoing bytes must be literally
+        // metadata-free, so excise APP1 (EXIF/XMP) and APP13 (IPTC) segments
+        // deterministically instead of trusting the encoder's default output.
+        let jpeg = try stripMetadataSegments(bytes as Data)
         try validateOutput(jpeg, width: pixels.width, height: pixels.height)
         return PreparedOutgoingEvidence(jpeg: jpeg, original: original, width: pixels.width, height: pixels.height)
+    }
+    /// Remove personal-metadata JPEG segments (APP1 EXIF/XMP, APP13 IPTC/Photoshop IRB).
+    /// Technical segments (JFIF APP0, ICC APP2, Adobe APP14) stay. Fail-closed on any
+    /// structural anomaly: a JPEG we cannot parse cleanly is never released.
+    private static func stripMetadataSegments(_ jpeg: Data) throws -> Data {
+        let b = [UInt8](jpeg)
+        guard b.count >= 4, b[0] == 0xFF, b[1] == 0xD8 else { throw Failure.invalidJPEGStructure }
+        var out = Data([0xFF, 0xD8])
+        var i = 2
+        while i < b.count {
+            guard b[i] == 0xFF else { throw Failure.invalidJPEGStructure }
+            var j = i
+            while j < b.count, b[j] == 0xFF { j += 1 }
+            guard j < b.count else { throw Failure.invalidJPEGStructure }
+            let marker = b[j]
+            // Start of Scan: entropy-coded data follows verbatim; header segments are done.
+            if marker == 0xDA { out.append(contentsOf: b[i...]); return out }
+            // Standalone markers carry no length field.
+            if marker == 0x01 || (0xD0...0xD7).contains(marker) || marker == 0xD9 {
+                out.append(contentsOf: b[i...j]); i = j + 1; continue
+            }
+            guard j + 2 < b.count else { throw Failure.invalidJPEGStructure }
+            let len = (Int(b[j + 1]) << 8) | Int(b[j + 2])
+            guard len >= 2, j + 1 + len <= b.count else { throw Failure.invalidJPEGStructure }
+            let segmentEnd = j + 1 + len
+            if marker != 0xE1 && marker != 0xED { out.append(contentsOf: b[i..<segmentEnd]) }
+            i = segmentEnd
+        }
+        throw Failure.invalidJPEGStructure
     }
     private static func validateOutput(_ jpeg: Data, width: Int, height: Int) throws {
         guard !jpeg.isEmpty, jpeg.count <= maximumBytes,
