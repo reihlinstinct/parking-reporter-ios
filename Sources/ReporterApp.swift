@@ -69,6 +69,7 @@ struct ContentView: View {
     /// Fixed IDs of missing municipal credentials (issue #92), read from the plaintext
     /// record only: the review screen explains an unavailable Send without decrypting.
     @State private var missingCredentials: [String] = []
+    @State private var profileCredentialsReady = false
     /// In-app send state (#150): the review snapshot the confirmation alert shows,
     /// and whether one durable submission attempt is in flight.
     @State private var pendingSendReview: WorkflowReportReview?
@@ -354,10 +355,13 @@ struct ContentView: View {
                     Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
                 }.padding(16)
             }.background(Color(.systemGroupedBackground))
-            .onAppear { missingCredentials = MissingCredentialStore().load() }
+            .onAppear {
+                missingCredentials = MissingCredentialStore().load()
+                profileCredentialsReady = (try? ProfileStore().load().hasMunicipalCredentials()) ?? false
+            }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 6) {
-                    if SendController.route() != nil || workflowBroker != nil {
+                    if SendController.route(hasMunicipalCredentials: profileCredentialsReady) != nil || workflowBroker != nil {
                         Button { prepareSend() } label: {
                             Label(language.text("שלח", "Send"), systemImage: "paperplane.fill")
                                 .font(.headline).frame(maxWidth: .infinity).frame(height: 48)
@@ -366,7 +370,7 @@ struct ContentView: View {
                             .accessibilityIdentifier("send-report")
                     } else {
                         Button {} label: { Label(language.text("שלח", "Send"), systemImage: "paperplane.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 48) }.foregroundColor(.white).background(Color.gray).cornerRadius(14).disabled(true)
-                        Text(language.text("אין שליחת דיווח בגרסה זו", "No report submission in this version")).font(.caption.weight(.medium)).foregroundColor(accent)
+                        Text(language.text("שליחה לא זמינה", "Send unavailable")).font(.caption.weight(.medium)).foregroundColor(accent)
                         if !missingCredentials.isEmpty {
                             Text(language.text("שליחה לא זמינה: חסרים פרטי גישה ל-API עירוני: ", "Send unavailable: missing municipal API credential(s): ") + missingCredentials.joined(separator: ", "))
                                 .font(.caption).foregroundColor(.secondary)
@@ -374,17 +378,29 @@ struct ContentView: View {
                     }
                 }.padding(.horizontal, 16).padding(.vertical, 8).background(Color(.systemGroupedBackground))
             }
-            .alert(workflowBroker != nil
-                ? language.text("שליחה במסלול המוגן", "Send through the protected workflow")
-                : language.text("שליחה לשרת בדיקה מקומי בלבד", "Send to local mock server only"), isPresented: $sendConfirmation) {
+            .alert(sendAlertTitle, isPresented: $sendConfirmation) {
                 Button(language.text("ביטול", "Cancel"), role: .cancel) { pendingSendReview = nil }
                 Button(language.text("שלח", "Send")) { runSend() }
             } message: {
-                Text((workflowBroker != nil
-                    ? language.text("הדיווח יועבר למסלול ההגשה המוגן לאחר בדיקת ההרשאה. אין ניסיון חוזר אוטומטי.", "The report will enter the protected filing workflow after authority checks. No automatic retry.")
-                    : language.text("הדיווח יישלח לשרת בדיקה מקומי, לא לעירייה. אין ניסיון חוזר אוטומטי.", "The report goes to a local mock server, not the municipality. No automatic retry."))
+                Text(sendAlertMessage
                      + "\n" + categoryValue + " • " + (pendingSendReview?.fields.locationDescription ?? ""))
             }
+    }
+    private var sendAlertTitle: String {
+        if workflowBroker != nil { return language.text("שליחה במסלול המוגן", "Send through the protected workflow") }
+        if SendController.route(hasMunicipalCredentials: profileCredentialsReady) == .municipal {
+            return language.text("שליחת הדיווח לעירייה", "Send the report to the municipality")
+        }
+        return language.text("שליחה לשרת בדיקה מקומי בלבד", "Send to local mock server only")
+    }
+    private var sendAlertMessage: String {
+        if workflowBroker != nil {
+            return language.text("הדיווח יועבר למסלול ההגשה המוגן לאחר בדיקת ההרשאה. אין ניסיון חוזר אוטומטי.", "The report will enter the protected filing workflow after authority checks. No automatic retry.")
+        }
+        if SendController.route(hasMunicipalCredentials: profileCredentialsReady) == .municipal {
+            return language.text("הדיווח יישלח לעירייה עם הפרטים שבפרופיל. אין ניסיון חוזר אוטומטי.", "The report will be sent to the municipality with the profile details. No automatic retry.")
+        }
+        return language.text("הדיווח יישלח לשרת בדיקה מקומי, לא לעירייה. אין ניסיון חוזר אוטומטי.", "The report goes to a local mock server, not the municipality. No automatic retry.")
     }
     private func detailRow(_ title: String, value: String, field: DetailField) -> some View {
         HStack {
@@ -419,7 +435,7 @@ struct ContentView: View {
         #endif
     }
     private func prepareSend() {
-        guard (SendController.route() != nil || workflowBroker != nil), !sending else { return }
+        guard (SendController.route(hasMunicipalCredentials: profileCredentialsReady) != nil || workflowBroker != nil), !sending else { return }
         do {
             let snapshot = try currentWorkflowReview()
             guard !snapshot.fields.streetCode.isEmpty,
@@ -439,7 +455,20 @@ struct ContentView: View {
             if !started { pendingSendReview = nil }
             return
         }
-        guard let route = SendController.route(), let snapshot = pendingSendReview, !sending else { return }
+        guard let route = SendController.route(hasMunicipalCredentials: profileCredentialsReady),
+              pendingSendReview != nil, !sending else { return }
+        if case .municipal = route {
+            // A live municipal send is the owner's own act: fresh device
+            // authentication confirms it, like the protected route.
+            let started = sendAuthentication.require(.sendReport,
+                reason: language.text("בטלו נעילה כדי לשלוח דיווח", "Unlock to send the report")) { performSend(route: route) }
+            if !started { pendingSendReview = nil }
+            return
+        }
+        performSend(route: route)
+    }
+    private func performSend(route: SendController.Route) {
+        guard let snapshot = pendingSendReview, !sending else { return }
         pendingSendReview = nil
         do {
             let current = try currentWorkflowReview()
@@ -451,14 +480,19 @@ struct ContentView: View {
                 reviewedSHA256: current.prepared.outgoingSHA256)
             let support = try FileManager.default.url(for: .applicationSupportDirectory,
                 in: .userDomainMask, appropriateFor: nil, create: true)
+            // The municipal route reads the encrypted owner profile at send
+            // time; credentials are never cached in the view.
+            let profile: ReporterProfile? = (route == .municipal) ? try? ProfileStore().load() : nil
             sending = true
             Task { @MainActor in
                 defer { sending = false }
                 do {
-                    let identifier = try await SendController.submit(route: route, profile: nil,
+                    let identifier = try await SendController.submit(route: route, profile: profile,
                         fields: current.fields, jpeg: Array(jpeg),
                         submissionsDir: support.appendingPathComponent("submissions", isDirectory: true))
-                    status = language.text("אישור משרת הבדיקה נשמר בהיסטוריה: ", "Mock acceptance saved in history: ") + identifier
+                    status = (route == .municipal
+                        ? language.text("אישור העירייה נשמר בהיסטוריה: ", "Municipal acceptance saved in history: ")
+                        : language.text("אישור משרת הבדיקה נשמר בהיסטוריה: ", "Mock acceptance saved in history: ")) + identifier
                 } catch {
                     // Do not display raw network errors or credential-bearing diagnostics.
                     status = language.text("השליחה לא הושלמה. בדקו את ההיסטוריה לפני ניסיון נוסף; אין ניסיון חוזר אוטומטי.", "Sending did not complete. Check history before another attempt; no automatic retry.")

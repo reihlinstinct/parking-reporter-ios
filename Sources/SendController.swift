@@ -16,9 +16,11 @@ enum SendController {
         /// lane; compiled out of release builds.
         case localMock(baseURL: String)
         /// The documented municipal endpoint with the reporter's stored
-        /// credentials. Live municipal activation stays separately gated:
-        /// no build resolves this route until real sends are explicitly
-        /// approved, so this case is declared but currently unresolved.
+        /// credentials. This is the Android-parity production path: the
+        /// owner files from his own device, each send is his explicit tap
+        /// confirmed with fresh device authentication. Assistant/CI filings
+        /// stay on the separate GitHub+VPN pipeline; this route is the
+        /// in-app path and never carries pipeline credentials.
         case municipal
     }
 
@@ -35,17 +37,20 @@ enum SendController {
     }
 
     /// The route this launch allows, or nil when sends stay unavailable.
-    /// Today only the debug mock lane resolves, and only when the launch
-    /// explicitly opts in AND the CI-style environment supplies the mock
-    /// base URL. The municipal route resolves nowhere yet.
+    /// The debug mock lane resolves only when the launch explicitly opts in
+    /// AND the CI-style environment supplies the mock base URL. Otherwise
+    /// the municipal route resolves whenever the stored owner profile holds
+    /// complete municipal credentials; with neither, sends stay disabled.
     static func route(arguments: [String] = ProcessInfo.processInfo.arguments,
-                      environment: [String: String] = ProcessInfo.processInfo.environment) -> Route? {
+                      environment: [String: String] = ProcessInfo.processInfo.environment,
+                      hasMunicipalCredentials: Bool = false) -> Route? {
         #if DEBUG
         if arguments.contains("--enable-live-send"),
            let base = environment["MOCK_MUNICIPAL_BASE_URL"], isLocalMockURL(base) {
             return .localMock(baseURL: base)
         }
         #endif
+        if hasMunicipalCredentials { return .municipal }
         return nil
     }
 
@@ -109,12 +114,6 @@ enum SendController {
                        fields: WorkflowReportFields, jpeg: [UInt8],
                        submissionsDir: URL,
                        fileNameGenerator: @escaping () -> String = { UUID().uuidString + ".jpg" }) async throws -> String {
-        // Direct municipal execution is not this app's production route.
-        // The protected GitHub+VPN broker remains mandatory; only loopback
-        // qualification may reach the native client from this coordinator.
-        guard case .localMock = route else {
-            throw MunicipalError.input("Direct municipal execution is disabled; use the protected workflow broker.")
-        }
         guard !fields.streetCode.isEmpty else {
             throw MunicipalError.input("Sending requires a looked-up address with a municipal street code.")
         }

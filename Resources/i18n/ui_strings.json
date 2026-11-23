@@ -241,11 +241,11 @@
       "ru": "Номер не найден. Введите вручную.",
       "am": "ታርጋ አልተገኘም። በእጅ ያስገቡ።"
     },
-    "No report submission in this version": {
-      "fr": "Aucun envoi de signalement dans cette version",
-      "ar": "لا يوجد إرسال للبلاغات في هذا الإصدار",
-      "ru": "В этой версии отправка обращений отключена",
-      "am": "በዚህ ስሪት ሪፖርት መላክ የለም"
+    "Send unavailable": {
+      "fr": "Envoi indisponible",
+      "ar": "الإرسال غير متاح",
+      "ru": "Отправка недоступна",
+      "am": "መላክ አይገኝም"
     },
     "Not identified yet": {
       "fr": "Pas encore identifié",
@@ -854,11 +854,23 @@
       "ru": "Подтвердите найденный адрес и проверьте JPEG перед отправкой.",
       "am": "ከመላክዎ በፊት የተገኘውን አድራሻ ያረጋግጡ እና JPEG ይመልከቱ።"
     },
+    "Municipal acceptance saved in history: ": {
+      "fr": "Confirmation de la municipalité enregistrée dans l’historique : ",
+      "ar": "تم حفظ تأكيد البلدية في السجل: ",
+      "ru": "Подтверждение муниципалитета сохранено в истории: ",
+      "am": "የከተማው ማረጋገጫ በታሪክ ተቀምጧል፦ "
+    },
     "Mock acceptance saved in history: ": {
       "fr": "Accusé de réception de test enregistré : ",
       "ar": "تم حفظ قبول خادم الاختبار في السجل: ",
       "ru": "Подтверждение тестового сервера сохранено: ",
       "am": "የሙከራ አገልጋዩ ማረጋገጫ በታሪክ ተቀምጧል፦ "
+    },
+    "Send the report to the municipality": {
+      "fr": "Envoyer le signalement à la municipalité",
+      "ar": "إرسال البلاغ إلى البلدية",
+      "ru": "Отправить обращение в муниципалитет",
+      "am": "ሪፖርቱን ወደ ከተማው ላክ"
     },
     "Send to local mock server only": {
       "fr": "Envoyer uniquement au serveur de test local",
@@ -889,6 +901,12 @@
       "ar": "الإرسال عبر المسار المحمي",
       "ru": "Отправить через защищённый процесс",
       "am": "በተጠበቀው የስራ ሂደት ላክ"
+    },
+    "The report will be sent to the municipality with the profile details. No automatic retry.": {
+      "fr": "Le signalement sera envoyé à la municipalité avec les coordonnées du profil. Aucun nouvel essai automatique.",
+      "ar": "سيتم إرسال البلاغ إلى البلدية بتفاصيل الملف الشخصي. لا توجد إعادة محاولة تلقائية.",
+      "ru": "Обращение будет отправлено в муниципалитет с данными профиля. Автоматического повтора нет.",
+      "am": "ሪፖርቱ በመገለጫ ዝርዝሮች ወደ ከተማው ይላካል። ራስ-ሰር ድጋሚ ሙከራ የለም።"
     },
     "The report will enter the protected filing workflow after authority checks. No automatic retry.": {
       "fr": "Le signalement sera transmis au circuit protégé après vérification de l’autorisation. Aucun nouvel essai automatique.",
