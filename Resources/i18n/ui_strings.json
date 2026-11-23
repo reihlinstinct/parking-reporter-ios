@@ -37,11 +37,11 @@
       "ru": "Категория",
       "am": "ምድብ"
     },
-    "Category, location and photo time are not analyzed in this version yet. Complete and verify the details; recognition is not proof of an offence.": {
-      "fr": "La catégorie, le lieu et l'heure de la photo ne sont pas encore analysés dans cette version. Complétez et vérifiez les informations ; une reconnaissance n'est pas une preuve d'infraction.",
-      "ar": "لا يتم تحليل الفئة والموقع ووقت الصورة في هذا الإصدار بعد. أكمل التفاصيل وتحقق منها؛ التعرف ليس دليلاً على مخالفة.",
-      "ru": "Категория, место и время фото в этой версии пока не анализируются. Заполните и проверьте данные; распознавание не доказывает нарушение.",
-      "am": "ምድብ፣ ቦታ እና የፎቶ ሰዓት በዚህ ስሪት ገና አልተተነተኑም። ዝርዝሮቹን ይሙሉ እና ያረጋግጡ፤ ማወቅ የጥሰት ማስረጃ አይደለም።"
+    "Check the category, location and photo time. Photo metadata is a suggestion, not proof of an offence.": {
+      "fr": "Vérifiez la catégorie, le lieu et l'heure de la photo. Les métadonnées sont une suggestion, pas une preuve d'infraction.",
+      "ar": "تحقق من الفئة والموقع ووقت الصورة. بيانات الصورة اقتراح وليست دليلاً على مخالفة.",
+      "ru": "Проверьте категорию, место и время фотографии. Метаданные являются подсказкой, а не доказательством нарушения.",
+      "am": "ምድቡን፣ ቦታውን እና የፎቶውን ሰዓት ያረጋግጡ። የፎቶ ውሂብ ጥቆማ ነው፣ የጥፋት ማስረጃ አይደለም።"
     },
     "Correct category": {
       "fr": "Corriger la catégorie",
@@ -54,6 +54,18 @@
       "ar": "تعذر حذف الملف الشخصي.",
       "ru": "Не удалось удалить профиль.",
       "am": "መገለጫውን መሰረዝ አልተቻለም።"
+    },
+    "Could not read the photo. Try another photo.": {
+      "fr": "Impossible de lire la photo. Essayez une autre photo.",
+      "ar": "تعذرت قراءة الصورة. جرّب صورة أخرى.",
+      "ru": "Не удалось прочитать фотографию. Попробуйте другую.",
+      "am": "ፎቶውን ማንበብ አልተቻለም። ሌላ ፎቶ ይሞክሩ።"
+    },
+    "Could not remove an unused photo. It remains protected on this device.": {
+      "fr": "Impossible de supprimer une photo inutilisée. Elle reste protégée sur cet appareil.",
+      "ar": "تعذر حذف صورة غير مستخدمة. لا تزال محمية على هذا الجهاز.",
+      "ru": "Не удалось удалить неиспользуемую фотографию. Она остаётся защищённой на этом устройстве.",
+      "am": "ጥቅም ላይ ያልዋለ ፎቶ መሰረዝ አልተቻለም። በዚህ መሣሪያ ላይ እንደተጠበቀ ይቆያል።"
     },
     "Could not save. No profile was sent.": {
       "fr": "L'enregistrement a échoué. Aucun profil n'a été envoyé.",
@@ -127,6 +139,12 @@
       "ru": "Зашифровано только на этом устройстве, без синхронизации. «Удалить» убирает профиль и его ключ в связке ключей.",
       "am": "በዚህ መሣሪያ ላይ ብቻ የተመሰጠረ፣ አይመሳሰልም። መገለጫውን እና የቁልፍ ሰንሰለት ቁልፉን ለማስወገድ ሰርዝን ይጠቀሙ።"
     },
+    "Enter a name, a mobile or international phone number and a valid ID to save.": {
+      "fr": "Saisissez un nom, un numéro mobile ou international et une pièce d'identité valide pour enregistrer.",
+      "ar": "أدخل الاسم ورقم هاتف محمول أو دوليًا ورقم هوية صحيحًا للحفظ.",
+      "ru": "Для сохранения введите имя, мобильный или международный номер телефона и действительный номер удостоверения.",
+      "am": "ለማስቀመጥ ስም፣ የሞባይል ወይም ዓለም አቀፍ ስልክ ቁጥር እና ትክክለኛ መታወቂያ ያስገቡ።"
+    },
     "Examples": {
       "fr": "Exemples",
       "ar": "أمثلة",
@@ -168,6 +186,18 @@
       "ar": "الموقع",
       "ru": "Место",
       "am": "ቦታ"
+    },
+    "Location comes from the photo, not your current position. You can skip it and enter the report location yourself.": {
+      "fr": "Ce lieu vient de la photo, pas de votre position actuelle. Vous pouvez l'ignorer et saisir le lieu du signalement vous-même.",
+      "ar": "هذا هو الموقع المحفوظ في الصورة، وليس موقعك الحالي. يمكنك تخطيه وإدخال موقع البلاغ بنفسك.",
+      "ru": "Это место из фотографии, а не ваше текущее местоположение. Можно пропустить его и ввести место сообщения вручную.",
+      "am": "ይህ ቦታ ከፎቶው ነው፣ የአሁኑ ቦታዎ አይደለም። መዝለል እና የሪፖርቱን ቦታ ራስዎ ማስገባት ይችላሉ።"
+    },
+    "Machine-translated text, not yet reviewed by a native speaker. Some wording may be wrong.": {
+      "fr": "Texte traduit automatiquement, pas encore relu par un locuteur natif. Certaines formulations peuvent être erronées.",
+      "ar": "نص مترجم آليًا ولم يراجعه متحدث أصلي بعد. قد تكون بعض الصياغات غير صحيحة.",
+      "ru": "Текст переведён автоматически и ещё не проверен носителем языка. Некоторые формулировки могут быть неверны.",
+      "am": "ጽሑፉ በማሽን የተተረጎመ ነው፣ በአፍ መፍቻ ቋንቋ ተናጋሪ ገና አልተገመገመም። አንዳንድ አገላለጾች ትክክል ላይሆኑ ይችላሉ።"
     },
     "My reports": {
       "fr": "Mes signalements",
@@ -228,6 +258,12 @@
       "ar": "تبقى الصورة والتعرف على الجهاز. الملف الشخصي مشفّر محلياً.",
       "ru": "Фото и распознавание остаются на устройстве. Профиль зашифрован локально.",
       "am": "ፎቶ እና ማወቂያ በመሣሪያው ላይ ይቆያሉ። መገለጫው በአካባቢው ተመስጥሯል።"
+    },
+    "Photo coordinates. A street address still needs confirmation.": {
+      "fr": "Coordonnées de la photo. L'adresse doit encore être confirmée.",
+      "ar": "إحداثيات الصورة. لا يزال عنوان الشارع بحاجة إلى تأكيد.",
+      "ru": "Координаты фотографии. Адрес улицы ещё нужно подтвердить.",
+      "am": "የፎቶው መጋጠሚያዎች። የመንገድ አድራሻው አሁንም ማረጋገጥ ያስፈልገዋል።"
     },
     "Photo time": {
       "fr": "Heure de la photo",
@@ -337,6 +373,12 @@
       "ru": "Настройки",
       "am": "ቅንብሮች"
     },
+    "Skip photo location": {
+      "fr": "Ignorer le lieu de la photo",
+      "ar": "تخطي موقع الصورة",
+      "ru": "Пропустить место фотографии",
+      "am": "የፎቶውን ቦታ ዝለል"
+    },
     "Start with a photo": {
       "fr": "Commencez par une photo",
       "ar": "ابدأ بصورة",
@@ -354,6 +396,18 @@
       "ar": "يبقى التعرف على النص على جهازك",
       "ru": "Распознавание текста остаётся на вашем устройстве",
       "am": "የጽሑፍ ማወቂያ በመሣሪያዎ ላይ ይቆያል"
+    },
+    "Use location saved in this photo?": {
+      "fr": "Utiliser le lieu enregistré dans cette photo ?",
+      "ar": "هل تريد استخدام الموقع المحفوظ في هذه الصورة؟",
+      "ru": "Использовать место, сохранённое в фотографии?",
+      "am": "በዚህ ፎቶ የተቀመጠውን ቦታ ይጠቀሙ?"
+    },
+    "Use photo location": {
+      "fr": "Utiliser le lieu de la photo",
+      "ar": "استخدام موقع الصورة",
+      "ru": "Использовать место фотографии",
+      "am": "የፎቶውን ቦታ ተጠቀም"
     },
     "Vehicle on sidewalk": {
       "fr": "Véhicule sur le trottoir",
@@ -420,6 +474,114 @@
       "ar": "تم مسح البيانات عندما انتقل التطبيق إلى الخلفية. افتح القفل لتحميلها مرة أخرى.",
       "ru": "Данные были очищены при переходе приложения в фоновый режим. Разблокируйте, чтобы загрузить их снова.",
       "am": "መተግበሪያው ወደ ኋላ ሲሄድ ዝርዝሮቹ ጠርገዋል። እንደገና ለመጫን ይክፈቱ።"
+    },
+    "Advanced: municipal API (106)": {
+      "fr": "Avancé : API municipale (106)",
+      "ar": "متقدم: واجهة برمجة التطبيقات البلدية (106)",
+      "ru": "Дополнительно: муниципальный API (106)",
+      "am": "የላቀ: የከተማ API (106)"
+    },
+    "Optional in this development version. Stored only inside the encrypted on-device profile; never logged or sent.": {
+      "fr": "Facultatif dans cette version de développement. Stocké uniquement dans le profil chiffré de l'appareil ; jamais consigné ni envoyé.",
+      "ar": "اختياري في نسخة التطوير هذه. يُحفظ فقط داخل الملف الشخصي المشفر على الجهاز؛ لا يُسجَّل ولا يُرسَل أبدًا.",
+      "ru": "Необязательно в этой версии разработки. Хранится только внутри зашифрованного профиля на устройстве; никогда не записывается в журнал и не отправляется.",
+      "am": "በዚህ የልማት ስሪት አማራጭ ነው። በመሣሪያው ላይ ባለው በተመሰጠረው መገለጫ ውስጥ ብቻ ይቀመጣል፤ በቅጂ አይመዘገብም እና አይላክም።"
+    },
+    "Subscription key": {
+      "fr": "Clé d'abonnement",
+      "ar": "مفتاح الاشتراك",
+      "ru": "Ключ подписки",
+      "am": "የደንበኝነት ምዝገባ ቁልፍ"
+    },
+    "API username": {
+      "fr": "Nom d'utilisateur API",
+      "ar": "اسم مستخدم API",
+      "ru": "Имя пользователя API",
+      "am": "የAPI ተጠቃሚ ስም"
+    },
+    "API password": {
+      "fr": "Mot de passe API",
+      "ar": "كلمة مرور API",
+      "ru": "Пароль API",
+      "am": "የAPI የይለፍ ቃል"
+    },
+    "Missing: ": {
+      "fr": "Manquant : ",
+      "ar": "ناقص: ",
+      "ru": "Отсутствует: ",
+      "am": "ይጎድላል: "
+    },
+    "Send unavailable: missing municipal API credential(s): ": {
+      "fr": "Envoi indisponible : identifiants API municipaux manquants : ",
+      "ar": "الإرسال غير متاح: بيانات اعتماد API البلدية ناقصة: ",
+      "ru": "Отправка недоступна: отсутствуют учётные данные муниципального API: ",
+      "am": "መላክ አይችልም: የከተማ API ምስክርነቶች ይጎድላሉ: "
+    },
+    "Passport mode (no Israeli ID)": {
+      "fr": "Mode passeport (sans carte d'identité israélienne)",
+      "ar": "وضع جواز السفر (بدون هوية إسرائيلية)",
+      "ru": "Режим паспорта (без израильского удостоверения)",
+      "am": "የፓስፖርት ሁነታ (የእስራኤል መታወቂያ የለም)"
+    },
+    "Passport number": {
+      "fr": "Numéro de passeport",
+      "ar": "رقم جواز السفر",
+      "ru": "Номер паспорта",
+      "am": "የፓስፖርት ቁጥር"
+    },
+    "Invalid passport number": {
+      "fr": "Numéro de passeport invalide",
+      "ar": "رقم جواز سفر غير صالح",
+      "ru": "Недопустимый номер паспорта",
+      "am": "ልክ ያልሆነ የፓስፖርት ቁጥር"
+    },
+    "Passport number is required in passport mode": {
+      "fr": "Le numéro de passeport est requis en mode passeport",
+      "ar": "رقم جواز السفر مطلوب في وضع جواز السفر",
+      "ru": "В режиме паспорта требуется номер паспорта",
+      "am": "በፓስፖርት ሁነታ የፓስፖርት ቁጥር ያስፈልጋል"
+    },
+    "International number: the report will state it explicitly.": {
+      "fr": "Numéro international : le rapport l'indiquera explicitement.",
+      "ar": "رقم دولي: سيذكره البلاغ صراحةً.",
+      "ru": "Международный номер: в отчёте он будет указан явно.",
+      "am": "አለምአቀፍ ቁጥር: ሪፖርቱ በግልጽ ይጠቁመዋል።"
+    },
+    "Delete saved passport": {
+      "fr": "Supprimer le passeport enregistré",
+      "ar": "حذف جواز السفر المحفوظ",
+      "ru": "Удалить сохранённый паспорт",
+      "am": "የተቀመጠውን ፓስፖርት ሰርዝ"
+    },
+    "Delete the saved passport? The Israeli ID and the rest of the profile stay saved.": {
+      "fr": "Supprimer le passeport enregistré ? La carte d'identité israélienne et le reste du profil restent enregistrés.",
+      "ar": "حذف جواز السفر المحفوظ؟ تبقى الهوية الإسرائيلية وباقي الملف الشخصي محفوظين.",
+      "ru": "Удалить сохранённый паспорт? Израильское удостоверение и остальной профиль остаются сохранёнными.",
+      "am": "የተቀመጠውን ፓስፖርት ይሰርዙ? የእስራኤል መታወቂያ እና የተቀሩት የመገለጫ ክፍሎች ቀጥለው ይቆያሉ።"
+    },
+    "Passport deleted.": {
+      "fr": "Passeport supprimé.",
+      "ar": "تم حذف جواز السفر.",
+      "ru": "Паспорт удалён.",
+      "am": "ፓስፖርት ተሰርዟል።"
+    },
+    "Could not delete the passport.": {
+      "fr": "Impossible de supprimer le passeport.",
+      "ar": "تعذر حذف جواز السفر.",
+      "ru": "Не удалось удалить паспорт.",
+      "am": "ፓስፖርቱን መሰረዝ አልተቻለም።"
+    },
+    "Unlock to delete the saved passport": {
+      "fr": "Déverrouillez pour supprimer le passeport enregistré",
+      "ar": "افتح القفل لحذف جواز السفر المحفوظ",
+      "ru": "Разблокируйте, чтобы удалить сохранённый паспорт",
+      "am": "የተቀመጠውን ፓስፖርት ለመሰረዝ ይክፈቱ"
+    },
+    "Cancel": {
+      "fr": "Annuler",
+      "ar": "إلغاء",
+      "ru": "Отмена",
+      "am": "ሰርዝ"
     }
   }
 }
