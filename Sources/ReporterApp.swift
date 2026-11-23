@@ -334,7 +334,7 @@ struct ContentView: View {
                             Button(language.text("שיתוף החבילה למסלול ההגשה", "Share package to the filing route")) { shareExport = true }
                                 .frame(minHeight: 44).accessibilityIdentifier("workflow-share-export")
                             Button(language.text("יבוא אישור תיק", "Import case receipt")) { importReceipt = true }
-                                .frame(minHeight: 44).accessibilityIdentifier("workflow-import-receipt")
+                                .frame(minHeight: 44).disabled(true).accessibilityIdentifier("workflow-import-receipt")
                         }
                         Text(language.text("ההגשה עצמה מתבצעת רק במסלול הקיים והמאושר. האפליקציה לא שולחת דבר.", "Filing itself happens only through the existing approved route. The app sends nothing."))
                             .font(.caption).foregroundColor(.secondary)

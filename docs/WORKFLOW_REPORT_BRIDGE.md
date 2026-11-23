@@ -70,3 +70,10 @@ app session. SharedMockServerTests separately exercises the same coordinator and
 asserts that reopening its durable journal does not create a second case.
 Native results and screenshots remain unverified until exact-head macOS CI runs.
 These tests establish no real municipal acceptance or deployed broker.
+
+### Receipt authenticity correction
+
+Manual JSON receipt import is now disabled and always refuses, including when all
+manifest/photo hashes match. Such binding is necessary but does not authenticate
+municipal acceptance. The restart tests use an explicitly synthetic authenticated
+source boundary; real receipt import requires the protected reader below.

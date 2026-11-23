@@ -47,14 +47,17 @@ final class WorkflowReceiptImporterTests: XCTestCase {
         let export = try WorkflowReportExporter.write(review: review, approval: review.approve(), parent: root)
         let claim = Data(PythonJson.dumps(record).utf8)
         let submissions = root.appendingPathComponent("submissions", isDirectory: true)
-        let imported = try WorkflowReceiptTransfer.importClaim(claim, exportDirectory: export,
-                                                               submissionsDirectory: submissions)
+        XCTAssertThrowsError(try WorkflowReceiptTransfer.importClaim(claim, exportDirectory: export,
+            submissionsDirectory: submissions), "Matching user-selected JSON is not authenticated acceptance")
+        XCTAssertTrue(SentReportsLog(submissionsDir: submissions).scan().entries.isEmpty)
+        let imported = try WorkflowReceiptImporter(submissionsDirectory: submissions)
+            .importCompleted(exportDirectory: export, runID: "7", source: source(record, review: review))
         XCTAssertEqual(imported.identifier, "synthetic-web-receipt")
         let inventory = SentReportsLog(submissionsDir: submissions).scan()
         XCTAssertEqual(inventory.entries.map { $0.identifier }, ["synthetic-web-receipt"])
         // Idempotent reread from the same claim and export directory.
-        _ = try WorkflowReceiptTransfer.importClaim(claim, exportDirectory: export,
-                                                    submissionsDirectory: submissions)
+        _ = try WorkflowReceiptImporter(submissionsDirectory: submissions)
+            .importCompleted(exportDirectory: export, runID: "7", source: source(record, review: review))
         XCTAssertEqual(SentReportsLog(submissionsDir: submissions).scan().entries.count, 1)
     }
 
