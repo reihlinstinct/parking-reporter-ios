@@ -274,8 +274,7 @@ struct ContentView: View {
                 Button(language.text("ביטול", "Cancel"), role: .cancel) { pendingSendReview = nil }
                 Button(language.text("שלח", "Send")) { runSend() }
             } message: {
-                Text(sendAlertMessage
-                     + "\n" + categoryValue + " • " + (pendingSendReview?.fields.locationDescription ?? ""))
+                Text(sendConfirmationSummary)
             }
     }
     // The review scroll content, extracted so the page expression and the
@@ -399,6 +398,11 @@ struct ContentView: View {
             return language.text("שליחת הדיווח לעירייה", "Send the report to the municipality")
         }
         return language.text("שליחה לשרת בדיקה מקומי בלבד", "Send to local mock server only")
+    }
+    private var sendConfirmationSummary: String {
+        let address: String = pendingSendReview?.fields.locationDescription ?? ""
+        let details: [String] = [sendAlertMessage, "\n", categoryValue, " • ", address]
+        return details.joined()
     }
     private var sendAlertMessage: String {
         if workflowBroker != nil {

@@ -25,7 +25,7 @@ class CompanionTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.backend = Backend()
         self.app = CompanionApplication(b'synthetic-session-value-32-bytes-long',
-            DurableCompanionAttempts(Path(self.tmp.name) / 'attempts'), self.backend)
+            DurableCompanionAttempts(Path(self.tmp.name).resolve() / 'attempts'), self.backend)
         self.auth = 'Bearer synthetic-session-value-32-bytes-long'
         original, outgoing = b'original-synthetic', b'outgoing-synthetic'
         oh, jh = hashlib.sha256(original).hexdigest(), hashlib.sha256(outgoing).hexdigest()
@@ -49,7 +49,7 @@ class CompanionTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.handle('submit')
         self.backend.fail = False
         self.app = CompanionApplication(b'synthetic-session-value-32-bytes-long',
-            DurableCompanionAttempts(Path(self.tmp.name) / 'attempts'), self.backend)
+            DurableCompanionAttempts(Path(self.tmp.name).resolve() / 'attempts'), self.backend)
         with self.assertRaises(FileExistsError): self.handle('submit')
         self.assertEqual(self.backend.calls.count('submit'), 1)
     def testAuthenticationAndChangedBytesRefuseBeforeBackend(self):
