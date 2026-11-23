@@ -18,7 +18,7 @@ jobs:
       - run: python3 scripts/check_ios_strings.py
       - run: python3 scripts/check_device_docs.py
       - run: python3 -m unittest discover -s scripts -p "test_pack_workflow_export.py"
-      - run: python3 -m unittest discover -s scripts -p "test_workflow_private_reader.py"
+      - run: python3 -m unittest discover -s scripts -p "test_workflow*.py"
       - run: python3 -m unittest discover -s scripts -p "test_check_device_docs.py"
       - run: brew install xcodegen
       - run: xcodegen generate

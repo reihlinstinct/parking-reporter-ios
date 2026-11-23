@@ -100,3 +100,24 @@ owner-only first dispatch, source/expiry/writer fencing, VPN and protected repor
 identity. No existing authenticated iPhone-to-host network endpoint was found in
 that source. Deploying/pairing that entrypoint is distinct from implementing these
 components; no arbitrary host or on-device GitHub token is substituted.
+
+### Companion transport and host core, not deployed
+
+`WorkflowHTTPBroker` is the concrete native HTTPS transport for the protected
+companion. Configuration requires an explicitly paired HTTPS origin and a
+companion-scoped bearer supplier, never an on-device GitHub token. It uses the
+existing bounded no-redirect transport. Preflight, one-time exact export upload
+and bound authoritative receipt return implement the existing session interfaces.
+There is no default host, pairing credential, live UI activation or deployment.
+Pending/unknown receipts remain held and do not become success.
+
+`workflow_companion.py` provides the host-neutral authenticated application core:
+constant-time session checks, bounded exact manifest/photo bindings, required
+backend authority/validator checks, durable original-keyed attempt before effects,
+create-only run acknowledgement and bound receipt lookup. It starts no server and
+performs no dispatch itself. The production backend still must connect the existing
+private pack/encrypt/stage/source/fence/dispatch mechanism and private reader.
+The backend is intentionally required, not a permissive success stub. Five host
+core synthetic tests cover authentication, unchanged bytes, uncertainty/restart
+no-replay, pending receipts and preflight without effects. Native transport tests
+remain unrun pending macOS CI. This is implementation progress, not deployed E2E.
