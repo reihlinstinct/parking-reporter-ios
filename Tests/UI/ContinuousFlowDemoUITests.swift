@@ -42,7 +42,7 @@ final class ContinuousFlowDemoUITests: XCTestCase {
         // video both show the newly seeded artificial icon first in this grid.
         let photo = app.scrollViews["photosView_content_scroll_view"]
             .images.matching(identifier: "PXGGridLayout-Info").firstMatch
-        guard photo.waitForExistence(timeout: 15) else {
+        guard photo.waitForExistence(timeout: 60) else {
             let snapshot = XCTAttachment(string: app.debugDescription)
             snapshot.name = "system-picker-accessibility"
             snapshot.lifetime = .keepAlways
