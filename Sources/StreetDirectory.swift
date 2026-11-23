@@ -37,6 +37,13 @@ struct StreetDirectory {
         let address: String
         let latitude: Double
         let longitude: Double
+        /// Municipal street identity resolved at lookup time (#150): the exact
+        /// street code, street name and house number the report payload
+        /// requires. Never re-derived from the display line, which a user edit
+        /// can change without a lookup.
+        let streetCode: String
+        let streetName: String
+        let house: String
     }
 
     /// Nearest numbered address to the crossing of two streets.
@@ -46,6 +53,11 @@ struct StreetDirectory {
         let longitude: Double
         let streetNameA: String
         let streetNameB: String
+        /// Municipal street identity of the chosen nearest numbered address,
+        /// resolved at lookup time (#150), same rule as ConfirmableAddress.
+        let streetCode: String
+        let streetName: String
+        let house: String
     }
 
     private let streets: [String: String]
@@ -98,7 +110,9 @@ struct StreetDirectory {
             throw AddressError.municipalInput("This address has multiple location points. Confirm another exact address.")
         }
         return ConfirmableAddress(address: "\(resolved.streetName) \(resolved.house)",
-                                  latitude: point.latitude, longitude: point.longitude)
+                                  latitude: point.latitude, longitude: point.longitude,
+                                  streetCode: resolved.streetCode, streetName: resolved.streetName,
+                                  house: resolved.house)
     }
 
     /// Offline lookup for a spot at the crossing of two streets (the city form only takes a street
@@ -134,7 +148,9 @@ struct StreetDirectory {
         let nearest = [best.0, best.1].min(by: { ($0.code.flatMap { Int($0) } ?? Int.max) < ($1.code.flatMap { Int($0) } ?? Int.max) })!
         return IntersectionAddress(address: "\(streets[nearest.code!]!) \(nearest.house)",
                                    latitude: nearest.latitude, longitude: nearest.longitude,
-                                   streetNameA: streets[codeA]!, streetNameB: streets[codeB]!)
+                                   streetNameA: streets[codeA]!, streetNameB: streets[codeB]!,
+                                   streetCode: nearest.code!, streetName: streets[nearest.code!]!,
+                                   house: nearest.house)
     }
 
     /// Points of a street. Exact-coded points always win. Tail-named points are a fallback: used

@@ -58,8 +58,10 @@ struct HistoryView: View {
     }
 
     @State private var detail: SentReportDetail?
+    @State private var inventoryRevision = 0
 
     var body: some View {
+        let _ = inventoryRevision
         let scan = log?.scan()
         let sent = scan?.entries ?? []
         // The sent inventory is trustworthy only when the journal scan
@@ -125,6 +127,7 @@ struct HistoryView: View {
             }
             .listStyle(.insetGrouped)
             .navigationTitle(t("reports.title"))
+            .onAppear { inventoryRevision += 1 }
             .sheet(item: $detail) { detail in
                 SentReportDetailView(detail: detail, language: language) { self.detail = nil }
             }

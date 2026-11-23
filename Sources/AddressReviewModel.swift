@@ -36,6 +36,13 @@ struct AddressReviewModel: Equatable {
     private(set) var pendingCrossing: StreetDirectory.IntersectionAddress?
     private(set) var lookupFailed = false
     private(set) var generation = 0
+    /// Municipal street identity of the CONFIRMED address (#150), set only by
+    /// confirmPending from the looked-up result and cleared by a manual
+    /// address edit. Same lifetime as the confirmed address itself: a pending
+    /// lookup invalidation never clears a confirmation.
+    private(set) var confirmedStreetCode: String? = nil
+    private(set) var confirmedStreetName: String? = nil
+    private(set) var confirmedHouse: String? = nil
 
     init(photoLatitude: Double?, photoLongitude: Double?) {
         self.photoLatitude = photoLatitude
@@ -94,6 +101,9 @@ struct AddressReviewModel: Equatable {
             addressBaseline = result.address
             confirmedLatitude = result.latitude
             confirmedLongitude = result.longitude
+            confirmedStreetCode = result.streetCode
+            confirmedStreetName = result.streetName
+            confirmedHouse = result.house
             confirmedSource = .manual
             warnings.subtract([.missingGps, .addressNeedsConfirmation, .suggestedAddressNeedsConfirmation, .locationNeedsConfirmation])
             pendingResult = nil
@@ -102,6 +112,9 @@ struct AddressReviewModel: Equatable {
             addressBaseline = crossing.address
             confirmedLatitude = crossing.latitude
             confirmedLongitude = crossing.longitude
+            confirmedStreetCode = crossing.streetCode
+            confirmedStreetName = crossing.streetName
+            confirmedHouse = crossing.house
             confirmedSource = .manual
             warnings.subtract([.missingGps, .addressNeedsConfirmation, .suggestedAddressNeedsConfirmation, .locationNeedsConfirmation])
             pendingCrossing = nil
@@ -112,6 +125,11 @@ struct AddressReviewModel: Equatable {
     /// typing and deleting back to the baseline re-flags the warning.
     mutating func editAddress(_ typed: String) {
         address = typed
+        // A typed address has no looked-up municipal identity; the previous
+        // confirmation's street code can never ride along on edited text.
+        confirmedStreetCode = nil
+        confirmedStreetName = nil
+        confirmedHouse = nil
         warnings.subtract([.addressNeedsConfirmation, .suggestedAddressNeedsConfirmation])
         if typed == addressBaseline {
             warnings.formUnion([.addressNeedsConfirmation])

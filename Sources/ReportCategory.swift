@@ -44,6 +44,12 @@ struct CategoryReviewDraft: Equatable, Codable {
     // Confirmed report coordinates from the address editor; distinct from the photo's own GPS.
     var confirmedLatitude: Double?
     var confirmedLongitude: Double?
+    // Municipal street identity of the confirmed address (#150), carried from
+    // the lookup result through the address editor. Nil for a typed or
+    // photo-location-only address; a nil code keeps in-app sending blocked.
+    var confirmedStreetCode: String? = nil
+    var confirmedStreetName: String? = nil
+    var confirmedHouse: String? = nil
     var confirmedTime = ""
     var description = ""
     /// The language the description text is actually written in (ReviewLanguage raw value).

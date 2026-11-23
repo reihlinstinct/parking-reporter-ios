@@ -120,6 +120,32 @@ final class SharedMockServerTests: XCTestCase {
 
     // MARK: - Happy path
 
+    /// End-to-end native composition using the SAME coordinator the Send
+    /// button calls: reviewed fields -> real HTTP client -> durable journal
+    /// -> history. Reopening the report must not make another CreateCase.
+    func testSendControllerThroughRealHTTPToDurableHistoryWithoutReplay() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fields = WorkflowReportFields(reportID: "synthetic-native-send", text: "דיווח סינתטי בלבד",
+            subjectCode: "1145", streetCode: "1630", streetName: "הפלמח", houseNumber: "900",
+            locationDescription: "הפלמח 900", coordinateX: 220000, coordinateY: 630500,
+            plate: nil, plateClass: nil)
+        let route = SendController.Route.localMock(baseURL: try XCTUnwrap(mockBaseURL()))
+        let identifier = try await SendController.submit(route: route, profile: nil,
+            fields: fields, jpeg: jpeg, submissionsDir: root, fileNameGenerator: { "synthetic.jpg" })
+        XCTAssertEqual(identifier, "0000-" + "0000001")
+        let log = SentReportsLog(submissionsDir: root).scan()
+        XCTAssertFalse(log.incomplete)
+        XCTAssertEqual(log.entries.map { $0.identifier }, [identifier])
+        XCTAssertEqual(log.entries.first?.stableId, fields.reportID)
+        let again = try await SendController.submit(route: route, profile: nil,
+            fields: fields, jpeg: jpeg, submissionsDir: root)
+        XCTAssertEqual(again, identifier)
+        let stats = try await control.stats()
+        XCTAssertEqual(stats["CreateCase"], 1)
+        XCTAssertEqual(stats["AddFileToCase"], 1)
+    }
+
     func testFullSubmissionSequenceOverRealHTTP() async throws {
         let token = try await client.login()
         XCTAssertFalse(token.isEmpty)

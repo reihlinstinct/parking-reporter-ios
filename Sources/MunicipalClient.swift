@@ -172,6 +172,20 @@ final class URLSessionMunicipalClient: MunicipalClient {
                                   password: password, protocolClasses: protocolClasses, diagnostic: diagnostic)
     }
 
+    #if DEBUG
+    /// Debug-only qualification lane (#150): real networking to a
+    /// caller-supplied base URL - the app owner's shared local mock over a
+    /// loopback socket, with no URLProtocol stubs, so a debug app build can
+    /// run the full submission sequence the CI workflow qualifies. Release
+    /// builds cannot construct this client; the documented municipal
+    /// endpoint stays the only release path.
+    static func forLocalMock(baseURL: String, subscriptionKey: String, username: String, password: String,
+                             diagnostic: ((MunicipalDiagnostic) -> Void)? = nil) -> URLSessionMunicipalClient {
+        URLSessionMunicipalClient(baseURL: baseURL, subscriptionKey: subscriptionKey, username: username,
+                                  password: password, protocolClasses: nil, diagnostic: diagnostic)
+    }
+    #endif
+
     func login() async throws -> String {
         let result = try await post("Login", .object([
             ("UserName", .string(username)),

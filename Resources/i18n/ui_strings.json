@@ -847,6 +847,36 @@
       "ar": "يحدث التقديم نفسه فقط عبر المسار الحالي المعتمد. التطبيق لا يرسل شيئًا.",
       "ru": "Сама подача происходит только через существующий одобренный маршрут. Приложение ничего не отправляет.",
       "am": "ማቅረብ ራሱ በአለባበሱ በጸደቀው መስመር ብቻ ነው። መተግበሪያው ምንም አይልክም።"
+    },
+    "Confirm a looked-up address and review the JPEG before sending.": {
+      "fr": "Confirmez une adresse trouvée et vérifiez le JPEG avant l’envoi.",
+      "ar": "أكد عنوانًا من البحث وراجع JPEG قبل الإرسال.",
+      "ru": "Подтвердите найденный адрес и проверьте JPEG перед отправкой.",
+      "am": "ከመላክዎ በፊት የተገኘውን አድራሻ ያረጋግጡ እና JPEG ይመልከቱ።"
+    },
+    "Mock acceptance saved in history: ": {
+      "fr": "Accusé de réception de test enregistré : ",
+      "ar": "تم حفظ قبول خادم الاختبار في السجل: ",
+      "ru": "Подтверждение тестового сервера сохранено: ",
+      "am": "የሙከራ አገልጋዩ ማረጋገጫ በታሪክ ተቀምጧል፦ "
+    },
+    "Send to local mock server only": {
+      "fr": "Envoyer uniquement au serveur de test local",
+      "ar": "الإرسال إلى خادم اختبار محلي فقط",
+      "ru": "Отправить только на локальный тестовый сервер",
+      "am": "ወደ አካባቢ የሙከራ አገልጋይ ብቻ ላክ"
+    },
+    "Sending did not complete. Check history before another attempt; no automatic retry.": {
+      "fr": "Envoi incomplet. Consultez l’historique avant de réessayer. Aucun nouvel essai automatique.",
+      "ar": "لم يكتمل الإرسال. تحقق من السجل قبل المحاولة مجددًا؛ لا توجد إعادة محاولة تلقائية.",
+      "ru": "Отправка не завершена. Проверьте историю перед новой попыткой. Автоматического повтора нет.",
+      "am": "መላክ አልተጠናቀቀም። እንደገና ከመሞከርዎ በፊት ታሪኩን ያረጋግጡ፤ ራስ-ሰር ድጋሚ ሙከራ የለም።"
+    },
+    "The report goes to a local mock server, not the municipality. No automatic retry.": {
+      "fr": "Le signalement est envoyé au serveur de test local, pas à la municipalité. Aucun nouvel essai automatique.",
+      "ar": "يُرسل البلاغ إلى خادم اختبار محلي، وليس إلى البلدية. لا توجد إعادة محاولة تلقائية.",
+      "ru": "Отчёт поступит на локальный тестовый сервер, не в муниципалитет. Автоматического повтора нет.",
+      "am": "ሪፖርቱ ወደ አካባቢ የሙከራ አገልጋይ ይላካል፣ ወደ ማዘጋጃ ቤት አይደለም። ራስ-ሰር ድጋሚ ሙከራ የለም።"
     }
   }
 }

@@ -62,6 +62,24 @@ final class AddressReviewModelTests: XCTestCase {
         XCTAssertTrue(model.warnings.isEmpty)
         XCTAssertEqual(model.photoLatitude, nil)
     }
+    func testMunicipalStreetIdentityRequiresLookupConfirmationAndDoesNotSurviveManualEdits() throws {
+        var model = AddressReviewModel(photoLatitude: nil, photoLongitude: nil)
+        let result = try directory().findConfirmedAddress(street: "אגריפס", house: "10")
+        XCTAssertEqual(result.streetCode, "100")
+        XCTAssertEqual(result.house, "10")
+        _ = model.deliver(token: model.lookupToken(), result: .success(result))
+        XCTAssertNil(model.confirmedStreetCode)
+        model.confirmPending()
+        XCTAssertEqual(model.confirmedStreetCode, "100")
+        XCTAssertEqual(model.confirmedStreetName, "אגריפס")
+        XCTAssertEqual(model.confirmedHouse, "10")
+        model.invalidateLookups()
+        XCTAssertEqual(model.confirmedStreetCode, "100")
+        model.editAddress("כתובת אחרת 12")
+        XCTAssertNil(model.confirmedStreetCode)
+        XCTAssertNil(model.confirmedStreetName)
+        XCTAssertNil(model.confirmedHouse)
+    }
     func testStaleCallbacksAreIgnored() throws {
         var model = AddressReviewModel(photoLatitude: nil, photoLongitude: nil)
         let stale = model.lookupToken()

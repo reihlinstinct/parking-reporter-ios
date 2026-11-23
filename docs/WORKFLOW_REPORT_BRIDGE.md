@@ -44,3 +44,29 @@ This is an orchestration core, not a deployed broker or a newly activated UI Sen
 `verify_native_workflow_export.py` is a synthetic-only host diagnostic for the native test attachments. It reads the actual scripts from pinned Android commit6d8772a6f59b722e8ddc211f35da46b507c6f4ca, packages the export, runs actual approved_report.validate_package and execute with only a synthetic API, checks on-disk creating/attaching intent before each fake write and refuses a second execution. It emits a synthetic primary-claim fixture for independent native importer checks. It never loads a key, calls the city or dispatches anything. Its source guard admits only the fixed synthetic report ID/text. A host-generated synthetic fixture passed this diagnostic locally; actual Swift-produced files remain to be checked after native CI.
 
 The follow-up also synchronizes both the claim file and containing directory before handoff, bounds claim reads at1024bytes, refuses a symlinked workflow directory, and uses create-only publication for imported history so an already-created state cannot be silently replaced in a check/write race. These protections are native-unrun until CI; failure to confirm durability refuses the effect.
+
+
+## Native loopback qualification (#150 follow-up)
+
+The composition now also wires a real Send action to the existing native municipal
+client and durable submission journal, for DEBUG local-mock qualification only.
+It requires both the explicit `--enable-live-send` argument and a loopback-only
+`MOCK_MUNICIPAL_BASE_URL`. Default launches and release builds cannot enable it.
+It never substitutes for the protected GitHub+VPN production broker: direct
+municipal execution is refused by this coordinator, even if credentials exist.
+
+Address confirmation now retains the numeric municipal street identity and house
+number from the lookup result. Manual display-address edits clear that identity.
+Sending freezes the current report, requires prior exact-JPEG review, asks for
+explicit confirmation, rechecks the snapshot, makes one journaled attempt and
+shows the response identifier that the same journal exposes to real history.
+The local-mock confirmation and success text explicitly identify a test server.
+The mock reporter identity and credentials are synthetic, never read from the
+reporter's profile. The private production reporter identity remains the runner's.
+
+NativeSendUITests exercises actual import/OCR, category/address confirmation,
+JPEG review, Send confirmation, real HTTP, receipt display and history in one
+app session. SharedMockServerTests separately exercises the same coordinator and
+asserts that reopening its durable journal does not create a second case.
+Native results and screenshots remain unverified until exact-head macOS CI runs.
+These tests establish no real municipal acceptance or deployed broker.

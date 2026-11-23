@@ -64,6 +64,11 @@ struct ContentView: View {
     /// Fixed IDs of missing municipal credentials (issue #92), read from the plaintext
     /// record only: the review screen explains an unavailable Send without decrypting.
     @State private var missingCredentials: [String] = []
+    /// In-app send state (#150): the review snapshot the confirmation alert shows,
+    /// and whether one durable submission attempt is in flight.
+    @State private var pendingSendReview: WorkflowReportReview?
+    @State private var sendConfirmation = false
+    @State private var sending = false
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
     @State private var privacy = false
     private let accent = AppTheme.accent
@@ -96,10 +101,6 @@ struct ContentView: View {
             _reportTime = State(initialValue: evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? "")
             _askPhotoLocation = State(initialValue: true)
         }
-        var seeded = CategoryReviewDraft()
-        seeded.select(category)
-        _draft = State(initialValue: seeded)
-        _catalog = State(initialValue: args.contains("--preview-no-catalog") ? nil : try? MunicipalSubjectCatalog.bundled())
         _addressRepository = State(initialValue: Self.makeRepository(preview: demo))
     }
     private static func makeRepository(preview: Bool) -> AddressRepository? {
@@ -201,6 +202,9 @@ struct ContentView: View {
                                           location = model.address
                                           draft.confirmedLatitude = model.confirmedLatitude
                                           draft.confirmedLongitude = model.confirmedLongitude
+                                          draft.confirmedStreetCode = model.confirmedStreetCode
+                                          draft.confirmedStreetName = model.confirmedStreetName
+                                          draft.confirmedHouse = model.confirmedHouse
                                       }
                                   },
                                   dismiss: { addressEditor = false })
@@ -320,18 +324,6 @@ struct ContentView: View {
                         }
                     }
                     Text(language.text("בדקו את סוג הדיווח, המיקום ומועד הצילום. נתוני התמונה הם הצעה, לא הוכחה לעבירה.", "Check the category, location and photo time. Photo metadata is a suggestion, not proof of an offence.")).font(.caption).foregroundColor(.secondary)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(language.text("נוסח הדיווח", "Report text")).font(.caption).foregroundColor(.secondary)
-                        TextEditor(text: Binding(get: { draft.description }, set: { draft.applyUserEdit($0); userEditedDescription = true }))
-                            .frame(minHeight: 96)
-                            .padding(4)
-                            .background(Color(.secondarySystemGroupedBackground)).cornerRadius(10)
-                            .accessibilityIdentifier("report-text-editor")
-                        if templateNeedsReview {
-                            Text(language.text("הקטגוריה השתנתה אצל העירייה; הנוסח לא הוחלף.", "The category changed at the municipality; the text was not replaced."))
-                                .font(.caption).foregroundColor(.orange)
-                        }
-                    }
                     Button(language.text("בדיקת חבילה לייצוא מקומי", "Review package for local export")) {
                         do { workflowReview = try currentWorkflowReview() }
                         catch { status = language.text("יש להשלים ולבדוק קטגוריה, כתובת, נוסח ותמונה לפני ייצוא.", "Complete and review category, address, text and photo before export.") }
@@ -354,13 +346,29 @@ struct ContentView: View {
             .onAppear { missingCredentials = MissingCredentialStore().load() }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 6) {
-                    Button {} label: { Label(language.text("שלח", "Send"), systemImage: "paperplane.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 48) }.foregroundColor(.white).background(Color.gray).cornerRadius(14).disabled(true)
-                    Text(language.text("אין שליחת דיווח בגרסה זו", "No report submission in this version")).font(.caption.weight(.medium)).foregroundColor(accent)
-                    if !missingCredentials.isEmpty {
-                        Text(language.text("שליחה לא זמינה: חסרים פרטי גישה ל-API עירוני: ", "Send unavailable: missing municipal API credential(s): ") + missingCredentials.joined(separator: ", "))
-                            .font(.caption).foregroundColor(.secondary)
+                    if SendController.route() != nil {
+                        Button { prepareSend() } label: {
+                            Label(language.text("שלח", "Send"), systemImage: "paperplane.fill")
+                                .font(.headline).frame(maxWidth: .infinity).frame(height: 48)
+                        }.foregroundColor(.white).background(sending ? Color.gray : accent).cornerRadius(14)
+                            .disabled(busy || sending || storedOriginal == nil)
+                            .accessibilityIdentifier("send-report")
+                    } else {
+                        Button {} label: { Label(language.text("שלח", "Send"), systemImage: "paperplane.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 48) }.foregroundColor(.white).background(Color.gray).cornerRadius(14).disabled(true)
+                        Text(language.text("אין שליחת דיווח בגרסה זו", "No report submission in this version")).font(.caption.weight(.medium)).foregroundColor(accent)
+                        if !missingCredentials.isEmpty {
+                            Text(language.text("שליחה לא זמינה: חסרים פרטי גישה ל-API עירוני: ", "Send unavailable: missing municipal API credential(s): ") + missingCredentials.joined(separator: ", "))
+                                .font(.caption).foregroundColor(.secondary)
+                        }
                     }
                 }.padding(.horizontal, 16).padding(.vertical, 8).background(Color(.systemGroupedBackground))
+            }
+            .alert(language.text("שליחה לשרת בדיקה מקומי בלבד", "Send to local mock server only"), isPresented: $sendConfirmation) {
+                Button(language.text("ביטול", "Cancel"), role: .cancel) { pendingSendReview = nil }
+                Button(language.text("שלח", "Send")) { runSend() }
+            } message: {
+                Text(language.text("הדיווח יישלח לשרת בדיקה מקומי, לא לעירייה. אין ניסיון חוזר אוטומטי.", "The report goes to a local mock server, not the municipality. No automatic retry.")
+                     + "\n" + categoryValue + " • " + (pendingSendReview?.fields.locationDescription ?? ""))
             }
     }
     private func detailRow(_ title: String, value: String, field: DetailField) -> some View {
@@ -395,6 +403,50 @@ struct ContentView: View {
         } catch { status = language.text("לא ניתן לקרוא את התמונה. נסו תמונה אחרת.", "Could not read the photo. Try another photo.") }
         #endif
     }
+    private func prepareSend() {
+        guard SendController.route() != nil, !sending else { return }
+        do {
+            let snapshot = try currentWorkflowReview()
+            guard !snapshot.fields.streetCode.isEmpty,
+                  reviewedOutgoingSHA256 == snapshot.prepared.outgoingSHA256 else {
+                throw WorkflowBridgeError.reviewRequired
+            }
+            pendingSendReview = snapshot
+            sendConfirmation = true
+        } catch {
+            status = language.text("יש לאשר כתובת מהחיפוש ולבדוק את ה-JPEG לפני שליחה.", "Confirm a looked-up address and review the JPEG before sending.")
+        }
+    }
+    private func runSend() {
+        guard let route = SendController.route(), let snapshot = pendingSendReview, !sending else { return }
+        pendingSendReview = nil
+        do {
+            let current = try currentWorkflowReview()
+            try current.require(snapshot.approve())
+            guard reviewedOutgoingSHA256 == current.prepared.outgoingSHA256 else {
+                throw WorkflowBridgeError.reviewRequired
+            }
+            let jpeg = try current.prepared.jpegForSubmission(original: current.original,
+                reviewedSHA256: current.prepared.outgoingSHA256)
+            let support = try FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true)
+            sending = true
+            Task { @MainActor in
+                defer { sending = false }
+                do {
+                    let identifier = try await SendController.submit(route: route, profile: nil,
+                        fields: current.fields, jpeg: Array(jpeg),
+                        submissionsDir: support.appendingPathComponent("submissions", isDirectory: true))
+                    status = language.text("אישור משרת הבדיקה נשמר בהיסטוריה: ", "Mock acceptance saved in history: ") + identifier
+                } catch {
+                    // Do not display raw network errors or credential-bearing diagnostics.
+                    status = language.text("השליחה לא הושלמה. בדקו את ההיסטוריה לפני ניסיון נוסף; אין ניסיון חוזר אוטומטי.", "Sending did not complete. Check history before another attempt; no automatic retry.")
+                }
+            }
+        } catch {
+            status = language.text("הפרטים השתנו או שלא ניתן לייצא. בדקו שוב; שום דיווח לא נשלח.", "Details changed or export failed. Review again; no report was sent.")
+        }
+    }
     private func currentWorkflowReview() throws -> WorkflowReportReview {
         guard let original = storedOriginal?.evidence, let prepared = preparedOutgoing,
               let subject = draft.municipalSubjectCode, let catalog = catalog,
@@ -409,7 +461,8 @@ struct ContentView: View {
         }
         let coordinates = try Itm.toItm(latitude: latitude, longitude: longitude)
         let fields = WorkflowReportFields(reportID: workflowReportID, text: draft.description,
-            subjectCode: subject, streetCode: "", streetName: "", houseNumber: "",
+            subjectCode: subject, streetCode: draft.confirmedStreetCode ?? "",
+            streetName: draft.confirmedStreetName ?? "", houseNumber: draft.confirmedHouse ?? "",
             locationDescription: draft.location, coordinateX: coordinates.x, coordinateY: coordinates.y,
             plate: required ? draft.detectedPlate?.number : nil,
             plateClass: required ? draft.detectedPlate?.kind.rawValue : nil)
