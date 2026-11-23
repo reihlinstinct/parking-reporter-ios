@@ -41,7 +41,7 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--preview-en", "--preview-onboarding"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Welcome to Clear Sidewalks"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Welcome to Jerusalem 106 reporting"].waitForExistence(timeout: 20))
         app.buttons["Get started"].tap()
         XCTAssertTrue(app.navigationBars["Basic setup"].waitForExistence(timeout: 10))
         let save = app.buttons["onboarding.save"]
@@ -61,6 +61,6 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--preview-he", "--preview-onboarding"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["ברוכים הבאים למדרכות פנויות"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["ברוכים הבאים לדיווח ל-106 עיריית ירושלים"].waitForExistence(timeout: 20))
     }
 }
