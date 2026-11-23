@@ -23,7 +23,7 @@ final class ItmTests: XCTestCase {
     func testInvalidInputRefused() {
         for (lat, lon) in [(Double.nan, 35.0), (95.0, 35.0), (31.0, 200.0)] {
             XCTAssertThrowsError(try Itm.toItm(latitude: lat, longitude: lon)) { error in
-                guard case AddressError.invalidInput = error else { return XCTFail("accepted \(lat),\(lon)") }
+                guard case MunicipalError.input = error else { return XCTFail("accepted \(lat),\(lon)") }
             }
         }
     }
