@@ -47,8 +47,19 @@ final class NativeSendUITests: XCTestCase {
         let find = app.buttons["find-address"]
         reveal(find, in: app); find.tap()
         let confirm = app.buttons["confirm-address"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 15))
-        reveal(confirm, in: app); confirm.tap()
+        // The confirmation is below the result coordinates and may be
+        // virtualized while the address keyboard is still open. Scroll the
+        // real form before requiring existence, never bypass confirmation.
+        reveal(confirm, in: app)
+        guard confirm.waitForExistence(timeout: 15), confirm.isHittable else {
+            let snapshot = XCTAttachment(string: app.debugDescription)
+            snapshot.name = "address-confirmation-not-visible"
+            snapshot.lifetime = .keepAlways
+            add(snapshot)
+            XCTFail("Looked-up address requires its visible confirmation button")
+            return
+        }
+        confirm.tap()
         app.buttons["סיום"].tap()
         let jpeg = app.buttons["בדיקת JPEG לשליחה"]
         reveal(jpeg, in: app); jpeg.tap()
