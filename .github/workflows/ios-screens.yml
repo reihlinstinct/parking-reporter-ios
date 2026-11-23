@@ -10,8 +10,10 @@ concurrency:
   # PR runs: one group per PR ref, a new head cancels the stale run.
   # Main pushes: SHA-scoped groups, because GitHub replaces an older *pending*
   # run in a shared group even with cancel-in-progress: false; a merged head
-  # still queued for a macOS runner must keep its MOV-producing run.
-  group: ios-screens-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # still queued for a macOS runner must keep its MOV-producing run. The event
+  # name stays in the key so a manual dispatch at the same SHA lives in its own
+  # group and cannot replace the pending push run (post-merge review finding).
+  group: ios-screens-${{ github.event_name == 'pull_request' && github.ref || format('{0}-{1}', github.event_name, github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   screens:
