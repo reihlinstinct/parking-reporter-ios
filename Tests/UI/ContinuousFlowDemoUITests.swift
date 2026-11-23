@@ -51,7 +51,15 @@ final class ContinuousFlowDemoUITests: XCTestCase {
             return
         }
         pause(2)
-        photo.tap()
+        // The iOS 26 remote picker exposes a valid visible thumbnail frame but
+        // reports no accessibility activation point (-1,-1). Tap the center
+        // of that observed element, not a guessed screen position.
+        let frame = photo.frame
+        guard !frame.isEmpty, app.frame.contains(frame) else {
+            XCTFail("Seeded picker thumbnail must have a visible on-screen frame")
+            return
+        }
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let review = app.navigationBars["בדיקת דיווח"]
         XCTAssertTrue(review.waitForExistence(timeout: 30), "Real library import and OCR must reach review")
         pause(3)
