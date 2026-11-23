@@ -14,7 +14,15 @@ final class ReportTextUITests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         editor.tap()
         editor.typeText("My own words.")
-        XCTAssertEqual(editor.value as? String, "My own words.")
+        // Trailing characters of a synthesized burst can commit a beat late on
+        // slower runtimes (trajectory-proven: prefix at 0ms, full text within
+        // 500ms); wait for the exact value instead of reading it once.
+        var actual = editor.value as? String
+        for _ in 0..<20 where actual != "My own words." {
+            usleep(500_000)
+            actual = editor.value as? String
+        }
+        XCTAssertEqual(actual, "My own words.")
     }
     func testChoosingASubjectFillsTheTemplateText() {
         let app = launch(["--preview-en"])

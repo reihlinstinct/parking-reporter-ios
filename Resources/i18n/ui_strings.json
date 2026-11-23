@@ -35,7 +35,7 @@
       "fr": "Annuler",
       "ar": "إلغاء",
       "ru": "Отмена",
-      "am": "ይቅር"
+      "am": "ሰርዝ"
     },
     "Category": {
       "fr": "Catégorie",
@@ -714,7 +714,108 @@
       "ar": "يستخدم البحث بيانات العناوين الإقليمية من الإنترنت أو الذاكرة المؤقتة. لا يستخدم موقع الجهاز ولا يغيّر الصورة.",
       "ru": "Поиск использует адреса районов из интернета или кэша. Местоположение устройства не используется, фото не меняется.",
       "am": "ፍለጋው ከበይነመረብ ወይም ከመሸጎጫ የክልል አድራሻ ውሂብን ይጠቀማል። የመሣሪያውን አካባቢ አይጠቀምም እና ፎቶውን አይቀይርም።"
-
+    },
+    "Advanced: municipal API (106)": {
+      "fr": "Avancé : API municipale (106)",
+      "ar": "متقدم: واجهة برمجة التطبيقات البلدية (106)",
+      "ru": "Дополнительно: муниципальный API (106)",
+      "am": "የላቀ: የከተማ API (106)"
+    },
+    "Optional in this development version. Stored only inside the encrypted on-device profile; never logged or sent.": {
+      "fr": "Facultatif dans cette version de développement. Stocké uniquement dans le profil chiffré de l'appareil ; jamais consigné ni envoyé.",
+      "ar": "اختياري في نسخة التطوير هذه. يُحفظ فقط داخل الملف الشخصي المشفر على الجهاز؛ لا يُسجَّل ولا يُرسَل أبدًا.",
+      "ru": "Необязательно в этой версии разработки. Хранится только внутри зашифрованного профиля на устройстве; никогда не записывается в журнал и не отправляется.",
+      "am": "በዚህ የልማት ስሪት አማራጭ ነው። በመሣሪያው ላይ ባለው በተመሰጠረው መገለጫ ውስጥ ብቻ ይቀመጣል፤ በቅጂ አይመዘገብም እና አይላክም።"
+    },
+    "Subscription key": {
+      "fr": "Clé d'abonnement",
+      "ar": "مفتاح الاشتراك",
+      "ru": "Ключ подписки",
+      "am": "የደንበኝነት ምዝገባ ቁልፍ"
+    },
+    "API username": {
+      "fr": "Nom d'utilisateur API",
+      "ar": "اسم مستخدم API",
+      "ru": "Имя пользователя API",
+      "am": "የAPI ተጠቃሚ ስም"
+    },
+    "API password": {
+      "fr": "Mot de passe API",
+      "ar": "كلمة مرور API",
+      "ru": "Пароль API",
+      "am": "የAPI የይለፍ ቃል"
+    },
+    "Missing: ": {
+      "fr": "Manquant : ",
+      "ar": "ناقص: ",
+      "ru": "Отсутствует: ",
+      "am": "ይጎድላል: "
+    },
+    "Send unavailable: missing municipal API credential(s): ": {
+      "fr": "Envoi indisponible : identifiants API municipaux manquants : ",
+      "ar": "الإرسال غير متاح: بيانات اعتماد API البلدية ناقصة: ",
+      "ru": "Отправка недоступна: отсутствуют учётные данные муниципального API: ",
+      "am": "መላክ አይችልም: የከተማ API ምስክርነቶች ይጎድላሉ: "
+    },
+    "Passport mode (no Israeli ID)": {
+      "fr": "Mode passeport (sans carte d'identité israélienne)",
+      "ar": "وضع جواز السفر (بدون هوية إسرائيلية)",
+      "ru": "Режим паспорта (без израильского удостоверения)",
+      "am": "የፓስፖርት ሁነታ (የእስራኤል መታወቂያ የለም)"
+    },
+    "Passport number": {
+      "fr": "Numéro de passeport",
+      "ar": "رقم جواز السفر",
+      "ru": "Номер паспорта",
+      "am": "የፓስፖርት ቁጥር"
+    },
+    "Invalid passport number": {
+      "fr": "Numéro de passeport invalide",
+      "ar": "رقم جواز سفر غير صالح",
+      "ru": "Недопустимый номер паспорта",
+      "am": "ልክ ያልሆነ የፓስፖርት ቁጥር"
+    },
+    "Passport number is required in passport mode": {
+      "fr": "Le numéro de passeport est requis en mode passeport",
+      "ar": "رقم جواز السفر مطلوب في وضع جواز السفر",
+      "ru": "В режиме паспорта требуется номер паспорта",
+      "am": "በፓስፖርት ሁነታ የፓስፖርት ቁጥር ያስፈልጋል"
+    },
+    "International number: the report will state it explicitly.": {
+      "fr": "Numéro international : le rapport l'indiquera explicitement.",
+      "ar": "رقم دولي: سيذكره البلاغ صراحةً.",
+      "ru": "Международный номер: в отчёте он будет указан явно.",
+      "am": "አለምአቀፍ ቁጥር: ሪፖርቱ በግልጽ ይጠቁመዋል።"
+    },
+    "Delete saved passport": {
+      "fr": "Supprimer le passeport enregistré",
+      "ar": "حذف جواز السفر المحفوظ",
+      "ru": "Удалить сохранённый паспорт",
+      "am": "የተቀመጠውን ፓስፖርት ሰርዝ"
+    },
+    "Delete the saved passport? The Israeli ID and the rest of the profile stay saved.": {
+      "fr": "Supprimer le passeport enregistré ? La carte d'identité israélienne et le reste du profil restent enregistrés.",
+      "ar": "حذف جواز السفر المحفوظ؟ تبقى الهوية الإسرائيلية وباقي الملف الشخصي محفوظين.",
+      "ru": "Удалить сохранённый паспорт? Израильское удостоверение и остальной профиль остаются сохранёнными.",
+      "am": "የተቀመጠውን ፓስፖርት ይሰርዙ? የእስራኤል መታወቂያ እና የተቀሩት የመገለጫ ክፍሎች ቀጥለው ይቆያሉ።"
+    },
+    "Passport deleted.": {
+      "fr": "Passeport supprimé.",
+      "ar": "تم حذف جواز السفر.",
+      "ru": "Паспорт удалён.",
+      "am": "ፓስፖርት ተሰርዟል።"
+    },
+    "Could not delete the passport.": {
+      "fr": "Impossible de supprimer le passeport.",
+      "ar": "تعذر حذف جواز السفر.",
+      "ru": "Не удалось удалить паспорт.",
+      "am": "ፓስፖርቱን መሰረዝ አልተቻለም።"
+    },
+    "Unlock to delete the saved passport": {
+      "fr": "Déverrouillez pour supprimer le passeport enregistré",
+      "ar": "افتح القفل لحذف جواز السفر المحفوظ",
+      "ru": "Разблокируйте, чтобы удалить сохранённый паспорт",
+      "am": "የተቀመጠውን ፓስፖርት ለመሰረዝ ይክፈቱ"
     }
   }
 }

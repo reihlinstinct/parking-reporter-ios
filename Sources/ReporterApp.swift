@@ -6,13 +6,10 @@ import AVFoundation
     var body: some Scene { WindowGroup {
         if ProcessInfo.processInfo.arguments.contains("--preview-profile") {
             let language = ReviewLanguage.resolve(arguments: ProcessInfo.processInfo.arguments, preferred: Locale.preferredLanguages)
-            // Screenshot launches use always-success authentication, so they must never
-            // touch the production profile store: an isolated namespace keeps real
-            // reporter details out of screenshots and preview writes out of the profile.
-            let previewStore = ProfileStore(service: ProfileStore.productionService + ".preview",
-                                            account: "preview",
-                                            filename: "preview-reporter-profile.bin")
-            NavigationView { ProfileView(language: language, store: previewStore, gate: AuthenticationGate(provider: PreviewDeviceAuthentication())) }.environment(\.layoutDirection, language.direction)
+            // Screenshot launches use always-success authentication, so every store
+            // they can reach is isolated from production (profile and missing-field
+            // record alike); see ProfileView.preview.
+            NavigationView { ProfileView.preview(language: language) }.environment(\.layoutDirection, language.direction)
         } else { RootTabView() }
     } }
 }
@@ -62,6 +59,9 @@ struct ContentView: View {
     @State private var captureTime = ""
     @State private var detailEditor: DetailField?
     @State private var addressEditor = false
+    /// Fixed IDs of missing municipal credentials (issue #92), read from the plaintext
+    /// record only: the review screen explains an unavailable Send without decrypting.
+    @State private var missingCredentials: [String] = []
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
     @State private var privacy = false
     private let accent = AppTheme.accent
@@ -85,6 +85,10 @@ struct ContentView: View {
             _showOutgoingReview = State(initialValue: true)
         }
         _category = State(initialValue: category)
+        var seeded = CategoryReviewDraft()
+        seeded.select(category)
+        _draft = State(initialValue: seeded)
+        _catalog = State(initialValue: args.contains("--preview-no-catalog") ? nil : try? MunicipalSubjectCatalog.bundled())
         if demo && args.contains("--preview-photo-metadata"), let evidence = try? ReviewPreview.photoMetadataEvidence() {
             _previewEvidence = State(initialValue: evidence)
             _reportTime = State(initialValue: evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? "")
@@ -280,6 +284,18 @@ struct ContentView: View {
                             Text(String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), coordinates.latitude, coordinates.longitude)).font(.caption.monospaced()).environment(\.layoutDirection, .leftToRight)
                         }
                     }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(language.text("נוסח הדיווח", "Report text")).font(.caption).foregroundColor(.secondary)
+                        TextEditor(text: Binding(get: { draft.description }, set: { draft.applyUserEdit($0); userEditedDescription = true }))
+                            .frame(minHeight: 96)
+                            .padding(4)
+                            .background(Color(.secondarySystemGroupedBackground)).cornerRadius(10)
+                            .accessibilityIdentifier("report-text-editor")
+                        if templateNeedsReview {
+                            Text(language.text("הקטגוריה השתנתה אצל העירייה; הנוסח לא הוחלף.", "The category changed at the municipality; the text was not replaced."))
+                                .font(.caption).foregroundColor(.orange)
+                        }
+                    }
                     Text(language.text("בדקו את סוג הדיווח, המיקום ומועד הצילום. נתוני התמונה הם הצעה, לא הוכחה לעבירה.", "Check the category, location and photo time. Photo metadata is a suggestion, not proof of an offence.")).font(.caption).foregroundColor(.secondary)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(language.text("נוסח הדיווח", "Report text")).font(.caption).foregroundColor(.secondary)
@@ -302,10 +318,15 @@ struct ContentView: View {
                     Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
                 }.padding(16)
             }.background(Color(.systemGroupedBackground))
+            .onAppear { missingCredentials = MissingCredentialStore().load() }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 6) {
                     Button {} label: { Label(language.text("שלח", "Send"), systemImage: "paperplane.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 48) }.foregroundColor(.white).background(Color.gray).cornerRadius(14).disabled(true)
                     Text(language.text("אין שליחת דיווח בגרסה זו", "No report submission in this version")).font(.caption.weight(.medium)).foregroundColor(accent)
+                    if !missingCredentials.isEmpty {
+                        Text(language.text("שליחה לא זמינה: חסרים פרטי גישה ל-API עירוני: ", "Send unavailable: missing municipal API credential(s): ") + missingCredentials.joined(separator: ", "))
+                            .font(.caption).foregroundColor(.secondary)
+                    }
                 }.padding(.horizontal, 16).padding(.vertical, 8).background(Color(.systemGroupedBackground))
             }
     }
@@ -473,6 +494,7 @@ struct ContentView: View {
         case .success(nil): return
         case .success(let value?): photo = value
         }
+        templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
         busy = true
 
         let token = UUID(); revision = token
