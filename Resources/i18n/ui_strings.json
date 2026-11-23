@@ -35,7 +35,7 @@
       "fr": "Annuler",
       "ar": "إلغاء",
       "ru": "Отмена",
-      "am": "ይቅር"
+      "am": "ሰርዝ"
     },
     "Category": {
       "fr": "Catégorie",
@@ -115,12 +115,6 @@
       "ru": "Готово",
       "am": "ተጠናቋል"
     },
-    "Drafts": {
-      "fr": "Brouillons",
-      "ar": "المسودات",
-      "ru": "Черновики",
-      "am": "ረቂቆች"
-    },
     "Edit ": {
       "fr": "Modifier ",
       "ar": "تعديل ",
@@ -162,12 +156,6 @@
       "ar": "معاينة ملف JPEG نفسه",
       "ru": "Просмотр точного JPEG",
       "am": "የተዘጋጀው JPEG ትክክለኛ ቅድመ እይታ"
-    },
-    "Examples": {
-      "fr": "Exemples",
-      "ar": "أمثلة",
-      "ru": "Примеры",
-      "am": "ምሳሌዎች"
     },
     "Faded crosswalk": {
       "fr": "Passage piéton effacé",
@@ -258,12 +246,6 @@
       "ar": "لا يوجد إرسال للبلاغات في هذا الإصدار",
       "ru": "В этой версии отправка обращений отключена",
       "am": "በዚህ ስሪት ሪፖርት መላክ የለም"
-    },
-    "No reports yet": {
-      "fr": "Aucun signalement pour le moment",
-      "ar": "لا توجد بلاغات بعد",
-      "ru": "Обращений пока нет",
-      "am": "ገና ምንም ሪፖርት የለም"
     },
     "Not identified yet": {
       "fr": "Pas encore identifié",
@@ -469,18 +451,6 @@
       "ru": "Автомобиль на тротуаре",
       "am": "መኪና በእግረኛ መንገድ ላይ"
     },
-    "Machine-translated text, not yet reviewed by a native speaker. Some wording may be wrong.": {
-      "fr": "Texte traduit automatiquement, pas encore relu par un locuteur natif. Certaines formulations peuvent être erronées.",
-      "ar": "نص مترجم آليًا ولم يراجعه متحدث أصلي بعد. قد تكون بعض الصياغات غير صحيحة.",
-      "ru": "Текст переведён автоматически и ещё не проверен носителем языка. Некоторые формулировки могут быть неверны.",
-      "am": "ጽሑፉ በማሽን የተተረጎመ ነው፣ በአፍ መፍቻ ቋንቋ ተናጋሪ ገና አልተገመገመም። አንዳንድ አገላለጾች ትክክል ላይሆኑ ይችላሉ።"
-    },
-    "Enter a name, a mobile or international phone number and a valid ID to save.": {
-      "fr": "Saisissez un nom, un numéro mobile ou international et une pièce d'identité valide pour enregistrer.",
-      "ar": "أدخل الاسم ورقم هاتف محمول أو دوليًا ورقم هوية صحيحًا للحفظ.",
-      "ru": "Для сохранения введите имя, мобильный или международный номер телефона и действительный номер удостоверения.",
-      "am": "ለማስቀመጥ ስም፣ የሞባይል ወይም ዓለም አቀፍ ስልክ ቁጥር እና ትክክለኛ መታወቂያ ያስገቡ።"
-    },
     "Report subject": {
       "fr": "Sujet du signalement",
       "ar": "موضوع البلاغ",
@@ -685,11 +655,24 @@
       "ru": "Разблокируйте, чтобы удалить сохранённый паспорт",
       "am": "የተቀመጠውን ፓስፖርት ለመሰረዝ ይክፈቱ"
     },
-    "Cancel": {
-      "fr": "Annuler",
-      "ar": "إلغاء",
-      "ru": "Отмена",
-      "am": "ሰርዝ"
+    "Report storage is unavailable; nothing was changed.": {
+      "he": "אחסון הדיווחים אינו זמין; דבר לא השתנה.",
+      "fr": "Le stockage des rapports est indisponible ; rien n'a été modifié.",
+      "ar": "تخزين البلاغات غير متاح؛ لم يتغير شيء.",
+      "ru": "Хранилище отчётов недоступно; ничего не изменилось.",
+      "am": "የሪፖርቶች ማከማቻ አይገኝም፤ ምንም አልተቀየረም።"
+    },
+    "Some submission records could not be read; this list may be incomplete.": {
+      "fr": "Certains enregistrements d'envoi n'ont pas pu être lus ; cette liste peut être incomplète.",
+      "ar": "تعذرت قراءة بعض سجلات الإرسال؛ قد تكون هذه القائمة غير مكتملة.",
+      "ru": "Некоторые записи об отправке не удалось прочитать; список может быть неполным.",
+      "am": "አንዳንድ የላክ መዝገቦች ማንበብ አልተቻለም፤ ይህ ዝርዝር ያልተሟላ ሊሆን ይችላል።"
+    },
+    "What was already sent could not be verified; ready-to-send items are hidden for now.": {
+      "fr": "Impossible de vérifier ce qui a déjà été envoyé ; les éléments prêts à envoyer sont masqués pour l'instant.",
+      "ar": "تعذر التحقق مما تم إرساله بالفعل؛ العناصر الجاهزة للإرسال مخفية الآن.",
+      "ru": "Не удалось проверить, что уже было отправлено; готовые к отправке элементы пока скрыты.",
+      "am": "ቀድሞ የተላከውን ማረጋገጥ አልተቻለም፤ ለመላክ ዝግጁ የሆኑ ንጥረ ነገሮች ለጊዜው ተደብቀዋል።"
     }
   }
 }
