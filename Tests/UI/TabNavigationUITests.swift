@@ -7,6 +7,19 @@ final class TabNavigationUITests: XCTestCase {
         app.launch()
         return app
     }
+    func testSyntheticDetailDateLabelEnglishAndHebrew() {
+        for (code, label) in [("en", "Record last updated"), ("he", "הרישום עודכן בתאריך")] {
+            let app = launch(["--preview-\(code)", "--preview-history-detail"])
+            XCTAssertTrue(app.staticTexts["synthetic-receipt"].waitForExistence(timeout: 20))
+            XCTAssertTrue(app.staticTexts[label].exists)
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "synthetic-history-detail-\(code)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            app.terminate()
+        }
+    }
+
     func testEnglishTabsNavigate() {
         let app = launch(["--preview-en", "--preview-capture"])
         let tabs = app.tabBars.firstMatch
