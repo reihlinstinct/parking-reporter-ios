@@ -68,7 +68,9 @@ struct ContentView: View {
     private let accent = AppTheme.accent
     enum PickerKind { case camera, library }
     struct PhotoPickerSession: Identifiable { let id: UUID; let kind: PickerKind }
-    init(language: ReviewLanguage) {
+    let entry: Binding<EntrySignal?>
+    init(language: ReviewLanguage, entry: Binding<EntrySignal?> = .constant(nil)) {
+        self.entry = entry
         let args = ProcessInfo.processInfo.arguments
         self.language = language
         let demo = ReviewLanguage.allCases.contains { args.contains("--preview-\($0.rawValue)") }
@@ -147,6 +149,8 @@ struct ContentView: View {
                 }.environment(\.layoutDirection, language.direction)
             }
         }.navigationViewStyle(.stack).accentColor(accent).environment(\.layoutDirection, language.direction)
+        .onAppear { handleEntry(entry.wrappedValue) }
+        .onChange(of: entry.wrappedValue) { signal in handleEntry(signal) }
         .onChange(of: category) { value in
             guard value != .unknown else { return }
             draft.select(value, screenPlate: plate)
@@ -333,6 +337,38 @@ struct ContentView: View {
             if cleanupFailed {
                 Text(language.text("לא ניתן היה למחוק תמונה שאינה בשימוש. היא עדיין מוגנת במכשיר זה.", "Could not remove an unused photo. It remains protected on this device.")).font(.caption).foregroundColor(.orange)
             }
+        }
+    }
+    /// An external entry starts a fresh visible flow, never a background submission.
+    private func handleEntry(_ signal: EntrySignal?) {
+        guard let signal = signal else { return }
+        entry.wrappedValue = nil
+        revision = UUID(); permissionGeneration = UUID(); pickerGeneration = UUID()
+        picker = nil; pickerDismissed = true; detailEditor = nil; privacy = false
+        topicPicker = false; showOutgoingReview = false; askPhotoLocation = false
+        needsPhotoLocationChoice = false; confirmedPhotoCoordinates = nil
+        preparedOutgoing = nil; reviewedOutgoingSHA256 = nil; outgoingPreparationFailed = false
+        if let previous = storedOriginal { discardImport(previous) }
+        storedOriginal = nil; previewEvidence = nil; image = nil
+        plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
+        busy = false; status = ""; category = .unknown; draft = CategoryReviewDraft()
+        subjectLabel = ""; subjectPath = ""; location = ""; reportTime = ""
+        templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
+        review = false; editing = false
+        switch signal.request {
+        case .newReport: break
+        case .newReportInCategory(let code):
+            if let mapped = EntryIntents.category(forCode: code) { category = mapped }
+        case .sharedPhoto(let name):
+            let ticket = UUID()
+            // Reuse the picker's guarded import pipeline, retaining exact evidence bytes.
+            pickerGeneration = ticket; picker = PhotoPickerSession(id: ticket, kind: .library)
+            let result: PhotoImportResult
+            do {
+                guard let bytes = SharedInbox.load(filename: name) else { throw SharedInboxError.unavailable }
+                result = .success(try PhotoEvidenceStore().importBytes(bytes))
+            } catch { result = .failure(error) }
+            accept(result, ticket: ticket)
         }
     }
     private func discardImport(_ photo: StoredPhotoEvidence) {
