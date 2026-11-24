@@ -372,7 +372,6 @@ struct ContentView: View {
                 do {
                     guard let bytes = SharedInbox.read(filename: name, container: sharedContainer) else { throw SharedInboxError.unavailable }
                     let photo = try PhotoEvidenceStore().importBytes(bytes)
-                    SharedInbox.discard(name, container: sharedContainer)
                     result = .success(photo)
                 } catch { result = .failure(error) }
                 DispatchQueue.main.async {
@@ -381,7 +380,7 @@ struct ContentView: View {
                         return
                     }
                     busy = false
-                    acceptImported(result)
+                    acceptImported(result, sharedName: name)
                 }
             }
         }
@@ -419,7 +418,7 @@ struct ContentView: View {
         picker = nil
         acceptImported(result)
     }
-    private func acceptImported(_ result: PhotoImportResult) {
+    private func acceptImported(_ result: PhotoImportResult, sharedName: String? = nil) {
         let photo: StoredPhotoEvidence
         switch result {
         case .failure:
@@ -448,6 +447,13 @@ struct ContentView: View {
                 outgoingPreparationFailed = preparedJPEG == nil
                 let previous = storedOriginal
                 storedOriginal = photo; previewEvidence = nil; image = preview
+                // Only a current-generation, preview-validated protected copy takes ownership.
+                // Stale results and preview failures retain the staged original for another try.
+                if let name = sharedName {
+                    DispatchQueue.global(qos: .utility).async {
+                        SharedInbox.discard(name, container: sharedContainer)
+                    }
+                }
                 plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
                 status = ""; category = entryHint.consume() ?? .unknown; draft = CategoryReviewDraft()
                 draft.select(category)
@@ -455,6 +461,7 @@ struct ContentView: View {
                 reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
                 confirmedPhotoCoordinates = nil
                 needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
+                reapplyTemplate()
                 if let previous = previous, previous.evidence.id != photo.evidence.id { discardImport(previous) }
                 recognize(preview, token: token)
             }
