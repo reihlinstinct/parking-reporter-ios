@@ -369,13 +369,20 @@ enum MunicipalCaseReference {
 func historyIdentifier(_ state: PyValue) -> String? {
     guard let status = state.value("status")?.stringValue,
           ["created", "attaching", "complete"].contains(status),
-          let receipt = state.value("case") else { return nil }
-    func value(_ key: String) -> String? {
-        guard let text = receipt.value(key)?.stringValue,
-              !text.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
-        return text
+          let receipt = state.value("case"),
+          let pair = try? MunicipalCaseReference.requireAttachable(receipt) else { return nil }
+    // The same admission the journal applies: a missing or blank
+    // (whitespace OR newline) CaseIdInCRM or WebCaseIdInCRM is a corrupt
+    // receipt, so the report is withheld from history and the inventory
+    // stays incomplete. A zero CRM ID with a nonzero web ID is the normal
+    // queued-case pair and remains accepted.
+    guard let number = receipt.value("CaseNumberInCRM")?.stringValue,
+          !number.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        // A blank or newline-only displayed number is not an identifier;
+        // the exact nonzero web ID from the validated pair is.
+        return pair.web
     }
-    return value("CaseNumberInCRM") ?? value("WebCaseIdInCRM")
+    return number
 }
 
 /// Durable on-device store: one JSON state file per report, written

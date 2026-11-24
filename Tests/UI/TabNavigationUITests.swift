@@ -7,13 +7,29 @@ final class TabNavigationUITests: XCTestCase {
         app.launch()
         return app
     }
+    func testSyntheticDetailDateLabelEnglishAndHebrew() {
+        for (code, label) in [("en", "Record last updated"), ("he", "הרישום עודכן בתאריך")] {
+            let app = launch(["--preview-\(code)", "--preview-history-detail"])
+            XCTAssertTrue(app.staticTexts["synthetic-receipt"].waitForExistence(timeout: 20))
+            XCTAssertTrue(app.staticTexts[label].exists)
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "synthetic-history-detail-\(code)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            app.terminate()
+        }
+    }
+
     func testEnglishTabsNavigate() {
         let app = launch(["--preview-en", "--preview-capture"])
         let tabs = app.tabBars.firstMatch
         XCTAssertTrue(tabs.waitForExistence(timeout: 20))
         XCTAssertTrue(tabs.buttons["Report"].exists)
         tabs.buttons["My reports"].tap()
-        XCTAssertTrue(app.staticTexts["Vehicle on sidewalk"].waitForExistence(timeout: 10))
+        // The production history carries no synthetic rows: a fresh install
+        // shows the empty-history message (its journal directory does not
+        // exist yet, which is a legitimately empty history, not an error).
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'No reports have been sent yet'")).firstMatch.waitForExistence(timeout: 10))
         tabs.buttons["Settings"].tap()
         XCTAssertTrue(app.staticTexts["Reporter details"].waitForExistence(timeout: 10))
         app.staticTexts["Privacy"].tap()

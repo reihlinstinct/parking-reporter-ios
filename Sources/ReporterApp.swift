@@ -4,7 +4,16 @@ import AVFoundation
 
 @main struct ReporterApp: App {
     var body: some Scene { WindowGroup {
-        if ProcessInfo.processInfo.arguments.contains("--preview-profile") {
+        if ProcessInfo.processInfo.arguments.contains("--preview-history-detail") {
+            let language = ReviewLanguage.resolve(arguments: ProcessInfo.processInfo.arguments, preferred: Locale.preferredLanguages)
+            // Synthetic detail-only capture. No journal/profile reads or writes, authentication or network.
+            let detail = sentReportDetail(
+                record: LedgerRecord(stableId: "synthetic-detail", draftJson: "", reviewedDigest: nil),
+                identifier: "synthetic-receipt", stateWrittenAtMs: 1_780_351_200_000,
+                decodeDraft: { _ in nil }, categoryLabel: { _ in nil })
+            SentReportDetailView(detail: detail, language: language, onBack: {})
+                .environment(\.layoutDirection, language.direction)
+        } else if ProcessInfo.processInfo.arguments.contains("--preview-profile") {
             let language = ReviewLanguage.resolve(arguments: ProcessInfo.processInfo.arguments, preferred: Locale.preferredLanguages)
             // Screenshot launches use always-success authentication, so every store
             // they can reach is isolated from production (profile and missing-field

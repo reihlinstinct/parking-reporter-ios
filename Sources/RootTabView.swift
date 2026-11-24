@@ -34,7 +34,7 @@ struct RootTabView: View {
         TabView(selection: $tab) {
             ContentView(language: language)
                 .tabItem { Label(language.text("דיווח", "Report"), systemImage: "camera.fill") }.tag(0)
-            HistoryView(language: language)
+            HistoryView(language: language, log: SentReportsLog.appDefault())
                 .tabItem { Label(language.text("הדיווחים שלי", "My reports"), systemImage: "list.bullet.rectangle") }.tag(1)
             SettingsView(language: language, settings: settings, gate: authGate)
                 .tabItem { Label(language.text("הגדרות", "Settings"), systemImage: "gearshape") }.tag(2)
@@ -42,40 +42,144 @@ struct RootTabView: View {
     }
 }
 
+/// Report history plus saved drafts. Local ledger only: no municipal
+/// status queries. The sent history reads the durable submission journal
+/// (#97) through the app's canonical submissions directory; the draft
+/// ledger stays the #84 boundary (EmptyReportLedger until its owner
+/// lands). Synthetic samples stay in previews/tests only (issue #98).
 struct HistoryView: View {
     let language: ReviewLanguage
-    var items: [SavedReport] = SampleReports.all()
+    var ledger: ReportLedgerProviding = EmptyReportLedger()
+    var log: SentReportsLog? = nil
+    var open: (LedgerRecord) -> Void = { _ in }
+
+    private func t(_ key: String, _ args: [String: String] = [:]) -> String {
+        Localizer.shared.string(key, language, args)
+    }
+
+    @State private var detail: SentReportDetail?
+
     var body: some View {
+        let scan = log?.scan()
+        let sent = scan?.entries ?? []
+        // The sent inventory is trustworthy only when the journal scan
+        // read everything; a missing log or an incomplete scan cannot
+        // prove any stored report was NOT sent.
+        let sentComplete = scan.map { !$0.incomplete } ?? false
+        let sentIds = Set(sent.map { $0.stableId })
+        // A failed inventory read is not an empty ledger: the pending
+        // sections show an unavailable note, and nothing is treated as
+        // deletable or absent.
+        let inventory = try? ledger.records()
+        let pending = pendingReports(inventory ?? [], sentStableIds: sentIds)
+        let drafts = pending.filter { $0.reviewedDigest == nil }
+        let ready = readyReports(inventory ?? [], sentStableIds: sentIds, sentInventoryComplete: sentComplete)
         NavigationView {
-            Group {
-                if items.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "tray").font(.largeTitle).foregroundColor(.secondary)
-                        Text(language.text("אין דיווחים עדיין", "No reports yet")).font(.headline)
+            List {
+                Section(header: Text(t("reports.drafts.title"))) {
+                    if inventory == nil {
+                        Text(language.text("אחסון הדיווחים אינו זמין; דבר לא השתנה.", "Report storage is unavailable; nothing was changed.")).font(.caption)
+                    } else if drafts.isEmpty { Text(t("reports.drafts.empty")).font(.caption) }
+                    ForEach(drafts, id: \.stableId) { record in
+                        Button { open(record) } label: {
+                            Text(t("reports.drafts.open", ["id": String(record.stableId.prefix(8))]))
+                        }
                     }
-                } else {
-                    let groups = SampleReports.grouped(items)
-                    List {
-                        if !groups.drafts.isEmpty {
-                            Section(header: Text(language.text("טיוטות", "Drafts"))) { ForEach(groups.drafts) { row($0) } }
+                }
+                Section(header: Text(t("reports.ready.title"))) {
+                    if inventory == nil {
+                        Text(language.text("אחסון הדיווחים אינו זמין; דבר לא השתנה.", "Report storage is unavailable; nothing was changed.")).font(.caption)
+                    } else if !sentComplete {
+                        // What was already sent could not be verified, so
+                        // nothing here may be presented as ready to send.
+                        Text(language.text("לא ניתן לוודא מה כבר נשלח; מוכנים לשליחה מוסתרים כרגע.", "What was already sent could not be verified; ready-to-send items are hidden for now.")).font(.caption)
+                    } else if ready.isEmpty { Text(t("reports.ready.empty")).font(.caption) }
+                    ForEach(ready, id: \.stableId) { record in
+                        Button { open(record) } label: {
+                            Text(t("reports.ready.open", ["id": String(record.stableId.prefix(8))]))
                         }
-                        if !groups.others.isEmpty {
-                            Section(header: Text(language.text("דוגמאות", "Examples"))) { ForEach(groups.others) { row($0) } }
+                    }
+                }
+                Section(header: Text(t("reports.history.title"))) {
+                    if !sentComplete {
+                        // Partial or unavailable journal data is stated as
+                        // such; it never reads as "no reports sent".
+                        Text(language.text("לא ניתן לקרוא את כל רשומות השליחה; הרשימה עשויה להיות חלקית.", "Some submission records could not be read; this list may be incomplete.")).font(.caption)
+                    } else if sent.isEmpty { Text(t("reports.history.empty")).font(.caption) }
+                    // The identifier as the city returned it, nothing added.
+                    ForEach(Array(sent.enumerated()), id: \.offset) { index, entry in
+                        Button {
+                            let record = inventory?.first { $0.stableId == entry.stableId }
+                            detail = sentReportDetail(
+                                record: record ?? LedgerRecord(stableId: entry.stableId, draftJson: "", reviewedDigest: nil),
+                                identifier: entry.identifier,
+                                stateWrittenAtMs: entry.stateWrittenAtMs,
+                                decodeDraft: decodeLedgerDraft,
+                                categoryLabel: { subject in categoryLabel(subject, language: language) })
+                        } label: {
+                            Text(entry.identifier).foregroundColor(.primary)
                         }
-                    }.listStyle(.insetGrouped)
+                        .accessibilityIdentifier("history-identifier-\(index)")
+                    }
                 }
             }
-            .navigationTitle(language.text("הדיווחים שלי", "My reports"))
+            .listStyle(.insetGrouped)
+            .navigationTitle(t("reports.title"))
+            .sheet(item: $detail) { detail in
+                SentReportDetailView(detail: detail, language: language) { self.detail = nil }
+            }
         }.navigationViewStyle(.stack)
     }
-    private func row(_ report: SavedReport) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(report.category.title(language)).font(.headline)
-            Text(report.address(language)).font(.subheadline).foregroundColor(.secondary)
-            Text(ReportTimeFormat.string(from: report.date, timeZone: TimeZone(identifier: "UTC") ?? .current))
-                .font(.caption).foregroundColor(.secondary).environment(\.layoutDirection, .leftToRight)
-        }.padding(.vertical, 4)
+}
+
+/// Details of one sent report: identifier, sent date, category, address.
+/// Rows without a known value are left out.
+struct SentReportDetailView: View {
+    let detail: SentReportDetail
+    let language: ReviewLanguage
+    let onBack: () -> Void
+
+    private func t(_ key: String) -> String { Localizer.shared.string(key, language) }
+
+    var body: some View {
+        NavigationView {
+            VStack(alignment: .leading, spacing: 12) {
+                row("reports.detail.case", detail.identifier, "detail-case")
+                row("reports.detail.sent", detail.sentOn, "detail-sent")
+                row("reports.detail.category", detail.category, "detail-category")
+                row("reports.detail.address", detail.address, "detail-address")
+                Spacer()
+                Button(action: onBack) { Text(t("reports.detail.back")).frame(maxWidth: .infinity) }
+                    .buttonStyle(.bordered)
+            }
+            .padding(20)
+            .navigationTitle(t("reports.detail.title"))
+            .navigationBarTitleDisplayMode(.inline)
+        }.navigationViewStyle(.stack)
     }
+
+    @ViewBuilder
+    private func row(_ labelKey: String, _ value: String?, _ tag: String) -> some View {
+        if let value = value {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(t(labelKey)).font(.caption).foregroundColor(.secondary)
+                Text(value).font(.body)
+            }.accessibilityIdentifier(tag)
+        }
+    }
+}
+
+/// The draft codec stays with the ledger owner (#84); until then the saved
+/// draft's subject/address are unavailable and those rows stay hidden.
+func decodeLedgerDraft(_ json: String) -> (subject: String?, address: String?)? {
+    guard !json.isEmpty, let parsed = try? PythonJson.loads(json), case .object = parsed else { return nil }
+    return (parsed.value("subject")?.stringValue, parsed.value("address")?.stringValue)
+}
+
+/// Category labels come from the shared catalog when it knows the code;
+/// unknown codes keep the receipt usable and the row hidden.
+func categoryLabel(_ subject: String, language: ReviewLanguage) -> String? {
+    ReportCategory(rawValue: subject)?.title(language)
 }
 
 struct LanguageListView: View {
