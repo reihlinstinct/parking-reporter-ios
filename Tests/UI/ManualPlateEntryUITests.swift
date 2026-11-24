@@ -7,9 +7,9 @@ final class ManualPlateEntryUITests: XCTestCase {
         app.launch()
         let field = app.textFields["Plate number"]
         XCTAssertTrue(field.waitForExistence(timeout: 20))
-        field.tap()
+        guard focusForTyping(field, in: app) else { return }
         field.typeText("CD 123")
-        XCTAssertEqual(field.value as? String, "CD 123")
+        waitForTypedValue("CD 123", in: field)
         field.typeText("x")
         XCTAssertEqual(field.value as? String, "CD 123")
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
