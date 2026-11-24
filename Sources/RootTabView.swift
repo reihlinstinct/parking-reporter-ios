@@ -182,10 +182,6 @@ func categoryLabel(_ subject: String, language: ReviewLanguage) -> String? {
     ReportCategory(rawValue: subject)?.title(language)
 }
 
-extension SentReportDetail: Identifiable {
-    var id: String { identifier + (sentOn ?? "") + (category ?? "") + (address ?? "") }
-}
-
 struct LanguageListView: View {
     @ObservedObject var settings: AppSettings
     let language: ReviewLanguage
