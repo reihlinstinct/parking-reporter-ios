@@ -108,3 +108,16 @@ struct EntrySignal: Equatable {
     let nonce: Int
     let request: EntryIntents.Request
 }
+
+/// A category entry is a hint for the next successful photo, never a send approval.
+struct EntryCategoryHint {
+    private(set) var category: ReportCategory?
+    mutating func replace(with request: EntryIntents.Request) {
+        if case .newReportInCategory(let code) = request { category = EntryIntents.category(forCode: code) }
+        else { category = nil }
+    }
+    mutating func consume() -> ReportCategory? {
+        defer { category = nil }
+        return category
+    }
+}

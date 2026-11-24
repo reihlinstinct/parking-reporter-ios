@@ -3,7 +3,7 @@ import ImageIO
 import Security
 
 /// Staging inbox for share-sheet photos. The share extension writes bounded original image bytes into the
-/// app-group inbox and opens the deep link with only the filename; the app validates the name,
+/// app-group inbox for explicit import when the app is opened; the app validates the name,
 /// loads the bytes and removes the file. This file is compiled into BOTH the app and the share
 /// extension targets.
 enum SharedInboxError: Error {
@@ -105,6 +105,26 @@ enum SharedInbox {
             throw error
         }
         return name
+    }
+
+    /// Inventory only. Opening the app does not consume evidence or reset a draft.
+    static func pending(container: URL? = FileManager.default
+        .containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")) -> [String] {
+        guard let inbox = directory(container: container) else { return [] }
+        sweepStale(container: container)
+        let files = (try? FileManager.default.contentsOfDirectory(at: inbox,
+            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])) ?? []
+        return files.filter {
+            let values = try? $0.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            return isValidFilename($0.lastPathComponent) && values?.isRegularFile == true && values?.isSymbolicLink != true
+        }.map { $0.lastPathComponent }.sorted()
+    }
+
+    /// Read without consuming. Remove only after the app owns a protected exact copy.
+    static func read(filename: String, container: URL? = FileManager.default
+        .containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")) -> Data? {
+        guard isValidFilename(filename), let inbox = directory(container: container) else { return nil }
+        return boundedData(fromFile: inbox.appendingPathComponent(filename))
     }
 
     /// Load and remove a staged photo. Only strict filenames resolve, always inside the inbox.

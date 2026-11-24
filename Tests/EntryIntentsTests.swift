@@ -17,6 +17,30 @@ final class EntryIntentsTests: XCTestCase {
         XCTAssertNil(SharedInbox.load(filename: name, container: container))
     }
 
+    func testCategoryHintSurvivesUntilSuccessfulPhotoAndIsConsumedOnce() {
+        var hint = EntryCategoryHint()
+        hint.replace(with: .newReportInCategory("broken_sign"))
+        XCTAssertEqual(hint.category, .brokenSign)
+        // Failed or cancelled imports never consume a hint.
+        XCTAssertEqual(hint.category, .brokenSign)
+        XCTAssertEqual(hint.consume(), .brokenSign)
+        XCTAssertNil(hint.consume())
+        hint.replace(with: .newReportInCategory("faded_crosswalk"))
+        hint.replace(with: .newReport)
+        XCTAssertNil(hint.consume())
+    }
+    func testManualHandoffInventoryDoesNotConsumeOriginalOrResetAnything() throws {
+        let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: container) }
+        let bytes = Data([0, 1, 2, 255])
+        let name = try SharedInbox.stage(original: bytes, container: container)
+        XCTAssertEqual(SharedInbox.pending(container: container), [name])
+        XCTAssertEqual(SharedInbox.read(filename: name, container: container), bytes)
+        XCTAssertEqual(SharedInbox.pending(container: container), [name])
+        XCTAssertEqual(SharedInbox.load(filename: name, container: container), bytes)
+        XCTAssertEqual(SharedInbox.pending(container: container), [])
+    }
+
     func testExactDeepLinksOpenNewReport() {
         XCTAssertEqual(EntryIntents.parse("il.sidewalks.reporter://report/new"), .newReport)
         XCTAssertEqual(EntryIntents.parse("il.sidewalks.reporter://report/new/"), .newReport)

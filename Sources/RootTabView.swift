@@ -8,6 +8,8 @@ struct RootTabView: View {
     @State private var tab: Int
     /// Latest external entry request; the nonce lets a repeated entry re-trigger.
     @State private var entrySignal: EntrySignal?
+    @State private var pendingSharedPhoto: String?
+    @State private var offerSharedPhoto = false
     /// Entry requests wait until onboarding finishes; nothing runs in the background.
     @State private var deferredEntry: EntryIntents.Request?
     /// Bump to rebuild Settings (pops its navigation and discards any unsaved profile form).
@@ -27,6 +29,17 @@ struct RootTabView: View {
         }
         .accentColor(AppTheme.accent)
         .environment(\.layoutDirection, language.direction)
+        .onAppear { seedSyntheticShareIfRequested(); findSharedPhoto() }
+        .alert(language.text("תמונה משותפת ממתינה", "Shared photo waiting"), isPresented: $offerSharedPhoto) {
+            Button(language.text("ייבוא ופתיחת דיווח חדש", "Import and start a new report")) {
+                guard let name = pendingSharedPhoto else { return }
+                pendingSharedPhoto = nil
+                route(.sharedPhoto(name))
+            }
+            Button(language.text("לא עכשיו", "Not now"), role: .cancel) { pendingSharedPhoto = nil }
+        } message: {
+            Text(language.text("הייבוא יחליף דיווח שלא נשמר. שום דיווח לא יישלח.", "Import replaces an unsaved report. No report will be sent."))
+        }
         .onOpenURL(perform: handleLink)
         .onReceive(PendingEntryRoute.shared.requests) { request in
             // iOS 18+ AppIntent handoff: the subject delivers the already-stored value
@@ -35,17 +48,35 @@ struct RootTabView: View {
             guard PendingEntryRoute.shared.consume() == request else { return }
             route(request)
         }
-        .onChange(of: settings.onboarded) { _ in deliverDeferred() }
+        .onChange(of: settings.onboarded) { _ in deliverDeferred(); findSharedPhoto() }
+        .onChange(of: settings.finishedThisSession) { _ in deliverDeferred(); findSharedPhoto() }
         // Tab switches and backgrounding retire any pending authentication callback (issue #85).
         .onChange(of: tab) { _ in authGate.invalidate() }
         .onChange(of: scenePhase) { phase in
             // .inactive is transient (the authentication prompt or the app switcher);
             // only a real background retires pending callbacks.
-            if phase == .active { authGate.sceneDidBecomeActive() }
+            if phase == .active { authGate.sceneDidBecomeActive(); findSharedPhoto() }
             else if phase == .background { authGate.sceneDidBackground() }
         }
     }
 
+    private var sharedContainer: URL? {
+        if arguments.contains("--preview-entry-share") {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("synthetic-share-preview", isDirectory: true)
+        }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")
+    }
+    private func seedSyntheticShareIfRequested() {
+        guard arguments.contains("--preview-entry-share"), let container = sharedContainer else { return }
+        try? FileManager.default.removeItem(at: container)
+        guard let bytes = ReviewPreview.image().jpegData(compressionQuality: 0.9) else { return }
+        _ = try? SharedInbox.stage(original: bytes, container: container)
+    }
+    private func findSharedPhoto() {
+        guard !offerSharedPhoto, !settings.shouldShowOnboarding(arguments: arguments),
+              let name = SharedInbox.pending(container: sharedContainer).first else { return }
+        pendingSharedPhoto = name; offerSharedPhoto = true
+    }
     private func handleLink(_ url: URL) {
         guard let request = EntryIntents.parse(url.absoluteString) else { return }
         route(request)
@@ -76,7 +107,7 @@ struct RootTabView: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            ContentView(language: language, entry: $entrySignal)
+            ContentView(language: language, entry: $entrySignal, sharedContainer: sharedContainer)
                 .tabItem { Label(language.text("דיווח", "Report"), systemImage: "camera.fill") }.tag(0)
             HistoryView(language: language, log: SentReportsLog.appDefault())
                 .tabItem { Label(language.text("הדיווחים שלי", "My reports"), systemImage: "list.bullet.rectangle") }.tag(1)

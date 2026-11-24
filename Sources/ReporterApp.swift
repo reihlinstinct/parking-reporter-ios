@@ -65,11 +65,15 @@ struct ContentView: View {
     @State private var missingCredentials: [String] = []
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
     @State private var privacy = false
+    @State private var entryHint = EntryCategoryHint()
     private let accent = AppTheme.accent
     enum PickerKind { case camera, library }
     struct PhotoPickerSession: Identifiable { let id: UUID; let kind: PickerKind }
     let entry: Binding<EntrySignal?>
-    init(language: ReviewLanguage, entry: Binding<EntrySignal?> = .constant(nil)) {
+    private let sharedContainer: URL?
+    init(language: ReviewLanguage, entry: Binding<EntrySignal?> = .constant(nil),
+         sharedContainer: URL? = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")) {
+        self.sharedContainer = sharedContainer
         self.entry = entry
         let args = ProcessInfo.processInfo.arguments
         self.language = language
@@ -343,6 +347,7 @@ struct ContentView: View {
     private func handleEntry(_ signal: EntrySignal?) {
         guard let signal = signal else { return }
         entry.wrappedValue = nil
+        entryHint.replace(with: signal.request)
         revision = UUID(); permissionGeneration = UUID(); pickerGeneration = UUID()
         picker = nil; pickerDismissed = true; detailEditor = nil; privacy = false
         topicPicker = false; showOutgoingReview = false; askPhotoLocation = false
@@ -360,15 +365,25 @@ struct ContentView: View {
         case .newReportInCategory(let code):
             if let mapped = EntryIntents.category(forCode: code) { category = mapped }
         case .sharedPhoto(let name):
-            let ticket = UUID()
-            // Reuse the picker's guarded import pipeline, retaining exact evidence bytes.
-            pickerGeneration = ticket; picker = PhotoPickerSession(id: ticket, kind: .library)
-            let result: PhotoImportResult
-            do {
-                guard let bytes = SharedInbox.load(filename: name) else { throw SharedInboxError.unavailable }
-                result = .success(try PhotoEvidenceStore().importBytes(bytes))
-            } catch { result = .failure(error) }
-            accept(result, ticket: ticket)
+            let token = revision
+            busy = true
+            DispatchQueue.global(qos: .userInitiated).async {
+                let result: PhotoImportResult
+                do {
+                    guard let bytes = SharedInbox.read(filename: name, container: sharedContainer) else { throw SharedInboxError.unavailable }
+                    let photo = try PhotoEvidenceStore().importBytes(bytes)
+                    SharedInbox.discard(name, container: sharedContainer)
+                    result = .success(photo)
+                } catch { result = .failure(error) }
+                DispatchQueue.main.async {
+                    guard revision == token else {
+                        if case .success(let photo?) = result { discardImport(photo) }
+                        return
+                    }
+                    busy = false
+                    acceptImported(result)
+                }
+            }
         }
     }
     private func discardImport(_ photo: StoredPhotoEvidence) {
@@ -402,6 +417,9 @@ struct ContentView: View {
             return
         }
         picker = nil
+        acceptImported(result)
+    }
+    private func acceptImported(_ result: PhotoImportResult) {
         let photo: StoredPhotoEvidence
         switch result {
         case .failure:
@@ -431,7 +449,9 @@ struct ContentView: View {
                 let previous = storedOriginal
                 storedOriginal = photo; previewEvidence = nil; image = preview
                 plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
-                status = ""; category = .unknown; draft = CategoryReviewDraft(); location = ""; subjectLabel = ""; subjectPath = ""
+                status = ""; category = entryHint.consume() ?? .unknown; draft = CategoryReviewDraft()
+                draft.select(category)
+                location = ""; subjectLabel = ""; subjectPath = ""
                 reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
                 confirmedPhotoCoordinates = nil
                 needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
