@@ -31,6 +31,12 @@
       "ru": "Камера недоступна.",
       "am": "ካሜራ አይገኝም።"
     },
+    "Cancel": {
+      "fr": "Annuler",
+      "ar": "إلغاء",
+      "ru": "Отмена",
+      "am": "ይቅር"
+    },
     "Category": {
       "fr": "Catégorie",
       "ar": "الفئة",
@@ -54,6 +60,12 @@
       "ar": "تعذر حذف الملف الشخصي.",
       "ru": "Не удалось удалить профиль.",
       "am": "መገለጫውን መሰረዝ አልተቻለም።"
+    },
+    "Could not display the JPEG. It cannot be approved.": {
+      "fr": "Impossible d'afficher le JPEG. Il ne peut pas être approuvé.",
+      "ar": "تعذر عرض ملف JPEG. لا يمكن اعتماده.",
+      "ru": "Не удалось показать JPEG. Его нельзя подтвердить.",
+      "am": "JPEG ማሳየት አልተቻለም። ማጽደቅ አይቻልም።"
     },
     "Could not read the photo. Try another photo.": {
       "fr": "Impossible de lire la photo. Essayez une autre photo.",
@@ -145,6 +157,12 @@
       "ru": "Для сохранения введите имя, мобильный или международный номер телефона и действительный номер удостоверения.",
       "am": "ለማስቀመጥ ስም፣ የሞባይል ወይም ዓለም አቀፍ ስልክ ቁጥር እና ትክክለኛ መታወቂያ ያስገቡ።"
     },
+    "Exact JPEG preview": {
+      "fr": "Aperçu exact du JPEG",
+      "ar": "معاينة ملف JPEG نفسه",
+      "ru": "Просмотр точного JPEG",
+      "am": "የተዘጋጀው JPEG ትክክለኛ ቅድመ እይታ"
+    },
     "Examples": {
       "fr": "Exemples",
       "ar": "أمثلة",
@@ -163,11 +181,29 @@
       "ru": "Имя",
       "am": "የመጀመሪያ ስም"
     },
+    "I reviewed this JPEG": {
+      "fr": "J'ai vérifié ce JPEG",
+      "ar": "راجعت ملف JPEG هذا",
+      "ru": "Я проверил этот JPEG",
+      "am": "ይህን JPEG መርምሬያለሁ"
+    },
     "ID": {
       "fr": "Numéro d'identité",
       "ar": "رقم الهوية",
       "ru": "Удостоверение личности",
       "am": "መታወቂያ"
+    },
+    "JPEG reviewed": {
+      "fr": "JPEG vérifié",
+      "ar": "تمت مراجعة JPEG",
+      "ru": "JPEG проверен",
+      "am": "JPEG ተመርምሯል"
+    },
+    "JPEG size: ": {
+      "fr": "Taille du JPEG : ",
+      "ar": "حجم JPEG: ",
+      "ru": "Размер JPEG: ",
+      "am": "የJPEG መጠን፦ "
     },
     "Last name": {
       "fr": "Nom",
@@ -240,6 +276,12 @@
       "ar": "أو اختر صورة موجودة",
       "ru": "Или выберите готовое фото",
       "am": "ወይም ያለ ፎቶ ይምረጡ"
+    },
+    "Outgoing JPEG could not be prepared. Sending stays blocked.": {
+      "fr": "Impossible de préparer le JPEG. L'envoi reste bloqué.",
+      "ar": "تعذر إعداد ملف JPEG للإرسال. يظل الإرسال محظورًا.",
+      "ru": "Не удалось подготовить JPEG. Отправка остаётся заблокированной.",
+      "am": "የሚላከውን JPEG ማዘጋጀት አልተቻለም። መላክ አሁንም ተዘግቷል።"
     },
     "Parking Reporter": {
       "fr": "Signalement de stationnement",
@@ -343,11 +385,23 @@
       "ru": "Переснять",
       "am": "ፎቶ እንደገና አንሳ"
     },
+    "Review outgoing JPEG": {
+      "fr": "Vérifier le JPEG à envoyer",
+      "ar": "مراجعة JPEG المعد للإرسال",
+      "ru": "Проверить JPEG для отправки",
+      "am": "የሚላከውን JPEG ይመልከቱ"
+    },
     "Review report": {
       "fr": "Vérifier le signalement",
       "ar": "مراجعة البلاغ",
       "ru": "Проверка обращения",
       "am": "ሪፖርት ገምግም"
+    },
+    "Review the JPEG prepared for later sending. The original is kept separately.": {
+      "fr": "Vérifiez le JPEG préparé pour un envoi ultérieur. L'original est conservé séparément.",
+      "ar": "راجع ملف JPEG المعد للإرسال لاحقًا. تُحفظ الصورة الأصلية بشكل منفصل.",
+      "ru": "Проверьте JPEG для последующей отправки. Оригинал хранится отдельно.",
+      "am": "በኋላ ለመላክ የተዘጋጀውን JPEG ይመልከቱ። ዋናው ፎቶ ለብቻው ይቀመጣል።"
     },
     "Save locally": {
       "fr": "Enregistrer localement",
