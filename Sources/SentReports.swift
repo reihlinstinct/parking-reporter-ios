@@ -160,6 +160,7 @@ struct SentReportDetail: Equatable, Identifiable {
     let stableId: String
     var id: String { stableId }
     let identifier: String
+    /// Local journal-write date, not the municipal acceptance time.
     let sentOn: String?
     let category: String?
     let address: String?

@@ -1782,12 +1782,12 @@
       "fr": "Numéro de dossier"
     },
     "reports.detail.sent": {
-      "he": "נשלח בתאריך",
-      "en": "Sent on",
-      "ar": "أُرسل بتاريخ",
-      "ru": "Отправлено",
-      "am": "የተላከበት ቀን",
-      "fr": "Envoyé le"
+      "he": "הרישום עודכן בתאריך",
+      "en": "Record last updated",
+      "ar": "آخر تحديث للسجل",
+      "ru": "Запись обновлена",
+      "am": "መዝገቡ ለመጨረሻ ጊዜ የተዘመነው",
+      "fr": "Dernière mise à jour du dossier"
     },
     "reports.detail.category": {
       "he": "קטגוריה",

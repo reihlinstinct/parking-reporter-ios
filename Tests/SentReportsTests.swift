@@ -95,6 +95,11 @@ final class SentReportsTests: XCTestCase {
         XCTAssertEqual(detail("report-a").id, first.id)
     }
 
+    func testDetailDateLabelDescribesJournalUpdateNotAcceptance() {
+        XCTAssertEqual(Localizer.shared.string("reports.detail.sent", .english), "Record last updated")
+        XCTAssertEqual(Localizer.shared.string("reports.detail.sent", .hebrew), "הרישום עודכן בתאריך")
+    }
+
     func testSentReportDetailMissingValuesHideRows() {
         // Corrupt draft: category and address rows disappear, the receipt
         // stays usable. Unknown write time: no date row.
