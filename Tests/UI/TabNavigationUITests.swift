@@ -20,6 +20,18 @@ final class TabNavigationUITests: XCTestCase {
         }
     }
 
+    func testSyntheticManualSharedInboxImportRequiresConsent() {
+        let app = launch(["--preview-en", "--preview-capture", "--preview-entry-share"])
+        XCTAssertTrue(app.alerts["Shared photo waiting"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.alerts.staticTexts["Import replaces an unsaved report. No report will be sent."].exists)
+        app.buttons["Import and start a new report"].tap()
+        XCTAssertTrue(app.navigationBars["Review report"].waitForExistence(timeout: 30))
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "synthetic-manual-share-import-review"
+        attachment.lifetime = .keepAlways; add(attachment)
+        XCTAssertFalse(app.buttons["Send"].isEnabled)
+    }
+
     func testEnglishTabsNavigate() {
         let app = launch(["--preview-en", "--preview-capture"])
         let tabs = app.tabBars.firstMatch

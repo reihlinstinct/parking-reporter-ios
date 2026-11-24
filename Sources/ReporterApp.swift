@@ -65,10 +65,16 @@ struct ContentView: View {
     @State private var missingCredentials: [String] = []
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
     @State private var privacy = false
+    @State private var entryHint = EntryCategoryHint()
     private let accent = AppTheme.accent
     enum PickerKind { case camera, library }
     struct PhotoPickerSession: Identifiable { let id: UUID; let kind: PickerKind }
-    init(language: ReviewLanguage) {
+    let entry: Binding<EntrySignal?>
+    private let sharedContainer: URL?
+    init(language: ReviewLanguage, entry: Binding<EntrySignal?> = .constant(nil),
+         sharedContainer: URL? = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")) {
+        self.sharedContainer = sharedContainer
+        self.entry = entry
         let args = ProcessInfo.processInfo.arguments
         self.language = language
         let demo = ReviewLanguage.allCases.contains { args.contains("--preview-\($0.rawValue)") }
@@ -147,6 +153,8 @@ struct ContentView: View {
                 }.environment(\.layoutDirection, language.direction)
             }
         }.navigationViewStyle(.stack).accentColor(accent).environment(\.layoutDirection, language.direction)
+        .onAppear { handleEntry(entry.wrappedValue) }
+        .onChange(of: entry.wrappedValue) { signal in handleEntry(signal) }
         .onChange(of: category) { value in
             guard value != .unknown else { return }
             draft.select(value, screenPlate: plate)
@@ -335,6 +343,48 @@ struct ContentView: View {
             }
         }
     }
+    /// An external entry starts a fresh visible flow, never a background submission.
+    private func handleEntry(_ signal: EntrySignal?) {
+        guard let signal = signal else { return }
+        entry.wrappedValue = nil
+        entryHint.replace(with: signal.request)
+        revision = UUID(); permissionGeneration = UUID(); pickerGeneration = UUID()
+        picker = nil; pickerDismissed = true; detailEditor = nil; privacy = false
+        topicPicker = false; showOutgoingReview = false; askPhotoLocation = false
+        needsPhotoLocationChoice = false; confirmedPhotoCoordinates = nil
+        preparedOutgoing = nil; reviewedOutgoingSHA256 = nil; outgoingPreparationFailed = false
+        if let previous = storedOriginal { discardImport(previous) }
+        storedOriginal = nil; previewEvidence = nil; image = nil
+        plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
+        busy = false; status = ""; category = .unknown; draft = CategoryReviewDraft()
+        subjectLabel = ""; subjectPath = ""; location = ""; reportTime = ""
+        templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
+        review = false; editing = false
+        switch signal.request {
+        case .newReport: break
+        case .newReportInCategory(let code):
+            if let mapped = EntryIntents.category(forCode: code) { category = mapped }
+        case .sharedPhoto(let name):
+            let token = revision
+            busy = true
+            DispatchQueue.global(qos: .userInitiated).async {
+                let result: PhotoImportResult
+                do {
+                    guard let bytes = SharedInbox.read(filename: name, container: sharedContainer) else { throw SharedInboxError.unavailable }
+                    let photo = try PhotoEvidenceStore().importBytes(bytes)
+                    result = .success(photo)
+                } catch { result = .failure(error) }
+                DispatchQueue.main.async {
+                    guard revision == token else {
+                        if case .success(let photo?) = result { discardImport(photo) }
+                        return
+                    }
+                    busy = false
+                    acceptImported(result, sharedName: name)
+                }
+            }
+        }
+    }
     private func discardImport(_ photo: StoredPhotoEvidence) {
         DispatchQueue.global(qos: .utility).async {
             do { try PhotoEvidenceStore().discardUnreferencedImport(photo) }
@@ -366,6 +416,9 @@ struct ContentView: View {
             return
         }
         picker = nil
+        acceptImported(result)
+    }
+    private func acceptImported(_ result: PhotoImportResult, sharedName: String? = nil) {
         let photo: StoredPhotoEvidence
         switch result {
         case .failure:
@@ -394,11 +447,21 @@ struct ContentView: View {
                 outgoingPreparationFailed = preparedJPEG == nil
                 let previous = storedOriginal
                 storedOriginal = photo; previewEvidence = nil; image = preview
+                // Only a current-generation, preview-validated protected copy takes ownership.
+                // Stale results and preview failures retain the staged original for another try.
+                if let name = sharedName {
+                    DispatchQueue.global(qos: .utility).async {
+                        SharedInbox.discard(name, container: sharedContainer)
+                    }
+                }
                 plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
-                status = ""; category = .unknown; draft = CategoryReviewDraft(); location = ""; subjectLabel = ""; subjectPath = ""
+                status = ""; category = entryHint.consume() ?? .unknown; draft = CategoryReviewDraft()
+                draft.select(category)
+                location = ""; subjectLabel = ""; subjectPath = ""
                 reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
                 confirmedPhotoCoordinates = nil
                 needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
+                reapplyTemplate()
                 if let previous = previous, previous.evidence.id != photo.evidence.id { discardImport(previous) }
                 recognize(preview, token: token)
             }
