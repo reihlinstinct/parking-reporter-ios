@@ -103,12 +103,6 @@
       "ru": "Удалено.",
       "am": "ተሰርዟል።"
     },
-    "Development preview": {
-      "fr": "Aperçu de développement",
-      "ar": "معاينة التطوير",
-      "ru": "Версия для разработки",
-      "am": "የልማት ቅድመ እይታ"
-    },
     "Done": {
       "fr": "Terminé",
       "ar": "تم",
@@ -198,12 +192,6 @@
       "ar": "اسم العائلة",
       "ru": "Фамилия",
       "am": "የአባት ስም"
-    },
-    "Local analysis only • No submission in this preview": {
-      "fr": "Analyse locale uniquement • Aucun envoi dans cet aperçu",
-      "ar": "تحليل محلي فقط • لا إرسال في هذه المعاينة",
-      "ru": "Только локальный анализ • В этой версии нет отправки",
-      "am": "የአካባቢ ትንተና ብቻ • በዚህ ቅድመ እይታ መላክ የለም"
     },
     "Location": {
       "fr": "Lieu",
@@ -913,6 +901,18 @@
       "ar": "افتح القفل لإرسال البلاغ",
       "ru": "Разблокируйте для отправки отчёта",
       "am": "ሪፖርቱን ለመላክ ቁልፉን ይክፈቱ"
+    },
+    "Report review": {
+      "fr": "Vérification du signalement",
+      "ar": "مراجعة البلاغ",
+      "ru": "Проверка сообщения",
+      "am": "የሪፖርት ግምገማ"
+    },
+    "Local analysis • Sending requires review and explicit confirmation": {
+      "fr": "Analyse locale • L'envoi nécessite une vérification et une confirmation explicite",
+      "ar": "تحليل محلي • يتطلب الإرسال مراجعة وتأكيدًا صريحًا",
+      "ru": "Локальный анализ • Для отправки нужны проверка и явное подтверждение",
+      "am": "የአካባቢ ትንተና • መላክ ግምገማና ግልጽ ማረጋገጫ ይፈልጋል"
     }
   }
 }

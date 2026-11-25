@@ -1,7 +1,8 @@
 # iOS address data port (issue #86)
 
-Port of the Android verified regional address stack to iOS. Offline development scope only:
-no live filing, no production credentials, synthetic test data only.
+Port of the Android verified regional address stack to iOS. Tests use synthetic data.
+The address editor now feeds the owner-controlled native Send review; this document
+does not authorize live filing, copying production credentials or assistant execution.
 
 ## Source baseline (Android parking-reporter-app, commit 2bb9aa9)
 
@@ -45,4 +46,4 @@ replaces this pipeline. Cache files are excluded from device backups.
 
 Address data provenance follows the Android pipeline documentation (`docs/address-lookup.md` in
 parking-reporter-app): CBS 2022 statistical-area polygons and municipal/national address sources.
-The in-app notices screen is issue #91; this PR ships no user-facing strings.
+The in-app notices screen is issue #91. The composed address editor has user-facing strings and is part of native Send review; address data itself does not enable a send or prove live acceptance.

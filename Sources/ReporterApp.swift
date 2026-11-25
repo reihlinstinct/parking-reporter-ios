@@ -277,7 +277,7 @@ struct ContentView: View {
             evidenceCleanupWarning
             if !status.isEmpty { Text(status).font(.footnote).foregroundColor(.secondary) }
             Spacer()
-            Text(language.text("ניתוח מקומי בלבד • אין שליחה בגרסת הפיתוח", "Local analysis only • No submission in this preview")).font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)
+            Text(language.text("ניתוח מקומי • שליחה דורשת בדיקה ואישור מפורש", "Local analysis • Sending requires review and explicit confirmation")).font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)
         }.padding(24).background(Color(.systemGroupedBackground))
     }
     private var reviewPage: some View {
@@ -300,7 +300,7 @@ struct ContentView: View {
     private var reviewContent: some View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Label(language.text("תצוגת פיתוח", "Development preview"), systemImage: "hammer.fill")
+                        Label(language.text("בדיקת דיווח", "Report review"), systemImage: "hammer.fill")
                             .font(.caption.weight(.semibold)).foregroundColor(accent)
                         Spacer()
                         Button { privacy = true } label: { Image(systemName: "lock.shield").frame(width: 44, height: 44) }

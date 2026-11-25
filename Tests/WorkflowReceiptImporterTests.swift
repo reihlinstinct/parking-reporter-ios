@@ -105,6 +105,25 @@ final class WorkflowReceiptImporterTests: XCTestCase {
         XCTAssertEqual(SentReportsLog(submissionsDir: root).scan().entries.count, 1)
     }
 
+    func testUsableCRMWithoutWebReachesHistoryUsingExactReturnedCaseNumber() throws {
+        let review = try review(), root = try directory()
+        let caseValue: PyValue = .object([("CaseIdInCRM", .string("synthetic-crm")),
+            ("CaseNumberInCRM", .string("synthetic-returned-number"))])
+        let record = try record(review).setting("case", caseValue)
+        XCTAssertThrowsError(try MunicipalCaseReference.requireAttachable(caseValue))
+        let result = try WorkflowReceiptImporter(submissionsDirectory: root)
+            .importCompleted(review: review, runID: "7", source: source(record, review: review))
+        XCTAssertEqual(result.identifier, "synthetic-returned-number")
+        let history = SentReportsLog(submissionsDir: root).scan()
+        XCTAssertFalse(history.incomplete)
+        XCTAssertEqual(history.entries.map { $0.identifier }, ["synthetic-returned-number"])
+    }
+    func testCRMObjectIDAloneIsNotInventedAsDisplayedCaseNumber() throws {
+        let review = try review(), root = try directory()
+        let record = try record(review).setting("case", .object([("CaseIdInCRM", .string("synthetic-crm"))]))
+        XCTAssertThrowsError(try WorkflowReceiptImporter(submissionsDirectory: root)
+            .importCompleted(review: review, runID: "7", source: source(record, review: review)))
+    }
     func testAcceptedNumericCaseNumberIsPreservedRatherThanDerived() throws {
         let review = try review(), root = try directory()
         let record = try record(review).setting("case", .object([
