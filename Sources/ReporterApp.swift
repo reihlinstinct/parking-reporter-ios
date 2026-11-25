@@ -670,13 +670,6 @@ struct ContentView: View {
               catalog.subjects.allSatisfy({ $0.code != code }) else { return }
         draft.subjectRemovedFromCatalog()
     }
-    private var evidenceCleanupWarning: some View {
-        Group {
-            if cleanupFailed {
-                Text(language.text("לא ניתן היה למחוק תמונה שאינה בשימוש. היא עדיין מוגנת במכשיר זה.", "Could not remove an unused photo. It remains protected on this device.")).font(.caption).foregroundColor(.orange)
-            }
-        }
-    }
     /// An external entry starts a fresh visible flow, never a background submission.
     private func handleEntry(_ signal: EntrySignal?) {
         guard let signal = signal else { return }
@@ -718,17 +711,6 @@ struct ContentView: View {
                 }
             }
         }
-    }
-    private func discardImport(_ photo: StoredPhotoEvidence) {
-        DispatchQueue.global(qos: .utility).async {
-            do { try PhotoEvidenceStore().discardUnreferencedImport(photo) }
-            catch { DispatchQueue.main.async { cleanupFailed = true } }
-        }
-    }
-    private func beginPicker(_ kind: PickerKind, ticket: UUID = UUID()) {
-        guard !busy else { return }
-        permissionGeneration = UUID(); pickerGeneration = ticket; pickerDismissed = false
-        picker = PhotoPickerSession(id: ticket, kind: kind)
     }
     private func requestCamera() {
         guard !busy else { return }
