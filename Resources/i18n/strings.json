@@ -1430,12 +1430,12 @@
       "fr": "Historique des signalements"
     },
     "reports.history.empty": {
-      "he": "אין דיווחים שנשלחו עדיין. שליחה חיה תופעל רק באישור נפרד, וסטטוס יגיע מדואר העירייה בלבד.",
-      "en": "No reports have been sent yet. Live sending is turned on only with a separate approval, and status comes only from the municipality's email.",
-      "ar": "لم تُرسل أي بلاغات بعد. لن يُفعَّل الإرسال المباشر إلا بموافقة منفصلة، وتأتي الحالة من بريد البلدية فقط.",
-      "ru": "Отправленных обращений пока нет. Отправка включается только по отдельному разрешению, а статус приходит только из почты муниципалитета.",
-      "am": "እስካሁን የተላኩ ሪፖርቶች የሉም። ቀጥታ መላክ የሚበራው በተለየ ፈቃድ ብቻ ነው፤ ሁኔታውም የሚመጣው ከማዘጋጃ ቤቱ ኢሜይል ብቻ ነው።",
-      "fr": "Aucun signalement n'a encore été envoyé. L'envoi réel n'est activé qu'avec une approbation distincte, et le statut ne vient que de l'e-mail de la municipalité."
+      "he": "אין כאן אישורי קבלה מאומתים. היסטוריה ריקה אינה הוכחה שהדיווח לא התקבל. אם השליחה אינה ודאית, אין לשלוח שוב; יש לבדוק מול העירייה באופן ידני.",
+      "en": "No verified receipts are shown here. Empty history does not prove a report was not received. If sending is uncertain, do not resend; check with the city manually.",
+      "fr": "Aucun reçu vérifié n'est affiché ici. Un historique vide ne prouve pas qu'un signalement n'a pas été reçu. Si l'envoi est incertain, ne le renvoyez pas ; vérifiez manuellement auprès de la ville.",
+      "ar": "لا تظهر هنا إيصالات موثقة. السجل الفارغ لا يثبت عدم استلام البلاغ. إذا كان الإرسال غير مؤكد، فلا ترسل مجددًا؛ تحقق يدويًا مع البلدية.",
+      "ru": "Здесь нет подтверждённых квитанций. Пустая история не доказывает, что сообщение не получено. Если отправка не подтверждена, не отправляйте повторно; уточните вручную в муниципалитете.",
+      "am": "እዚህ የተረጋገጡ ደረሰኞች አይታዩም። ባዶ ታሪክ ሪፖርቱ እንዳልደረሰ አያረጋግጥም። መላኩ እርግጠኛ ካልሆነ እንደገና አይላኩ፤ ከማዘጋጃ ቤቱ ጋር በቀጥታ ያረጋግጡ።"
     },
     "category.sidewalk_parking": {
       "he": "חניה על המדרכה",
