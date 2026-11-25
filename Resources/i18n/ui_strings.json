@@ -241,12 +241,6 @@
       "ru": "Номер не найден. Введите вручную.",
       "am": "ታርጋ አልተገኘም። በእጅ ያስገቡ።"
     },
-    "Send unavailable": {
-      "fr": "Envoi indisponible",
-      "ar": "الإرسال غير متاح",
-      "ru": "Отправка недоступна",
-      "am": "መላክ አይገኝም"
-    },
     "Not identified yet": {
       "fr": "Pas encore identifié",
       "ar": "لم يُحدَّد بعد",
@@ -475,18 +469,6 @@
       "ru": "Каталог тем недоступен",
       "am": "የርዕሰ ጉዳይ ካታሎግ አይገኝም"
     },
-    "Report text": {
-      "fr": "Texte du signalement",
-      "ar": "نص البلاغ",
-      "ru": "Текст обращения",
-      "am": "የሪፖርት ጽሑፍ"
-    },
-    "The category changed at the municipality; the text was not replaced.": {
-      "fr": "La catégorie a changé à la municipalité ; le texte n'a pas été remplacé.",
-      "ar": "تغيّرت الفئة لدى البلدية؛ لم يُستبدل النص.",
-      "ru": "Категория изменилась в муниципалитете; текст не был заменён.",
-      "am": "ምድቡ በከተማው ተቀይሯል፤ ጽሑፉ አልተተካም።"
-    },
     "No passcode is set on this device. Set one in iPhone Settings to protect reporter details.": {
       "fr": "Aucun code n'est défini sur cet appareil. Définissez-en un dans les Réglages de l'iPhone pour protéger les informations du déclarant.",
       "ar": "لا يوجد رمز مرور على هذا الجهاز. عيّن رمزًا في إعدادات iPhone لحماية بيانات المُبلِّغ.",
@@ -534,6 +516,163 @@
       "ar": "تم مسح البيانات عندما انتقل التطبيق إلى الخلفية. افتح القفل لتحميلها مرة أخرى.",
       "ru": "Данные были очищены при переходе приложения в фоновый режим. Разблокируйте, чтобы загрузить их снова.",
       "am": "መተግበሪያው ወደ ኋላ ሲሄድ ዝርዝሮቹ ጠርገዋል። እንደገና ለመጫን ይክፈቱ።"
+    },
+    "Advanced: municipal API (106)": {
+      "fr": "Avancé : API municipale (106)",
+      "ar": "متقدم: واجهة برمجة التطبيقات البلدية (106)",
+      "ru": "Дополнительно: муниципальный API (106)",
+      "am": "የላቀ: የከተማ API (106)"
+    },
+    "Subscription key": {
+      "fr": "Clé d'abonnement",
+      "ar": "مفتاح الاشتراك",
+      "ru": "Ключ подписки",
+      "am": "የደንበኝነት ምዝገባ ቁልፍ"
+    },
+    "API username": {
+      "fr": "Nom d'utilisateur API",
+      "ar": "اسم مستخدم API",
+      "ru": "Имя пользователя API",
+      "am": "የAPI ተጠቃሚ ስም"
+    },
+    "API password": {
+      "fr": "Mot de passe API",
+      "ar": "كلمة مرور API",
+      "ru": "Пароль API",
+      "am": "የAPI የይለፍ ቃል"
+    },
+    "Missing: ": {
+      "fr": "Manquant : ",
+      "ar": "ناقص: ",
+      "ru": "Отсутствует: ",
+      "am": "ይጎድላል: "
+    },
+    "Send unavailable: missing municipal API credential(s): ": {
+      "fr": "Envoi indisponible : identifiants API municipaux manquants : ",
+      "ar": "الإرسال غير متاح: بيانات اعتماد API البلدية ناقصة: ",
+      "ru": "Отправка недоступна: отсутствуют учётные данные муниципального API: ",
+      "am": "መላክ አይችልም: የከተማ API ምስክርነቶች ይጎድላሉ: "
+    },
+    "Report text": {
+      "fr": "Texte du signalement",
+      "ar": "نص البلاغ",
+      "ru": "Текст обращения",
+      "am": "የሪፖርት ጽሑፍ"
+    },
+    "The category changed at the municipality; the text was not replaced.": {
+      "fr": "La catégorie a changé à la municipalité ; le texte n'a pas été remplacé.",
+      "ar": "تغيّرت الفئة لدى البلدية؛ لم يُستبدل النص.",
+      "ru": "Категория изменилась в муниципалитете; текст не был заменён.",
+      "am": "ምድቡ በከተማው ተቀይሯል፤ ጽሑፉ አልተተካም።"
+    },
+    "Passport mode (no Israeli ID)": {
+      "fr": "Mode passeport (sans carte d'identité israélienne)",
+      "ar": "وضع جواز السفر (بدون هوية إسرائيلية)",
+      "ru": "Режим паспорта (без израильского удостоверения)",
+      "am": "የፓስፖርት ሁነታ (የእስራኤል መታወቂያ የለም)"
+    },
+    "Passport number": {
+      "fr": "Numéro de passeport",
+      "ar": "رقم جواز السفر",
+      "ru": "Номер паспорта",
+      "am": "የፓስፖርት ቁጥር"
+    },
+    "Invalid passport number": {
+      "fr": "Numéro de passeport invalide",
+      "ar": "رقم جواز سفر غير صالح",
+      "ru": "Недопустимый номер паспорта",
+      "am": "ልክ ያልሆነ የፓስፖርት ቁጥር"
+    },
+    "Passport number is required in passport mode": {
+      "fr": "Le numéro de passeport est requis en mode passeport",
+      "ar": "رقم جواز السفر مطلوب في وضع جواز السفر",
+      "ru": "В режиме паспорта требуется номер паспорта",
+      "am": "በፓስፖርት ሁነታ የፓስፖርት ቁጥር ያስፈልጋል"
+    },
+    "International number: the report will state it explicitly.": {
+      "fr": "Numéro international : le rapport l'indiquera explicitement.",
+      "ar": "رقم دولي: سيذكره البلاغ صراحةً.",
+      "ru": "Международный номер: в отчёте он будет указан явно.",
+      "am": "አለምአቀፍ ቁጥር: ሪፖርቱ በግልጽ ይጠቁመዋል።"
+    },
+    "Delete saved passport": {
+      "fr": "Supprimer le passeport enregistré",
+      "ar": "حذف جواز السفر المحفوظ",
+      "ru": "Удалить сохранённый паспорт",
+      "am": "የተቀመጠውን ፓስፖርት ሰርዝ"
+    },
+    "Delete the saved passport? The Israeli ID and the rest of the profile stay saved.": {
+      "fr": "Supprimer le passeport enregistré ? La carte d'identité israélienne et le reste du profil restent enregistrés.",
+      "ar": "حذف جواز السفر المحفوظ؟ تبقى الهوية الإسرائيلية وباقي الملف الشخصي محفوظين.",
+      "ru": "Удалить сохранённый паспорт? Израильское удостоверение и остальной профиль остаются сохранёнными.",
+      "am": "የተቀመጠውን ፓስፖርት ይሰርዙ? የእስራኤል መታወቂያ እና የተቀሩት የመገለጫ ክፍሎች ቀጥለው ይቆያሉ።"
+    },
+    "Passport deleted.": {
+      "fr": "Passeport supprimé.",
+      "ar": "تم حذف جواز السفر.",
+      "ru": "Паспорт удалён.",
+      "am": "ፓስፖርት ተሰርዟል።"
+    },
+    "Could not delete the passport.": {
+      "fr": "Impossible de supprimer le passeport.",
+      "ar": "تعذر حذف جواز السفر.",
+      "ru": "Не удалось удалить паспорт.",
+      "am": "ፓስፖርቱን መሰረዝ አልተቻለም።"
+    },
+    "Unlock to delete the saved passport": {
+      "fr": "Déverrouillez pour supprimer le passeport enregistré",
+      "ar": "افتح القفل لحذف جواز السفر المحفوظ",
+      "ru": "Разблокируйте, чтобы удалить сохранённый паспорт",
+      "am": "የተቀመጠውን ፓስፖርት ለመሰረዝ ይክፈቱ"
+    },
+    "Report storage is unavailable; nothing was changed.": {
+      "he": "אחסון הדיווחים אינו זמין; דבר לא השתנה.",
+      "fr": "Le stockage des rapports est indisponible ; rien n'a été modifié.",
+      "ar": "تخزين البلاغات غير متاح؛ لم يتغير شيء.",
+      "ru": "Хранилище отчётов недоступно; ничего не изменилось.",
+      "am": "የሪፖርቶች ማከማቻ አይገኝም፤ ምንም አልተቀየረም።"
+    },
+    "Some submission records could not be read; this list may be incomplete.": {
+      "fr": "Certains enregistrements d'envoi n'ont pas pu être lus ; cette liste peut être incomplète.",
+      "ar": "تعذرت قراءة بعض سجلات الإرسال؛ قد تكون هذه القائمة غير مكتملة.",
+      "ru": "Некоторые записи об отправке не удалось прочитать; список может быть неполным.",
+      "am": "አንዳንድ የላክ መዝገቦች ማንበብ አልተቻለም፤ ይህ ዝርዝር ያልተሟላ ሊሆን ይችላል።"
+    },
+    "What was already sent could not be verified; ready-to-send items are hidden for now.": {
+      "fr": "Impossible de vérifier ce qui a déjà été envoyé ; les éléments prêts à envoyer sont masqués pour l'instant.",
+      "ar": "تعذر التحقق مما تم إرساله بالفعل؛ العناصر الجاهزة للإرسال مخفية الآن.",
+      "ru": "Не удалось проверить, что уже было отправлено; готовые к отправке элементы пока скрыты.",
+      "am": "ቀድሞ የተላከውን ማረጋገጥ አልተቻለም፤ ለመላክ ዝግጁ የሆኑ ንጥረ ነገሮች ለጊዜው ተደብቀዋል።"
+    },
+    "Shared photo waiting": {
+      "fr": "Photo partagée en attente",
+      "ar": "صورة مشتركة بانتظار الاستيراد",
+      "ru": "Общая фотография ожидает импорта",
+      "am": "የተጋራ ፎቶ እየጠበቀ ነው"
+    },
+    "Import and start a new report": {
+      "fr": "Importer et créer un signalement",
+      "ar": "استيراد وبدء بلاغ جديد",
+      "ru": "Импортировать и начать новый отчёт",
+      "am": "አስመጣ እና አዲስ ሪፖርት ጀምር"
+    },
+    "Not now": {
+      "fr": "Pas maintenant",
+      "ar": "ليس الآن",
+      "ru": "Не сейчас",
+      "am": "አሁን አይደለም"
+    },
+    "Import replaces an unsaved report. No report will be sent.": {
+      "fr": "L’importation remplace un signalement non enregistré. Aucun signalement ne sera envoyé.",
+      "ar": "يحل الاستيراد محل بلاغ غير محفوظ. لن يتم إرسال أي بلاغ.",
+      "ru": "Импорт заменит несохранённый отчёт. Ничего не будет отправлено.",
+      "am": "ማስመጣት ያልተቀመጠ ሪፖርት ይተካል። ምንም ሪፖርት አይላክም።"
+    },
+    "Send unavailable": {
+      "fr": "Envoi indisponible",
+      "ar": "الإرسال غير متاح",
+      "ru": "Отправка недоступна",
+      "am": "መላክ አይገኝም"
     },
     "Use current location": {
       "fr": "Utiliser la position actuelle",
@@ -678,121 +817,6 @@
       "ar": "يستخدم البحث بيانات العناوين الإقليمية من الإنترنت أو الذاكرة المؤقتة. لا يستخدم موقع الجهاز ولا يغيّر الصورة.",
       "ru": "Поиск использует адреса районов из интернета или кэша. Местоположение устройства не используется, фото не меняется.",
       "am": "ፍለጋው ከበይነመረብ ወይም ከመሸጎጫ የክልል አድራሻ ውሂብን ይጠቀማል። የመሣሪያውን አካባቢ አይጠቀምም እና ፎቶውን አይቀይርም።"
-    },
-    "Advanced: municipal API (106)": {
-      "fr": "Avancé : API municipale (106)",
-      "ar": "متقدم: واجهة برمجة التطبيقات البلدية (106)",
-      "ru": "Дополнительно: муниципальный API (106)",
-      "am": "የላቀ: የከተማ API (106)"
-    },
-    "Subscription key": {
-      "fr": "Clé d'abonnement",
-      "ar": "مفتاح الاشتراك",
-      "ru": "Ключ подписки",
-      "am": "የደንበኝነት ምዝገባ ቁልፍ"
-    },
-    "API username": {
-      "fr": "Nom d'utilisateur API",
-      "ar": "اسم مستخدم API",
-      "ru": "Имя пользователя API",
-      "am": "የAPI ተጠቃሚ ስም"
-    },
-    "API password": {
-      "fr": "Mot de passe API",
-      "ar": "كلمة مرور API",
-      "ru": "Пароль API",
-      "am": "የAPI የይለፍ ቃል"
-    },
-    "Missing: ": {
-      "fr": "Manquant : ",
-      "ar": "ناقص: ",
-      "ru": "Отсутствует: ",
-      "am": "ይጎድላል: "
-    },
-    "Send unavailable: missing municipal API credential(s): ": {
-      "fr": "Envoi indisponible : identifiants API municipaux manquants : ",
-      "ar": "الإرسال غير متاح: بيانات اعتماد API البلدية ناقصة: ",
-      "ru": "Отправка недоступна: отсутствуют учётные данные муниципального API: ",
-      "am": "መላክ አይችልም: የከተማ API ምስክርነቶች ይጎድላሉ: "
-    },
-    "Passport mode (no Israeli ID)": {
-      "fr": "Mode passeport (sans carte d'identité israélienne)",
-      "ar": "وضع جواز السفر (بدون هوية إسرائيلية)",
-      "ru": "Режим паспорта (без израильского удостоверения)",
-      "am": "የፓስፖርት ሁነታ (የእስራኤል መታወቂያ የለም)"
-    },
-    "Passport number": {
-      "fr": "Numéro de passeport",
-      "ar": "رقم جواز السفر",
-      "ru": "Номер паспорта",
-      "am": "የፓስፖርት ቁጥር"
-    },
-    "Invalid passport number": {
-      "fr": "Numéro de passeport invalide",
-      "ar": "رقم جواز سفر غير صالح",
-      "ru": "Недопустимый номер паспорта",
-      "am": "ልክ ያልሆነ የፓስፖርት ቁጥር"
-    },
-    "Passport number is required in passport mode": {
-      "fr": "Le numéro de passeport est requis en mode passeport",
-      "ar": "رقم جواز السفر مطلوب في وضع جواز السفر",
-      "ru": "В режиме паспорта требуется номер паспорта",
-      "am": "በፓስፖርት ሁነታ የፓስፖርት ቁጥር ያስፈልጋል"
-    },
-    "International number: the report will state it explicitly.": {
-      "fr": "Numéro international : le rapport l'indiquera explicitement.",
-      "ar": "رقم دولي: سيذكره البلاغ صراحةً.",
-      "ru": "Международный номер: в отчёте он будет указан явно.",
-      "am": "አለምአቀፍ ቁጥር: ሪፖርቱ በግልጽ ይጠቁመዋል።"
-    },
-    "Delete saved passport": {
-      "fr": "Supprimer le passeport enregistré",
-      "ar": "حذف جواز السفر المحفوظ",
-      "ru": "Удалить сохранённый паспорт",
-      "am": "የተቀመጠውን ፓስፖርት ሰርዝ"
-    },
-    "Delete the saved passport? The Israeli ID and the rest of the profile stay saved.": {
-      "fr": "Supprimer le passeport enregistré ? La carte d'identité israélienne et le reste du profil restent enregistrés.",
-      "ar": "حذف جواز السفر المحفوظ؟ تبقى الهوية الإسرائيلية وباقي الملف الشخصي محفوظين.",
-      "ru": "Удалить сохранённый паспорт? Израильское удостоверение и остальной профиль остаются сохранёнными.",
-      "am": "የተቀመጠውን ፓስፖርት ይሰርዙ? የእስራኤል መታወቂያ እና የተቀሩት የመገለጫ ክፍሎች ቀጥለው ይቆያሉ።"
-    },
-    "Passport deleted.": {
-      "fr": "Passeport supprimé.",
-      "ar": "تم حذف جواز السفر.",
-      "ru": "Паспорт удалён.",
-      "am": "ፓስፖርት ተሰርዟል።"
-    },
-    "Could not delete the passport.": {
-      "fr": "Impossible de supprimer le passeport.",
-      "ar": "تعذر حذف جواز السفر.",
-      "ru": "Не удалось удалить паспорт.",
-      "am": "ፓስፖርቱን መሰረዝ አልተቻለም።"
-    },
-    "Unlock to delete the saved passport": {
-      "fr": "Déverrouillez pour supprimer le passeport enregistré",
-      "ar": "افتح القفل لحذف جواز السفر المحفوظ",
-      "ru": "Разблокируйте, чтобы удалить сохранённый паспорт",
-      "am": "የተቀመጠውን ፓስፖርት ለመሰረዝ ይክፈቱ"
-    },
-    "Report storage is unavailable; nothing was changed.": {
-      "he": "אחסון הדיווחים אינו זמין; דבר לא השתנה.",
-      "fr": "Le stockage des rapports est indisponible ; rien n'a été modifié.",
-      "ar": "تخزين البلاغات غير متاح؛ لم يتغير شيء.",
-      "ru": "Хранилище отчётов недоступно; ничего не изменилось.",
-      "am": "የሪፖርቶች ማከማቻ አይገኝም፤ ምንም አልተቀየረም።"
-    },
-    "Some submission records could not be read; this list may be incomplete.": {
-      "fr": "Certains enregistrements d'envoi n'ont pas pu être lus ; cette liste peut être incomplète.",
-      "ar": "تعذرت قراءة بعض سجلات الإرسال؛ قد تكون هذه القائمة غير مكتملة.",
-      "ru": "Некоторые записи об отправке не удалось прочитать; список может быть неполным.",
-      "am": "አንዳንድ የላክ መዝገቦች ማንበብ አልተቻለም፤ ይህ ዝርዝር ያልተሟላ ሊሆን ይችላል።"
-    },
-    "What was already sent could not be verified; ready-to-send items are hidden for now.": {
-      "fr": "Impossible de vérifier ce qui a déjà été envoyé ; les éléments prêts à envoyer sont masqués pour l'instant.",
-      "ar": "تعذر التحقق مما تم إرساله بالفعل؛ العناصر الجاهزة للإرسال مخفية الآن.",
-      "ru": "Не удалось проверить, что уже было отправлено; готовые к отправке элементы пока скрыты.",
-      "am": "ቀድሞ የተላከውን ማረጋገጥ አልተቻለም፤ ለመላክ ዝግጁ የሆኑ ንጥረ ነገሮች ለጊዜው ተደብቀዋል።"
     },
     "Share package to the filing route": {
       "fr": "Partager le paquet vers le circuit de dépôt",

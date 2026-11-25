@@ -77,6 +77,29 @@ final class SentReportsTests: XCTestCase {
         XCTAssertEqual(detail.address, "הפלמח 900")
     }
 
+    func testDetailIdentityUsesStableReportEvenWhenAllVisibleFieldsMatch() {
+        func detail(_ stableId: String) -> SentReportDetail {
+            sentReportDetail(
+                record: LedgerRecord(stableId: stableId, draftJson: "", reviewedDigest: nil),
+                identifier: "synthetic-duplicate", stateWrittenAtMs: nil,
+                decodeDraft: { _ in nil }, categoryLabel: { _ in nil })
+        }
+        let first = detail("report-a")
+        let second = detail("report-b")
+        XCTAssertEqual(first.identifier, second.identifier)
+        XCTAssertEqual(first.sentOn, second.sentOn)
+        XCTAssertEqual(first.category, second.category)
+        XCTAssertEqual(first.address, second.address)
+        XCTAssertNotEqual(first.id, second.id)
+        XCTAssertEqual(first.id, "report-a")
+        XCTAssertEqual(detail("report-a").id, first.id)
+    }
+
+    func testDetailDateLabelDescribesJournalUpdateNotAcceptance() {
+        XCTAssertEqual(Localizer.shared.string("reports.detail.sent", .english), "Record last updated")
+        XCTAssertEqual(Localizer.shared.string("reports.detail.sent", .hebrew), "הרישום עודכן בתאריך")
+    }
+
     func testSentReportDetailMissingValuesHideRows() {
         // Corrupt draft: category and address rows disappear, the receipt
         // stays usable. Unknown write time: no date row.

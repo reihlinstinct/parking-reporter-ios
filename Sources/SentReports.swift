@@ -156,8 +156,11 @@ func readyReports(_ records: [LedgerRecord], sentStableIds: Set<String>, sentInv
 /// submission record was last written, the category and the address from
 /// the saved draft. No photo, no plate, no description text. A value that
 /// is not known is nil and its row is not shown.
-struct SentReportDetail: Equatable {
+struct SentReportDetail: Equatable, Identifiable {
+    let stableId: String
+    var id: String { stableId }
     let identifier: String
+    /// Local journal-write date, not the municipal acceptance time.
     let sentOn: String?
     let category: String?
     let address: String?
@@ -188,5 +191,5 @@ func sentReportDetail(
     }
     var address: String?
     if let text = draft?.address, !text.isEmpty { address = text }
-    return SentReportDetail(identifier: identifier, sentOn: date, category: category, address: address)
+    return SentReportDetail(stableId: record.stableId, identifier: identifier, sentOn: date, category: category, address: address)
 }

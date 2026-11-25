@@ -164,6 +164,7 @@ final class URLSessionMunicipalClient: MunicipalClient {
         self.diagnostic = diagnostic
     }
 
+    #if DEBUG
     /// Test-only: points the client at a mock server through stubbed
     /// URLProtocol classes. Never used in app code.
     static func forTesting(baseURL: String, subscriptionKey: String, username: String, password: String,
@@ -171,6 +172,8 @@ final class URLSessionMunicipalClient: MunicipalClient {
         URLSessionMunicipalClient(baseURL: baseURL, subscriptionKey: subscriptionKey, username: username,
                                   password: password, protocolClasses: protocolClasses, diagnostic: diagnostic)
     }
+
+    #endif
 
     #if DEBUG
     /// Debug-only qualification lane (#150): real networking to a

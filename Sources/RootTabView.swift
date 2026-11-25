@@ -6,6 +6,14 @@ struct RootTabView: View {
     @Environment(\.scenePhase) private var scenePhase
     private let arguments: [String]
     @State private var tab: Int
+    /// Latest external entry request; the nonce lets a repeated entry re-trigger.
+    @State private var entrySignal: EntrySignal?
+    @State private var pendingSharedPhoto: String?
+    @State private var offerSharedPhoto = false
+    /// Entry requests wait until onboarding finishes; nothing runs in the background.
+    @State private var deferredEntry: EntryIntents.Request?
+    /// Bump to rebuild Settings (pops its navigation and discards any unsaved profile form).
+    @State private var settingsResetNonce = 0
     private var language: ReviewLanguage { settings.language(arguments: arguments, preferred: Locale.preferredLanguages) }
     init(arguments: [String] = ProcessInfo.processInfo.arguments,
          authentication: DeviceAuthenticating = LocalDeviceAuthentication()) {
@@ -21,24 +29,92 @@ struct RootTabView: View {
         }
         .accentColor(AppTheme.accent)
         .environment(\.layoutDirection, language.direction)
+        .onAppear { seedSyntheticShareIfRequested(); findSharedPhoto() }
+        .alert(language.text("תמונה משותפת ממתינה", "Shared photo waiting"), isPresented: $offerSharedPhoto) {
+            Button(language.text("ייבוא ופתיחת דיווח חדש", "Import and start a new report")) {
+                guard let name = pendingSharedPhoto else { return }
+                pendingSharedPhoto = nil
+                route(.sharedPhoto(name))
+            }
+            Button(language.text("לא עכשיו", "Not now"), role: .cancel) { pendingSharedPhoto = nil }
+        } message: {
+            Text(language.text("הייבוא יחליף דיווח שלא נשמר. שום דיווח לא יישלח.", "Import replaces an unsaved report. No report will be sent."))
+        }
+        .onOpenURL(perform: handleLink)
+        .onReceive(PendingEntryRoute.shared.requests) { request in
+            // iOS 18+ AppIntent handoff: the subject delivers the already-stored value
+            // (never willSet-stale), consume() clears without re-emission, then the
+            // request routes exactly like a parsed deep link.
+            guard PendingEntryRoute.shared.consume() == request else { return }
+            route(request)
+        }
+        .onChange(of: settings.onboarded) { _ in deliverDeferred(); findSharedPhoto() }
+        .onChange(of: settings.finishedThisSession) { _ in deliverDeferred(); findSharedPhoto() }
         // Tab switches and backgrounding retire any pending authentication callback (issue #85).
         .onChange(of: tab) { _ in authGate.invalidate() }
         .onChange(of: scenePhase) { phase in
             // .inactive is transient (the authentication prompt or the app switcher);
             // only a real background retires pending callbacks.
-            if phase == .active { authGate.sceneDidBecomeActive() }
+            if phase == .active { authGate.sceneDidBecomeActive(); findSharedPhoto() }
             else if phase == .background { authGate.sceneDidBackground() }
         }
     }
+
+    private var sharedContainer: URL? {
+        if arguments.contains("--preview-entry-share") {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("synthetic-share-preview", isDirectory: true)
+        }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")
+    }
+    private func seedSyntheticShareIfRequested() {
+        guard arguments.contains("--preview-entry-share"), let container = sharedContainer else { return }
+        try? FileManager.default.removeItem(at: container)
+        guard let bytes = ReviewPreview.image().jpegData(compressionQuality: 0.9) else { return }
+        _ = try? SharedInbox.stage(original: bytes, container: container)
+    }
+    private func findSharedPhoto() {
+        guard !offerSharedPhoto, !settings.shouldShowOnboarding(arguments: arguments),
+              let name = SharedInbox.pending(container: sharedContainer).first else { return }
+        pendingSharedPhoto = name; offerSharedPhoto = true
+    }
+    private func handleLink(_ url: URL) {
+        guard let request = EntryIntents.parse(url.absoluteString) else { return }
+        route(request)
+    }
+
+    private func route(_ request: EntryIntents.Request) {
+        // Defer entry until onboarding finishes.
+        if settings.shouldShowOnboarding(arguments: arguments) {
+            deferredEntry = request
+            return
+        }
+        deliver(request)
+    }
+
+    private func deliverDeferred() {
+        guard let request = deferredEntry, !settings.shouldShowOnboarding(arguments: arguments) else { return }
+        deferredEntry = nil
+        deliver(request)
+    }
+
+    private func deliver(_ request: EntryIntents.Request) {
+        // Clear sensitive settings state before navigation: leaving the tab rebuilds Settings,
+        // popping Reporter details and discarding any unsaved form.
+        settingsResetNonce += 1
+        tab = 0
+        entrySignal = EntrySignal(nonce: (entrySignal?.nonce ?? 0) + 1, request: request)
+    }
+
     private var tabs: some View {
         TabView(selection: $tab) {
-            ContentView(language: language)
+            ContentView(language: language, entry: $entrySignal, sharedContainer: sharedContainer)
                 .tabItem { Label(language.text("דיווח", "Report"), systemImage: "camera.fill") }.tag(0)
             HistoryView(language: language, log: SentReportsLog.appDefault())
                 .tabItem { Label(language.text("הדיווחים שלי", "My reports"), systemImage: "list.bullet.rectangle") }.tag(1)
             SettingsView(language: language, settings: settings, gate: authGate)
+                .id(settingsResetNonce)
                 .tabItem { Label(language.text("הגדרות", "Settings"), systemImage: "gearshape") }.tag(2)
-        }
+        }.onAppear(perform: deliverDeferred)
     }
 }
 
@@ -183,10 +259,6 @@ func decodeLedgerDraft(_ json: String) -> (subject: String?, address: String?)? 
 /// unknown codes keep the receipt usable and the row hidden.
 func categoryLabel(_ subject: String, language: ReviewLanguage) -> String? {
     ReportCategory(rawValue: subject)?.title(language)
-}
-
-extension SentReportDetail: Identifiable {
-    var id: String { identifier + (sentOn ?? "") + (category ?? "") + (address ?? "") }
 }
 
 struct LanguageListView: View {
