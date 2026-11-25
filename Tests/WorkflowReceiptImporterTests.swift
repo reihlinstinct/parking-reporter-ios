@@ -120,9 +120,20 @@ final class WorkflowReceiptImporterTests: XCTestCase {
     }
     func testCRMObjectIDAloneIsNotInventedAsDisplayedCaseNumber() throws {
         let review = try review(), root = try directory()
+        let journal = try WorkflowAttemptJournal(directory: root)
+        let binding = WorkflowReportBinding(review)
+        try journal.reserve(binding)
+        let claim = root.appendingPathComponent("workflow-attempts")
+            .appendingPathComponent(review.original.originalSHA256 + ".claim")
+        let before = try Data(contentsOf: claim)
+        let submissions = root.appendingPathComponent("submissions", isDirectory: true)
         let record = try record(review).setting("case", .object([("CaseIdInCRM", .string("synthetic-crm"))]))
-        XCTAssertThrowsError(try WorkflowReceiptImporter(submissionsDirectory: root)
+        XCTAssertThrowsError(try WorkflowReceiptImporter(submissionsDirectory: submissions)
             .importCompleted(review: review, runID: "7", source: source(record, review: review)))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: submissions.appendingPathComponent(review.fields.reportID + ".json").path))
+        XCTAssertTrue(SentReportsLog(submissionsDir: submissions).scan().entries.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: claim), before)
+        XCTAssertThrowsError(try journal.reserve(binding), "No-display refusal never releases the original attempt")
     }
     func testAcceptedNumericCaseNumberIsPreservedRatherThanDerived() throws {
         let review = try review(), root = try directory()

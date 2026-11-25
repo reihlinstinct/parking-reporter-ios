@@ -824,12 +824,6 @@
       "ru": "Подтверждение обращения импортировано в историю: ",
       "am": "የጉዳይ ደረሰኝ ወደ ታሪክ ገብቷል: "
     },
-    "The receipt does not match this package or is not accepted. Nothing was marked.": {
-      "fr": "La confirmation ne correspond pas à ce paquet ou n'est pas acceptée. Rien n'a été marqué.",
-      "ar": "التأكيد لا يطابق هذه الحزمة أو غير مقبول. لم يتم تعليم أي شيء.",
-      "ru": "Подтверждение не соответствует этому пакету или не принято. Ничего не отмечено.",
-      "am": "ደረሰኙ ከዚህ ጥቅል ጋር አይመሳሰልም ወይም አልተቀበለም። ምንም አልተመለከተም።"
-    },
     "Confirm a looked-up address and review the JPEG before sending.": {
       "fr": "Confirmez une adresse trouvée et vérifiez le JPEG avant l’envoi.",
       "ar": "أكد عنوانًا من البحث وراجع JPEG قبل الإرسال.",
@@ -859,12 +853,6 @@
       "ar": "الإرسال إلى خادم اختبار محلي فقط",
       "ru": "Отправить только на локальный тестовый сервер",
       "am": "ወደ አካባቢ የሙከራ አገልጋይ ብቻ ላክ"
-    },
-    "Sending did not complete. Check history before another attempt; no automatic retry.": {
-      "fr": "Envoi incomplet. Consultez l’historique avant de réessayer. Aucun nouvel essai automatique.",
-      "ar": "لم يكتمل الإرسال. تحقق من السجل قبل المحاولة مجددًا؛ لا توجد إعادة محاولة تلقائية.",
-      "ru": "Отправка не завершена. Проверьте историю перед новой попыткой. Автоматического повтора нет.",
-      "am": "መላክ አልተጠናቀቀም። እንደገና ከመሞከርዎ በፊት ታሪኩን ያረጋግጡ፤ ራስ-ሰር ድጋሚ ሙከራ የለም።"
     },
     "The report goes to a local mock server, not the municipality. No automatic retry.": {
       "fr": "Le signalement est envoyé au serveur de test local, pas à la municipalité. Aucun nouvel essai automatique.",
@@ -913,6 +901,18 @@
       "ar": "تحليل محلي • يتطلب الإرسال مراجعة وتأكيدًا صريحًا",
       "ru": "Локальный анализ • Для отправки нужны проверка и явное подтверждение",
       "am": "የአካባቢ ትንተና • መላክ ግምገማና ግልጽ ማረጋገጫ ይፈልጋል"
+    },
+    "Acceptance could not be verified or shown in history. The city may have received the report. Do not resend, even if history is empty. Check with the city manually.": {
+      "fr": "L'acceptation n'a pas pu être vérifiée ni affichée dans l'historique. La ville a peut-être reçu le signalement. Ne le renvoyez pas, même si l'historique est vide. Vérifiez manuellement auprès de la ville.",
+      "ar": "تعذر التحقق من القبول أو عرضه في السجل. ربما استلمت البلدية البلاغ. لا ترسله مجددًا، حتى لو كان السجل فارغًا. تحقق يدويًا مع البلدية.",
+      "ru": "Не удалось проверить принятие или показать его в истории. Город мог получить сообщение. Не отправляйте повторно, даже если история пуста. Уточните вручную в муниципалитете.",
+      "am": "መቀበሉን ማረጋገጥ ወይም በታሪክ ማሳየት አልተቻለም። ማዘጋጃ ቤቱ ሪፖርቱን ተቀብሎ ሊሆን ይችላል። ታሪኩ ባዶ ቢሆንም እንደገና አይላኩ። ከማዘጋጃ ቤቱ ጋር በቀጥታ ያረጋግጡ።"
+    },
+    "The test result could not be verified or shown in history. The city was not contacted. Do not resend, even if history is empty. Check the local test server result manually.": {
+      "fr": "Le résultat du test n'a pas pu être vérifié ni affiché dans l'historique. La ville n'a pas été contactée. Ne renvoyez pas, même si l'historique est vide. Vérifiez manuellement le résultat du serveur de test local.",
+      "ar": "تعذر التحقق من نتيجة الاختبار أو عرضها في السجل. لم يتم الاتصال بالبلدية. لا ترسل مجددًا، حتى لو كان السجل فارغًا. تحقق يدويًا من نتيجة خادم الاختبار المحلي.",
+      "ru": "Не удалось проверить результат теста или показать его в истории. Связи с городом не было. Не отправляйте повторно, даже если история пуста. Проверьте результат локального тестового сервера вручную.",
+      "am": "የሙከራውን ውጤት ማረጋገጥ ወይም በታሪክ ማሳየት አልተቻለም። ከማዘጋጃ ቤቱ ጋር ግንኙነት አልተደረገም። ታሪኩ ባዶ ቢሆንም እንደገና አይላኩ። የአካባቢውን የሙከራ አገልጋይ ውጤት በቀጥታ ያረጋግጡ።"
     }
   }
 }

@@ -173,7 +173,7 @@ struct ContentView: View {
                             submissionsDirectory: support.appendingPathComponent("submissions", isDirectory: true))
                         status = language.text("אישור התיק נקלט להיסטוריה: ", "Case receipt imported into history: ") + receipt.identifier
                     } catch {
-                        status = language.text("אישור התיק לא תואם את החבילה או אינו מקובל. שום דבר לא סומן.", "The receipt does not match this package or is not accepted. Nothing was marked.")
+                        status = language.text("לא ניתן לאמת את האישור או להציגו בהיסטוריה. ייתכן שהדיווח התקבל בעירייה. אין לשלוח שוב, גם אם ההיסטוריה ריקה. יש לבדוק מול העירייה באופן ידני.", "Acceptance could not be verified or shown in history. The city may have received the report. Do not resend, even if history is empty. Check with the city manually.")
                     }
                 }
             }
@@ -524,7 +524,11 @@ struct ContentView: View {
                         : language.text("אישור משרת הבדיקה נשמר בהיסטוריה: ", "Mock acceptance saved in history: ")) + identifier
                 } catch {
                     // Do not display raw network errors or credential-bearing diagnostics.
-                    status = language.text("השליחה לא הושלמה. בדקו את ההיסטוריה לפני ניסיון נוסף; אין ניסיון חוזר אוטומטי.", "Sending did not complete. Check history before another attempt; no automatic retry.")
+                    if route == .municipal {
+                        status = language.text("לא ניתן לאמת את האישור או להציגו בהיסטוריה. ייתכן שהדיווח התקבל בעירייה. אין לשלוח שוב, גם אם ההיסטוריה ריקה. יש לבדוק מול העירייה באופן ידני.", "Acceptance could not be verified or shown in history. The city may have received the report. Do not resend, even if history is empty. Check with the city manually.")
+                    } else {
+                        status = language.text("לא ניתן לאמת את תוצאת הבדיקה או להציגה בהיסטוריה. לא נוצר קשר עם העירייה. אין לשלוח שוב, גם אם ההיסטוריה ריקה. יש לבדוק ידנית את תוצאת שרת הבדיקה המקומי.", "The test result could not be verified or shown in history. The city was not contacted. Do not resend, even if history is empty. Check the local test server result manually.")
+                    }
                 }
             }
         } catch {
@@ -557,7 +561,7 @@ struct ContentView: View {
                     let receipt = try await session.submit(current: current, approval: approval)
                     status = language.text("אישור התיק נשמר בהיסטוריה: ", "Case acceptance saved in history: ") + receipt.identifier
                 } catch {
-                    status = language.text("השליחה לא הושלמה. בדקו את ההיסטוריה לפני ניסיון נוסף; אין ניסיון חוזר אוטומטי.", "Sending did not complete. Check history before another attempt; no automatic retry.")
+                    status = language.text("לא ניתן לאמת את האישור או להציגו בהיסטוריה. ייתכן שהדיווח התקבל בעירייה. אין לשלוח שוב, גם אם ההיסטוריה ריקה. יש לבדוק מול העירייה באופן ידני.", "Acceptance could not be verified or shown in history. The city may have received the report. Do not resend, even if history is empty. Check with the city manually.")
                 }
             }
         } catch {
