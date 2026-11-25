@@ -65,6 +65,19 @@ final class TabNavigationUITests: XCTestCase {
 }
 
 final class OnboardingUITests: XCTestCase {
+    func testInstalledHomeScreenBranding() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--preview-en", "--preview-onboarding"]
+        app.launch()
+        app.terminate()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        springboard.activate()
+        XCTAssertTrue(springboard.icons["דיווח 106 ירושלים"].waitForExistence(timeout: 20))
+        let shot = XCTAttachment(screenshot: springboard.screenshot())
+        shot.name = "branding-installed-home-screen"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
     func testBrandingTitlesAcrossAllSupportedLanguages() {
         for (code, title) in [
             ("he", "ברוכים הבאים לדיווח ל-106 עיריית ירושלים"),
