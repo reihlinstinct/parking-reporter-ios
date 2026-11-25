@@ -65,11 +65,44 @@ final class TabNavigationUITests: XCTestCase {
 }
 
 final class OnboardingUITests: XCTestCase {
+    func testInstalledHomeScreenBranding() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--preview-en", "--preview-onboarding"]
+        app.launch()
+        app.terminate()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        springboard.activate()
+        XCTAssertTrue(springboard.icons["דיווח 106 ירושלים"].waitForExistence(timeout: 20))
+        let shot = XCTAttachment(screenshot: springboard.screenshot())
+        shot.name = "branding-installed-home-screen"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+    func testBrandingTitlesAcrossAllSupportedLanguages() {
+        for (code, title) in [
+            ("he", "ברוכים הבאים לדיווח ל-106 עיריית ירושלים"),
+            ("en", "Welcome to Jerusalem 106 reporting"),
+            ("ar", "مرحبًا بك في البلاغ إلى 106 بلدية القدس"),
+            ("ru", "Добро пожаловать в обращения в 106 мэрии Иерусалима"),
+            ("am", "እንኳን ደህና መጡ ወደ ሪፖርት 106 የኢየሩሳሌም ከተማ"),
+            ("fr", "Bienvenue dans les signalements Jérusalem 106")
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--preview-\(code)", "--preview-onboarding"]
+            app.launch()
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 20))
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "branding-onboarding-\(code)"
+            shot.lifetime = .keepAlways
+            add(shot)
+            app.terminate()
+        }
+    }
     func testWelcomeThenSetupThenLaterShowsTabs() {
         let app = XCUIApplication()
         app.launchArguments = ["--preview-en", "--preview-onboarding"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Welcome to Clear Sidewalks"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Welcome to Jerusalem 106 reporting"].waitForExistence(timeout: 20))
         app.buttons["Get started"].tap()
         XCTAssertTrue(app.navigationBars["Basic setup"].waitForExistence(timeout: 10))
         let save = app.buttons["onboarding.save"]
@@ -89,6 +122,6 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--preview-he", "--preview-onboarding"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["ברוכים הבאים למדרכות פנויות"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["ברוכים הבאים לדיווח ל-106 עיריית ירושלים"].waitForExistence(timeout: 20))
     }
 }
