@@ -31,6 +31,12 @@
       "ru": "Камера недоступна.",
       "am": "ካሜራ አይገኝም።"
     },
+    "Cancel": {
+      "fr": "Annuler",
+      "ar": "إلغاء",
+      "ru": "Отмена",
+      "am": "ሰርዝ"
+    },
     "Category": {
       "fr": "Catégorie",
       "ar": "الفئة",
@@ -54,6 +60,12 @@
       "ar": "تعذر حذف الملف الشخصي.",
       "ru": "Не удалось удалить профиль.",
       "am": "መገለጫውን መሰረዝ አልተቻለም።"
+    },
+    "Could not display the JPEG. It cannot be approved.": {
+      "fr": "Impossible d'afficher le JPEG. Il ne peut pas être approuvé.",
+      "ar": "تعذر عرض ملف JPEG. لا يمكن اعتماده.",
+      "ru": "Не удалось показать JPEG. Его нельзя подтвердить.",
+      "am": "JPEG ማሳየት አልተቻለም። ማጽደቅ አይቻልም።"
     },
     "Could not read the photo. Try another photo.": {
       "fr": "Impossible de lire la photo. Essayez une autre photo.",
@@ -103,12 +115,6 @@
       "ru": "Готово",
       "am": "ተጠናቋል"
     },
-    "Drafts": {
-      "fr": "Brouillons",
-      "ar": "المسودات",
-      "ru": "Черновики",
-      "am": "ረቂቆች"
-    },
     "Edit ": {
       "fr": "Modifier ",
       "ar": "تعديل ",
@@ -145,11 +151,11 @@
       "ru": "Для сохранения введите имя, мобильный или международный номер телефона и действительный номер удостоверения.",
       "am": "ለማስቀመጥ ስም፣ የሞባይል ወይም ዓለም አቀፍ ስልክ ቁጥር እና ትክክለኛ መታወቂያ ያስገቡ።"
     },
-    "Examples": {
-      "fr": "Exemples",
-      "ar": "أمثلة",
-      "ru": "Примеры",
-      "am": "ምሳሌዎች"
+    "Exact JPEG preview": {
+      "fr": "Aperçu exact du JPEG",
+      "ar": "معاينة ملف JPEG نفسه",
+      "ru": "Просмотр точного JPEG",
+      "am": "የተዘጋጀው JPEG ትክክለኛ ቅድመ እይታ"
     },
     "Faded crosswalk": {
       "fr": "Passage piéton effacé",
@@ -163,11 +169,29 @@
       "ru": "Имя",
       "am": "የመጀመሪያ ስም"
     },
+    "I reviewed this JPEG": {
+      "fr": "J'ai vérifié ce JPEG",
+      "ar": "راجعت ملف JPEG هذا",
+      "ru": "Я проверил этот JPEG",
+      "am": "ይህን JPEG መርምሬያለሁ"
+    },
     "ID": {
       "fr": "Numéro d'identité",
       "ar": "رقم الهوية",
       "ru": "Удостоверение личности",
       "am": "መታወቂያ"
+    },
+    "JPEG reviewed": {
+      "fr": "JPEG vérifié",
+      "ar": "تمت مراجعة JPEG",
+      "ru": "JPEG проверен",
+      "am": "JPEG ተመርምሯል"
+    },
+    "JPEG size: ": {
+      "fr": "Taille du JPEG : ",
+      "ar": "حجم JPEG: ",
+      "ru": "Размер JPEG: ",
+      "am": "የJPEG መጠን፦ "
     },
     "Last name": {
       "fr": "Nom",
@@ -223,12 +247,6 @@
       "ru": "В этой версии отправка обращений отключена",
       "am": "በዚህ ስሪት ሪፖርት መላክ የለም"
     },
-    "No reports yet": {
-      "fr": "Aucun signalement pour le moment",
-      "ar": "لا توجد بلاغات بعد",
-      "ru": "Обращений пока нет",
-      "am": "ገና ምንም ሪፖርት የለም"
-    },
     "Not identified yet": {
       "fr": "Pas encore identifié",
       "ar": "لم يُحدَّد بعد",
@@ -240,6 +258,12 @@
       "ar": "أو اختر صورة موجودة",
       "ru": "Или выберите готовое фото",
       "am": "ወይም ያለ ፎቶ ይምረጡ"
+    },
+    "Outgoing JPEG could not be prepared. Sending stays blocked.": {
+      "fr": "Impossible de préparer le JPEG. L'envoi reste bloqué.",
+      "ar": "تعذر إعداد ملف JPEG للإرسال. يظل الإرسال محظورًا.",
+      "ru": "Не удалось подготовить JPEG. Отправка остаётся заблокированной.",
+      "am": "የሚላከውን JPEG ማዘጋጀት አልተቻለም። መላክ አሁንም ተዘግቷል።"
     },
     "Parking Reporter": {
       "fr": "Signalement de stationnement",
@@ -343,11 +367,23 @@
       "ru": "Переснять",
       "am": "ፎቶ እንደገና አንሳ"
     },
+    "Review outgoing JPEG": {
+      "fr": "Vérifier le JPEG à envoyer",
+      "ar": "مراجعة JPEG المعد للإرسال",
+      "ru": "Проверить JPEG для отправки",
+      "am": "የሚላከውን JPEG ይመልከቱ"
+    },
     "Review report": {
       "fr": "Vérifier le signalement",
       "ar": "مراجعة البلاغ",
       "ru": "Проверка обращения",
       "am": "ሪፖርት ገምግም"
+    },
+    "Review the JPEG prepared for later sending. The original is kept separately.": {
+      "fr": "Vérifiez le JPEG préparé pour un envoi ultérieur. L'original est conservé séparément.",
+      "ar": "راجع ملف JPEG المعد للإرسال لاحقًا. تُحفظ الصورة الأصلية بشكل منفصل.",
+      "ru": "Проверьте JPEG для последующей отправки. Оригинал хранится отдельно.",
+      "am": "በኋላ ለመላክ የተዘጋጀውን JPEG ይመልከቱ። ዋናው ፎቶ ለብቻው ይቀመጣል።"
     },
     "Save locally": {
       "fr": "Enregistrer localement",
@@ -414,18 +450,6 @@
       "ar": "مركبة على الرصيف",
       "ru": "Автомобиль на тротуаре",
       "am": "መኪና በእግረኛ መንገድ ላይ"
-    },
-    "Machine-translated text, not yet reviewed by a native speaker. Some wording may be wrong.": {
-      "fr": "Texte traduit automatiquement, pas encore relu par un locuteur natif. Certaines formulations peuvent être erronées.",
-      "ar": "نص مترجم آليًا ولم يراجعه متحدث أصلي بعد. قد تكون بعض الصياغات غير صحيحة.",
-      "ru": "Текст переведён автоматически и ещё не проверен носителем языка. Некоторые формулировки могут быть неверны.",
-      "am": "ጽሑፉ በማሽን የተተረጎመ ነው፣ በአፍ መፍቻ ቋንቋ ተናጋሪ ገና አልተገመገመም። አንዳንድ አገላለጾች ትክክል ላይሆኑ ይችላሉ።"
-    },
-    "Enter a name, a mobile or international phone number and a valid ID to save.": {
-      "fr": "Saisissez un nom, un numéro mobile ou international et une pièce d'identité valide pour enregistrer.",
-      "ar": "أدخل الاسم ورقم هاتف محمول أو دوليًا ورقم هوية صحيحًا للحفظ.",
-      "ru": "Для сохранения введите имя, мобильный или международный номер телефона и действительный номер удостоверения.",
-      "am": "ለማስቀመጥ ስም፣ የሞባይል ወይም ዓለም አቀፍ ስልክ ቁጥር እና ትክክለኛ መታወቂያ ያስገቡ።"
     },
     "Report subject": {
       "fr": "Sujet du signalement",
@@ -631,11 +655,48 @@
       "ru": "Разблокируйте, чтобы удалить сохранённый паспорт",
       "am": "የተቀመጠውን ፓስፖርት ለመሰረዝ ይክፈቱ"
     },
-    "Cancel": {
-      "fr": "Annuler",
-      "ar": "إلغاء",
-      "ru": "Отмена",
-      "am": "ሰርዝ"
+    "Report storage is unavailable; nothing was changed.": {
+      "he": "אחסון הדיווחים אינו זמין; דבר לא השתנה.",
+      "fr": "Le stockage des rapports est indisponible ; rien n'a été modifié.",
+      "ar": "تخزين البلاغات غير متاح؛ لم يتغير شيء.",
+      "ru": "Хранилище отчётов недоступно; ничего не изменилось.",
+      "am": "የሪፖርቶች ማከማቻ አይገኝም፤ ምንም አልተቀየረም።"
+    },
+    "Some submission records could not be read; this list may be incomplete.": {
+      "fr": "Certains enregistrements d'envoi n'ont pas pu être lus ; cette liste peut être incomplète.",
+      "ar": "تعذرت قراءة بعض سجلات الإرسال؛ قد تكون هذه القائمة غير مكتملة.",
+      "ru": "Некоторые записи об отправке не удалось прочитать; список может быть неполным.",
+      "am": "አንዳንድ የላክ መዝገቦች ማንበብ አልተቻለም፤ ይህ ዝርዝር ያልተሟላ ሊሆን ይችላል።"
+    },
+    "What was already sent could not be verified; ready-to-send items are hidden for now.": {
+      "fr": "Impossible de vérifier ce qui a déjà été envoyé ; les éléments prêts à envoyer sont masqués pour l'instant.",
+      "ar": "تعذر التحقق مما تم إرساله بالفعل؛ العناصر الجاهزة للإرسال مخفية الآن.",
+      "ru": "Не удалось проверить, что уже было отправлено; готовые к отправке элементы пока скрыты.",
+      "am": "ቀድሞ የተላከውን ማረጋገጥ አልተቻለም፤ ለመላክ ዝግጁ የሆኑ ንጥረ ነገሮች ለጊዜው ተደብቀዋል።"
+    },
+    "Shared photo waiting": {
+      "fr": "Photo partagée en attente",
+      "ar": "صورة مشتركة بانتظار الاستيراد",
+      "ru": "Общая фотография ожидает импорта",
+      "am": "የተጋራ ፎቶ እየጠበቀ ነው"
+    },
+    "Import and start a new report": {
+      "fr": "Importer et créer un signalement",
+      "ar": "استيراد وبدء بلاغ جديد",
+      "ru": "Импортировать и начать новый отчёт",
+      "am": "አስመጣ እና አዲስ ሪፖርት ጀምር"
+    },
+    "Not now": {
+      "fr": "Pas maintenant",
+      "ar": "ليس الآن",
+      "ru": "Не сейчас",
+      "am": "አሁን አይደለም"
+    },
+    "Import replaces an unsaved report. No report will be sent.": {
+      "fr": "L’importation remplace un signalement non enregistré. Aucun signalement ne sera envoyé.",
+      "ar": "يحل الاستيراد محل بلاغ غير محفوظ. لن يتم إرسال أي بلاغ.",
+      "ru": "Импорт заменит несохранённый отчёт. Ничего не будет отправлено.",
+      "am": "ማስመጣት ያልተቀመጠ ሪፖርት ይተካል። ምንም ሪፖርት አይላክም።"
     }
   }
 }

@@ -37,6 +37,9 @@ jobs:
         run: |
           DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; d=json.load(sys.stdin); print(next(x["udid"] for v in d["devices"].values() for x in v if x["name"].startswith("iPhone")))')
           SIMCTL_CHILD_MOCK_MUNICIPAL_BASE_URL="$MOCK_MUNICIPAL_BASE_URL" xcodebuild -project ParkingReporter.xcodeproj -scheme ParkingReporter -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build -resultBundlePath build/TestResults.xcresult CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
+      - name: Collect machine-readable parity evidence (#102)
+        if: always()
+        run: python3 scripts/collect_parity_evidence.py build/parity-evidence.json
       - name: Capture 6s-sized Hebrew and English review screens
         run: |
           TYPE=$(xcrun simctl list devicetypes -j | python3 -c 'import sys,json; d=json.load(sys.stdin); print(next(x["identifier"] for x in d["devicetypes"] if x["name"]=="iPhone SE (3rd generation)"))')
@@ -48,7 +51,7 @@ jobs:
           xcrun simctl install "$DEVICE" build/Build/Products/Debug-iphonesimulator/ParkingReporter.app
           mkdir -p build/screens
           for LANG in he en; do
-            for STATE in capture confident uncertain sign crosswalk profile history settings onboarding photo-metadata; do
+            for STATE in capture confident uncertain sign crosswalk profile history settings onboarding photo-metadata outgoing-jpeg; do
               FLAG=""
               if [ "$STATE" = uncertain ]; then FLAG="--preview-uncertain"; fi
               if [ "$STATE" = capture ]; then FLAG="--preview-capture"; fi
@@ -59,6 +62,7 @@ jobs:
               if [ "$STATE" = settings ]; then FLAG="--preview-settings"; fi
               if [ "$STATE" = onboarding ]; then FLAG="--preview-onboarding"; fi
               if [ "$STATE" = photo-metadata ]; then FLAG="--preview-photo-metadata"; fi
+              if [ "$STATE" = outgoing-jpeg ]; then FLAG="--preview-outgoing-jpeg"; fi
               xcrun simctl terminate "$DEVICE" org.sidewalks.ParkingReporter || true
               xcrun simctl launch "$DEVICE" org.sidewalks.ParkingReporter "--preview-$LANG" $FLAG
               sleep 2
@@ -91,13 +95,21 @@ jobs:
           xcrun simctl ui "$DEVICE" appearance light
           xcrun simctl shutdown "$DEVICE"
           xcrun simctl delete "$DEVICE"
+      - name: Export synthetic UI test attachments
+        if: always()
+        run: |
+          if [ -d build/TestResults.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path build/test-attachments
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: simulator-tests-and-preview
           path: |
             build/TestResults.xcresult
+            build/test-attachments/
             build/screens/
+            build/parity-evidence.json
           retention-days: 7
   tink-interop:
     if: github.event.repository.private == false
