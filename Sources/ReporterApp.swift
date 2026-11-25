@@ -222,7 +222,7 @@ struct ContentView: View {
                                       (try? addressRepository?.suggestStreets(text)) ?? []
                                   },
                                   apply: { model in
-                                      if model.hasConfirmedCoordinates {
+                                      if model.mayApplyToReport {
                                           location = model.address
                                           draft.confirmedLatitude = model.confirmedLatitude
                                           draft.confirmedLongitude = model.confirmedLongitude
@@ -517,7 +517,7 @@ struct ContentView: View {
                 defer { sending = false }
                 do {
                     let identifier = try await SendController.submit(route: route, profile: profile,
-                        fields: current.fields, jpeg: Array(jpeg),
+                        fields: current.fields, jpeg: Array(jpeg), binding: WorkflowReportBinding(current),
                         submissionsDir: support.appendingPathComponent("submissions", isDirectory: true))
                     status = (route == .municipal
                         ? language.text("אישור העירייה נשמר בהיסטוריה: ", "Municipal acceptance saved in history: ")

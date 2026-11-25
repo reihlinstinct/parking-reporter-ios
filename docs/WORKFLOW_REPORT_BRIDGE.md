@@ -1,6 +1,6 @@
 # First iOS single-photo workflow bridge
 
-Preparation checkpoint. The app still cannot submit a municipal report.
+Current source has two separate paths: native in-app Send and dormant protected-workflow export. Native Send can reach the municipal endpoint with a complete owner profile, explicit confirmation and fresh device authentication. No live municipal acceptance or physical-device authentication has been qualified here.
 
 ## Selected contract
 
@@ -8,13 +8,13 @@ Use the existing generic approved-report workflow, not mobile PRPKG2 public issu
 
 The app prepares exactly `trial.json`, one byte-exact JPEG/PNG original and one separately reviewed JPEG. The manifest has schemaVersion1, report and originals. Report fields match the existing generic contract, including confirmed ITM integers and numeric municipal subject code. No API/GitHub token, CI data key, reporter secret or private-repository locator belongs in this export API.
 
-The generic contract permits locationDescription with empty paired streetCode/streetName. The composed address editor currently retains confirmed address/coordinates, not structured street identity, so the adapter exports that exact confirmed address as locationDescription and leaves the structured pair empty. It does not invent street codes by splitting display text. ITM uses the existing tested converter. HEIC originals refuse because the selected runner admits JPEG/PNG originals only. There is no silent recoding of original evidence.
+The generic contract permits locationDescription with empty paired streetCode/streetName. The address editor retains the confirmed municipal street identity and house number from a lookup. The generic adapter may export a confirmed locationDescription with an empty structured pair; native Send requires a looked-up municipal street code. It does not invent street codes by splitting display text. ITM uses the existing tested converter. HEIC originals refuse because the selected runner admits JPEG/PNG originals only. There is no silent recoding of original evidence.
 
 ## Actual app caller
 
 ContentView uses retained PhotoEvidence, PreparedOutgoingEvidence, the real category picker, template session and confirmed-address editor. It checks the selected numeric code exists uniquely in the bundled catalog, respects renamed-template review, requires the resolved plate policy and converts only explicitly confirmed coordinates. The bundled catalog is an offline snapshot, not proof of current municipal availability.
 
-The new full-review sheet displays exact submitted text, category/code, location, plate if applicable, ITM coordinates and the actual outgoing JPEG. Its action only saves a protected, backup-excluded local export. Confirmation recomposes current fields and rechecks original/derivative identity before export, so stale approval cannot export changed values. The real Send button stays disabled. The UI says export is not submission and that reporter identity, filing authority and duplicate protection require separate workflow checks.
+The new full-review sheet displays exact submitted text, category/code, location, plate if applicable, ITM coordinates and the actual outgoing JPEG. Its action only saves a protected, backup-excluded local export. Confirmation recomposes current fields and rechecks original/derivative identity before export, so stale approval cannot export changed values. Native Send is a separate path described below, not an export action. The UI says export is not submission and that reporter identity, filing authority and duplicate protection require separate workflow checks.
 
 The export does not contain the app profile. The existing protected workflow supplies its own reporter identity, which must be privately verified at the broker boundary before real use. This checkpoint does not equate app-local profile review with that workflow identity.
 
@@ -33,13 +33,13 @@ A new XCUITest drives actual retained-image import/OCR, actual category selectio
 - Authenticated receipt return from the authoritative private primary claim into real app history. Bind unchanged manifest and exact original/outgoing identities; require accepted create and confirmed exact attachment before marking complete. Unknown outcomes stay held. Upload/export completion is never a city receipt; a missing numeric number never permits invention or replay.
 - A separately grounded exact real-case activation decision through the user-facing owner after synthetic qualification. No dummy city reports or replay of completed cases.
 
-No main merge, live endpoint, production keys, secret transfer, real-data upload or municipal write is enabled by this branch.
+This source change is not permission for an assistant or CI job to file a report, upload real evidence or copy production secrets. The native app can file only through the owner-controlled Send flow; live-case authority and device qualification remain separate.
 
 ## Follow-up: one-attempt session and receipt/history composition
 
 The follow-up composes existing sent-history/journal sources from PR114 (including113/104), preserving the current authentication gates. `WorkflowSubmissionSession` requires an injected protected broker with mandatory private preflight. It reserves a protected local original/report/outgoing/manifest claim before export or handoff; restart, new package IDs and uncertainty cannot silently release it. It then binds the returned authenticated private primary claim to the exact expected run/manifest/photo and imports only a complete accepted create+attachment into the actual existing SentReportsLog. Case identifiers remain exactly as returned; a web receipt is valid without a numeric case number. Partial/unknown states, wrong identities, duplicate JSON keys and changed existing local state refuse. Re-import of the same verified complete receipt is idempotent.
 
-This is an orchestration core, not a deployed broker or a newly activated UI Send path. The current production configuration has no broker/receipt verifier. The user-facing caller remains the explicitly local-only export flow until the broker is qualified and fresh authentication/full review is connected. Ten additional native tests cover the receipt/history path and actual review/journal/export/synthetic-broker/receipt/history composition; they are unrun until exact-head native CI.
+The workflow composition is an orchestration core, not a deployed broker. Its production configuration has no broker/receipt verifier. The receipt Import control is disabled, importCompleted has no production app caller, and uncertain workflow recovery remains manual and out of band. None of this is claimed as production workflow E2E. Native Send is separate and does not use this broker. Ten additional native tests cover the receipt/history path and actual review/journal/export/synthetic-broker/receipt/history composition; they are unrun until exact-head native CI.
 
 `verify_native_workflow_export.py` is a synthetic-only host diagnostic for the native test attachments. It reads the actual scripts from pinned Android commit6d8772a6f59b722e8ddc211f35da46b507c6f4ca, packages the export, runs actual approved_report.validate_package and execute with only a synthetic API, checks on-disk creating/attaching intent before each fake write and refuses a second execution. It emits a synthetic primary-claim fixture for independent native importer checks. It never loads a key, calls the city or dispatches anything. Its source guard admits only the fixed synthetic report ID/text. A host-generated synthetic fixture passed this diagnostic locally; actual Swift-produced files remain to be checked after native CI.
 
@@ -49,11 +49,9 @@ The follow-up also synchronizes both the claim file and containing directory bef
 ## Native loopback qualification (#150 follow-up)
 
 The composition now also wires a real Send action to the existing native municipal
-client and durable submission journal, for DEBUG local-mock qualification only.
+client and durable submission journal. DEBUG local-mock qualification
 It requires both the explicit `--enable-live-send` argument and a loopback-only
-`MOCK_MUNICIPAL_BASE_URL`. Default launches and release builds cannot enable it.
-It never substitutes for the protected GitHub+VPN production broker: direct
-municipal execution is refused by this coordinator, even if credentials exist.
+`MOCK_MUNICIPAL_BASE_URL`. Release builds exclude the mock endpoint seam. A complete encrypted owner profile enables the distinct direct municipal route, with explicit Send confirmation and fresh device authentication. This is the Android-parity in-app path. Assistant/CI execution remains on its separately authorized GitHub+VPN path.
 
 Address confirmation now retains the numeric municipal street identity and house
 number from the lookup result. Manual display-address edits clear that identity.
@@ -62,7 +60,7 @@ explicit confirmation, rechecks the snapshot, makes one journaled attempt and
 shows the response identifier that the same journal exposes to real history.
 The local-mock confirmation and success text explicitly identify a test server.
 The mock reporter identity and credentials are synthetic, never read from the
-reporter's profile. The private production reporter identity remains the runner's.
+reporter's profile. The native municipal route uses the encrypted device profile; the dormant workflow route uses its separately verified runner identity.
 
 NativeSendUITests exercises actual import/OCR, category/address confirmation,
 JPEG review, Send confirmation, real HTTP, receipt display and history in one
@@ -158,3 +156,9 @@ only the authenticated complete receipt that real history reads. Default app
 construction injects nil: no endpoint/pairing or live activation is inferred.
 The debug loopback lane remains separately labelled and never selects municipal
 credentials. Native caller verification remains pending exact-head CI.
+
+## Native no-replay boundary
+
+Native Send reserves the same protected cross-ID original/outgoing/manifest exclusion used by the workflow lane before any network attempt. Claims remain held after failures, missing local state and uncertain restarts. Only an identical binding with an already-complete local state may return its saved receipt. A new report UUID or edited text cannot release a photo claim. The app and workflow session share the existing journal under application support. Existing reports created before this claim format are not retroactively qualified by these tests.
+
+Address editor Done applies only a confirmed address with coordinates. Reopening and accepting a device fix without confirming an address leaves the prior confirmed report address and street identity unchanged. Buffer-size-after-download hardening remains separate; the address integrity hash and redirect refusal are unchanged.

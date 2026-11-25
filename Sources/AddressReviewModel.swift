@@ -72,6 +72,8 @@ struct AddressReviewModel: Equatable {
     /// Address entry stays available until an address is confirmed, independently of coordinates:
     /// a device fix never supplies an address, so it must not close the manual path (Android parity).
     var hasConfirmedAddress: Bool { !address.isEmpty }
+    /// A coordinates-only editor reopen must not erase a previous report address.
+    var mayApplyToReport: Bool { hasConfirmedAddress && hasConfirmedCoordinates }
 
     /// Returns a token for an async lookup. Only a result delivered with the current token may
     /// land; any text, category or report change invalidates older tokens.

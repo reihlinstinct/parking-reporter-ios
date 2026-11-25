@@ -50,6 +50,18 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(result['record']['case']['WebCaseIdInCRM'], 'synthetic-web')
         self.assertEqual(self.calls[-1], (PRIVATE_REPO, '/contents/api-trials/' + 'a' * 64 + '.aesgcm'))
 
+    def testUsableCRMAllowsMissingOrEmptyWebButMalformedPairsRefuse(self):
+        for web in (None, ''):
+            self.record['case'] = {'CaseIdInCRM': 'synthetic-crm'}
+            if web is not None: self.record['case']['WebCaseIdInCRM'] = web
+            self.assertEqual(self.read()['state'], 'accepted')
+        for case in ({'WebCaseIdInCRM': 'synthetic-web'},
+                     {'CaseIdInCRM': '', 'WebCaseIdInCRM': 'synthetic-web'},
+                     {'CaseIdInCRM': '0000-000', 'WebCaseIdInCRM': ''},
+                     {'CaseIdInCRM': 'synthetic-crm', 'WebCaseIdInCRM': None}):
+            self.record['case'] = case
+            with self.assertRaises(ReceiptUnavailable): self.read()
+
     def testEveryNonCompleteStateIsHeldNotAbsent(self):
         for state in ('reserved', 'creating', 'created', 'attaching'):
             self.record['state'] = state

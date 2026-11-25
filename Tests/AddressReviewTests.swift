@@ -47,6 +47,26 @@ final class AddressReviewModelTests: XCTestCase {
         ]
         return try StreetDirectory.loadRows(streetRows: streets, addressRows: addresses)
     }
+    func testReopenedEditorDeviceFixDonePreservesPriorConfirmedReport() throws {
+        var first = AddressReviewModel(photoLatitude: nil, photoLongitude: nil)
+        first.street = "אגריפס"; first.house = "10"
+        _ = first.deliver(token: first.lookupToken(), result: Result {
+            try directory().findConfirmedAddress(street: "אגריפס", house: "10")
+        })
+        first.confirmPending()
+        XCTAssertTrue(first.mayApplyToReport)
+        var appliedAddress = first.address
+        var appliedStreet = first.confirmedStreetCode
+        var reopened = AddressReviewModel(photoLatitude: nil, photoLongitude: nil)
+        reopened.applyDeviceFix(DeviceFix(latitude: 31.78, longitude: 35.22))
+        // This is the same predicate the actual editor Done callback uses.
+        if reopened.mayApplyToReport {
+            appliedAddress = reopened.address; appliedStreet = reopened.confirmedStreetCode
+        }
+        XCTAssertFalse(reopened.mayApplyToReport)
+        XCTAssertEqual(appliedAddress, first.address)
+        XCTAssertEqual(appliedStreet, first.confirmedStreetCode)
+    }
     func testLookupConfirmationSetsAddressAndCoordinatesOnlyOnConfirm() throws {
         var model = AddressReviewModel(photoLatitude: nil, photoLongitude: nil)
         XCTAssertTrue(model.warnings.contains(.missingGps))

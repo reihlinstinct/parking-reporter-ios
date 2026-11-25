@@ -111,7 +111,7 @@ enum SendController {
     /// resubmitting (journal one-attempt semantics).
     @discardableResult
     static func submit(route: Route, profile: ReporterProfile?,
-                       fields: WorkflowReportFields, jpeg: [UInt8],
+                       fields: WorkflowReportFields, jpeg: [UInt8], binding: WorkflowReportBinding,
                        submissionsDir: URL,
                        fileNameGenerator: @escaping () -> String = { UUID().uuidString + ".jpg" }) async throws -> String {
         guard !fields.streetCode.isEmpty else {
@@ -124,6 +124,19 @@ enum SendController {
             houseNumber: fields.houseNumber,
             coordinateX: fields.coordinateX, coordinateY: fields.coordinateY))
         let store = try FileSubmissionStateStore.forReport(submissionsDir: submissionsDir, stableId: fields.reportID)
+        guard binding.reportID == fields.reportID,
+              binding.outgoingSHA256 == submissionPhotoDigest(jpeg) else {
+            throw WorkflowBridgeError.staleApproval
+        }
+        // Use the SAME cross-ID exclusion as the export/broker lane.
+        // A claim is never released, even if login or local persistence fails.
+        let journal = try WorkflowAttemptJournal(directory: submissionsDir.deletingLastPathComponent())
+        let fresh = try journal.reserve(binding, allowIdentical: true)
+        if !fresh {
+            guard let saved = try store.read(), saved.value("status")?.stringValue == "complete" else {
+                throw WorkflowBridgeError.reconciliationRequired
+            }
+        }
         let machine = SubmissionStateMachine(client: try client(for: route, profile: profile),
                                              fileNameGenerator: fileNameGenerator)
         _ = try await machine.submit(store: store, contact: contact, report: report, jpeg: jpeg)

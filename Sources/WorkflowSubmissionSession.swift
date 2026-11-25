@@ -6,6 +6,10 @@ struct WorkflowReportBinding {
     let manifestSHA256: String
     let originalSHA256: String
     let outgoingSHA256: String
+    init(reportID: String, manifestSHA256: String, originalSHA256: String, outgoingSHA256: String) {
+        self.reportID = reportID; self.manifestSHA256 = manifestSHA256
+        self.originalSHA256 = originalSHA256; self.outgoingSHA256 = outgoingSHA256
+    }
     init(_ review: WorkflowReportReview) {
         reportID = review.fields.reportID; manifestSHA256 = review.manifestSHA256
         originalSHA256 = review.original.originalSHA256; outgoingSHA256 = review.prepared.outgoingSHA256
@@ -44,7 +48,8 @@ final class WorkflowAttemptJournal {
         try protected.setResourceValues(values)
         try WorkflowProtectedFiles.syncDirectory(root.deletingLastPathComponent())
     }
-    func reserve(_ binding: WorkflowReportBinding) throws {
+    @discardableResult
+    func reserve(_ binding: WorkflowReportBinding, allowIdentical: Bool = false) throws -> Bool {
         lock.lock(); defer { lock.unlock() }
         let fd = Darwin.open(root.appendingPathComponent(".lock").path, O_RDWR | O_CREAT | O_NOFOLLOW, S_IRUSR | S_IWUSR)
         guard fd >= 0 else { throw WorkflowBridgeError.unavailable }
@@ -55,6 +60,7 @@ final class WorkflowAttemptJournal {
         defer { flock(fd, LOCK_UN) }
         let fields = [binding.reportID, binding.originalSHA256, binding.outgoingSHA256, binding.manifestSHA256]
         guard Self.valid(fields) else { throw WorkflowBridgeError.reviewRequired }
+        var identical = false
         for file in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
             if file.lastPathComponent == ".lock" { continue }
             guard file.pathExtension == "claim" else { throw WorkflowBridgeError.reconciliationRequired }
@@ -66,12 +72,15 @@ final class WorkflowAttemptJournal {
             guard old.count == 5, old.last == "", Self.valid(Array(old.prefix(4))) else {
                 throw WorkflowBridgeError.reconciliationRequired
             }
+            if allowIdentical && fields == Array(old.prefix(4)) { identical = true; continue }
             guard !zip(fields, old).contains(where: { $0.0 == $0.1 }) else {
                 throw WorkflowBridgeError.reconciliationRequired
             }
         }
+        if identical { return false }
         let bytes = Data((fields.joined(separator: "\n") + "\n").utf8)
         try WorkflowProtectedFiles.publishCreateOnly(bytes, at: root.appendingPathComponent(binding.originalSHA256 + ".claim"))
+        return true
     }
 
     private static func valid(_ fields: [String]) -> Bool {

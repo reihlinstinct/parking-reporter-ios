@@ -123,4 +123,20 @@ final class WorkflowSubmissionSessionTests: XCTestCase {
         _ = try await session(root, broker: broker).submit(current: review, approval: review.approve())
         XCTAssertEqual(broker.handoffs, 1)
     }
+    func testIdenticalClaimCannotHideAnotherConflictingOrCorruptInventory() throws {
+        let (review, root) = try fixture()
+        let binding = WorkflowReportBinding(review), journal = try WorkflowAttemptJournal(directory: root)
+        try journal.reserve(binding)
+        XCTAssertFalse(try journal.reserve(binding, allowIdentical: true))
+        let claims = root.appendingPathComponent("workflow-attempts")
+        let extra = claims.appendingPathComponent("extra.claim")
+        let conflict = ["other-id", String(repeating: "c", count: 64),
+                        binding.outgoingSHA256, String(repeating: "d", count: 64)].joined(separator: "\n") + "\n"
+        try WorkflowProtectedFiles.publishCreateOnly(Data(conflict.utf8), at: extra)
+        XCTAssertThrowsError(try journal.reserve(binding, allowIdentical: true))
+        try FileManager.default.removeItem(at: extra)
+        try WorkflowProtectedFiles.publishCreateOnly(Data("corrupt".utf8), at: extra)
+        XCTAssertThrowsError(try journal.reserve(binding, allowIdentical: true))
+    }
+
 }

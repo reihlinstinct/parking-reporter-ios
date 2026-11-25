@@ -171,8 +171,8 @@ def read_primary(read, decrypt, password, *, expected, manifest_bytes):
     need(record.get('photos') == [{'sha256': expected['outgoingSHA256'], 'state': 'attached'}])
     case = record.get('case')
     need(isinstance(case, dict))
-    crm, web = case.get('CaseIdInCRM'), case.get('WebCaseIdInCRM')
-    need(isinstance(crm, str) and bool(crm.strip()) and isinstance(web, str) and bool(web.strip()))
+    crm, web = case.get('CaseIdInCRM'), case.get('WebCaseIdInCRM', '')
+    need(isinstance(crm, str) and bool(crm.strip()) and isinstance(web, str))
     need(bool(crm.strip('0- \t\r\n')) or bool(web.strip('0- \t\r\n')))
     result['state'] = 'accepted'
     return result
