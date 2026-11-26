@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Manual address editor for the review screen. All lookups are offline against the verified
-/// address repository; nothing is confirmed until the user taps confirm. Device location is an
+/// Manual address editor for the review screen. Lookups use the verified address repository
+/// (small regional files downloaded from GitHub on demand); nothing is confirmed until the user taps confirm. Device location is an
 /// optional one-shot read started only from the explicit button. Port of the Android
 /// ReviewScreen address section. Never submits anything.
 struct AddressEditorView: View {
@@ -86,6 +86,19 @@ struct AddressEditorView: View {
                             Text(language.text("לתמונה יש מיקום משלה; הוא לא יוחלף.", "The photo has its own location; it will not be replaced.")).font(.caption).foregroundColor(.secondary)
                         }
                     }
+                    if model.lookupUnsupported {
+                        Section {
+                            Text(language.text("אין עדיין נתוני כתובות לרחוב הזה. אפשר להקליד את המיקום ידנית.", "There is no address data for this street yet. You can type the location by hand."))
+                                .font(.caption).foregroundColor(.orange)
+                                .accessibilityIdentifier("lookup-unsupported")
+                            if let typeByHand = typeByHand {
+                                Button { typeByHand() } label: {
+                                    Text(language.text("הקלדת המיקום ידנית", "Type the location by hand")).frame(minHeight: 44)
+                                }
+                                .accessibilityIdentifier("type-location-by-hand")
+                            }
+                        }
+                    }
                     Section {
                         TextField(language.text("רחוב", "Street"), text: Binding(get: { model.street }, set: { model.street = $0; model.invalidateLookups() }))
                             .frame(minHeight: 44)
@@ -117,17 +130,6 @@ struct AddressEditorView: View {
                             Text(language.text("האיתור נכשל. בדקו את השמות ונסו שוב.", "Lookup failed. Check the names and try again."))
                                 .font(.caption).foregroundColor(.orange)
                                 .accessibilityIdentifier("lookup-failed")
-                        }
-                        if model.lookupUnsupported {
-                            Text(language.text("אין עדיין נתוני כתובות לרחוב הזה. אפשר להקליד את המיקום ידנית.", "There is no address data for this street yet. You can type the location by hand."))
-                                .font(.caption).foregroundColor(.orange)
-                                .accessibilityIdentifier("lookup-unsupported")
-                            if let typeByHand = typeByHand {
-                                Button { typeByHand() } label: {
-                                    Text(language.text("הקלדת המיקום ידנית", "Type the location by hand")).frame(minHeight: 44)
-                                }
-                                .accessibilityIdentifier("type-location-by-hand")
-                            }
                         }
                         if !addressDataAvailable {
                             Text(language.text("נתוני הכתובות אינם זמינים במכשיר.", "Address data is unavailable on this device."))
