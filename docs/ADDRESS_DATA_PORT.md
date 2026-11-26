@@ -7,7 +7,7 @@ no live filing, no production credentials, synthetic test data only.
 
 | Android | iOS | Notes |
 | --- | --- | --- |
-| `municipal/Itm.kt` | `Sources/Itm.swift` | WGS84 -> EPSG:2039 (ITM), same pyproj-parity Helmert stage and truncation. Golden pins identical to Android ItmTest. |
+| `municipal/Itm.kt` | `Sources/MunicipalContract.swift` (`Itm`) | WGS84 -> EPSG:2039 (ITM), same pyproj-parity Helmert stage and truncation. Golden pins identical to Android ItmTest. |
 | `municipal/AddressPolygons.kt` | `Sources/AddressPolygons.swift` | Boundary-inclusive point-in-polygon with holes and multipolygons; invalid input refused. |
 | `municipal/StreetDirectory.kt` | `Sources/StreetDirectory.swift` | Version-1 lookup rows, normalized Hebrew matching (NFKC + final letters), tail-name rule (#483), 200 m / 100 m / 150 m / 35 m / 8 m guards, crossing estimation with multi-meeting refusal. |
 | `municipal/AddressShardIndex.kt` | `Sources/AddressShardIndex.swift` | Pinned shard index; all aliases present so partial downloads cannot hide ambiguity; bbox candidates with the 0.003-degree halo; null-bbox outside-coverage shard competes with near-edge points. |
@@ -17,9 +17,11 @@ no live filing, no production credentials, synthetic test data only.
 
 ## Privacy contract (unchanged from Android)
 
-The network only ever receives a static region identifier. Exact GPS, reporter details and
+Lookup downloads small static regional files from raw.githubusercontent.com. GitHub can see the
+region identifier requested and the device IP address. Exact GPS, reporter details, photos and
 address query text never leave the device for geocoding, and no platform geocoding service
-replaces this pipeline. Cache files are excluded from device backups.
+replaces this pipeline. The editor says so in plain words ("Lookup downloads a small regional
+address file from GitHub..."). Cache files are excluded from device backups.
 
 ## Divergences
 
@@ -45,4 +47,11 @@ replaces this pipeline. Cache files are excluded from device backups.
 
 Address data provenance follows the Android pipeline documentation (`docs/address-lookup.md` in
 parking-reporter-app): CBS 2022 statistical-area polygons and municipal/national address sources.
-The in-app notices screen is issue #91; this PR ships no user-facing strings.
+The in-app notices screen is issue #91. The address editor carries user-facing strings (see
+`Resources/i18n/ui_strings.json`).
+
+## Coverage boundary
+
+The pinned index lists 3,683 unique street codes, but only 1,054 appear in a regional file. A street
+without a regional file raises `AddressError.noCoverage`, and the editor says there is no address
+data for that street yet so the user can type the location. No house points are invented.

@@ -83,7 +83,7 @@ struct AddressShardIndex {
         }
         let selected = Set(shards.filter { !$0.codes.isDisjoint(with: codes) }.map { $0.id })
         guard !selected.isEmpty else {
-            throw AddressError.invalidInput("Street has no address data")
+            throw AddressError.noCoverage
         }
         return selected
     }

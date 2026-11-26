@@ -35,6 +35,8 @@ struct AddressReviewModel: Equatable {
     private(set) var pendingResult: StreetDirectory.ConfirmableAddress?
     private(set) var pendingCrossing: StreetDirectory.IntersectionAddress?
     private(set) var lookupFailed = false
+    /// The street is in the index but has no regional address file: a coverage gap, not a typo.
+    private(set) var lookupUnsupported = false
     private(set) var generation = 0
 
     init(photoLatitude: Double?, photoLongitude: Double?) {
@@ -58,6 +60,7 @@ struct AddressReviewModel: Equatable {
         pendingResult = nil
         pendingCrossing = nil
         lookupFailed = false
+        lookupUnsupported = false
     }
 
     /// Local bounded street suggestions. Never a confirmed address, never a network query.
@@ -69,16 +72,16 @@ struct AddressReviewModel: Equatable {
     mutating func deliver(token: Int, result: Result<StreetDirectory.ConfirmableAddress, Error>) -> Bool {
         guard isCurrent(token) else { return false }
         switch result {
-        case .success(let value): pendingResult = value; lookupFailed = false
-        case .failure: lookupFailed = true
+        case .success(let value): pendingResult = value; lookupFailed = false; lookupUnsupported = false
+        case .failure(let error): lookupUnsupported = (error as? AddressError) == .noCoverage; lookupFailed = !lookupUnsupported
         }
         return true
     }
     mutating func deliverCrossing(token: Int, result: Result<StreetDirectory.IntersectionAddress, Error>) -> Bool {
         guard isCurrent(token) else { return false }
         switch result {
-        case .success(let value): pendingCrossing = value; lookupFailed = false
-        case .failure: lookupFailed = true
+        case .success(let value): pendingCrossing = value; lookupFailed = false; lookupUnsupported = false
+        case .failure(let error): lookupUnsupported = (error as? AddressError) == .noCoverage; lookupFailed = !lookupUnsupported
         }
         return true
     }

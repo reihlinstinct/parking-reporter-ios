@@ -116,4 +116,34 @@ final class AddressReviewModelTests: XCTestCase {
         XCTAssertTrue(model.warnings.contains(.locationNeedsConfirmation))
         XCTAssertTrue(model.deniedLocationLeavesManualPath())
     }
+
+    func testCaptureTimeFromFormIsIsoSoCurrentLocationButtonCanAppear() {
+        let zone = TimeZone(identifier: "Asia/Jerusalem")!
+        let now = ISO8601DateFormatter().date(from: "2026-11-22T07:00:00Z")!
+        // The report form shows the EXIF wall time with a space.
+        let iso = CurrentLocation.isoCaptureTime("2026-11-22 08:55:00")
+        XCTAssertEqual(iso, "2026-11-22T08:55:00")
+        XCTAssertTrue(CurrentLocation.freshCapture(iso, now: now, zone: zone))
+        XCTAssertFalse(CurrentLocation.freshCapture("2026-11-22 08:55:00", now: now, zone: zone))
+        XCTAssertNil(CurrentLocation.isoCaptureTime(""))
+        XCTAssertEqual(CurrentLocation.isoCaptureTime("2026-11-22T08:55:00"), "2026-11-22T08:55:00")
+    }
+    func testDeviceFixApplyKeepsExistingLocationText() {
+        var model = AddressReviewModel(photoLatitude: nil, photoLongitude: nil)
+        model.applyDeviceFix(DeviceFix(latitude: 31.7, longitude: 35.2))
+        XCTAssertTrue(model.hasConfirmedCoordinates)
+        XCTAssertEqual(model.address, "")
+        XCTAssertEqual(AddressApply.location(existing: "הרצל 5", model: model), "הרצל 5")
+    }
+    func testNoCoverageIsReportedAsCoverageGapNotTypo() {
+        var model = AddressReviewModel(photoLatitude: nil, photoLongitude: nil)
+        let token = model.lookupToken()
+        XCTAssertTrue(model.deliver(token: token, result: .failure(AddressError.noCoverage)))
+        XCTAssertTrue(model.lookupUnsupported)
+        XCTAssertFalse(model.lookupFailed)
+        let next = model.lookupToken()
+        XCTAssertTrue(model.deliver(token: next, result: .failure(AddressError.invalidInput("x"))))
+        XCTAssertTrue(model.lookupFailed)
+        XCTAssertFalse(model.lookupUnsupported)
+    }
 }

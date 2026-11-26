@@ -154,8 +154,10 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $addressEditor) {
-                AddressEditorView(language: language, photoLatitude: nil, photoLongitude: nil,
-                                  capturedAtIso: reportTime.isEmpty ? nil : reportTime,
+                AddressEditorView(language: language,
+                                  photoLatitude: confirmedPhotoCoordinates?.latitude,
+                                  photoLongitude: confirmedPhotoCoordinates?.longitude,
+                                  capturedAtIso: CurrentLocation.isoCaptureTime(reportTime),
                                   addressDataAvailable: addressRepository != nil,
                                   lookup: { street, house in
                                       guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
@@ -171,7 +173,7 @@ struct ContentView: View {
                                   },
                                   apply: { model in
                                       if model.hasConfirmedCoordinates {
-                                          location = model.address
+                                          location = AddressApply.location(existing: location, model: model)
                                           draft.confirmedLatitude = model.confirmedLatitude
                                           draft.confirmedLongitude = model.confirmedLongitude
                                       }

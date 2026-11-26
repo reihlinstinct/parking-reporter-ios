@@ -7,7 +7,25 @@ struct DeviceFix: Equatable {
     let longitude: Double
 }
 
+/// What the report location text becomes when the editor applies. A device or photo fix carries
+/// coordinates but no address, so it must never blank text the user already has.
+enum AddressApply {
+    static func location(existing: String, model: AddressReviewModel) -> String {
+        model.address.isEmpty ? existing : model.address
+    }
+}
+
 enum CurrentLocation {
+    /// The report form keeps the EXIF wall time with a space; freshCapture reads the ISO "T" form.
+    static func isoCaptureTime(_ shown: String) -> String? {
+        let trimmed = shown.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty { return nil }
+        if let space = trimmed.firstIndex(of: " ") {
+            return trimmed.replacingCharacters(in: space...space, with: "T")
+        }
+        return trimmed
+    }
+
     static let timeoutSeconds: TimeInterval = 15
     static let freshCaptureMinutes = 10
 

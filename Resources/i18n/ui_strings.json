@@ -115,12 +115,6 @@
       "ru": "Данные адресов недоступны на этом устройстве.",
       "am": "የአድራሻ ውሂብ በዚህ መሣሪያ ላይ አይገኝም።"
     },
-    "Lookup is local only and sends nothing.": {
-      "fr": "La recherche est locale et n'envoie rien.",
-      "ar": "البحث محلي فقط ولا يرسل شيئاً.",
-      "ru": "Поиск выполняется локально и ничего не отправляет.",
-      "am": "ፍለጋው የአካባቢ ብቻ ነው እና ምንም አይልክም።"
-    },
     "The address and coordinates fill only after confirmation.": {
       "fr": "L'adresse et les coordonnées ne se remplissent qu'après confirmation.",
       "ar": "لا يُملأ العنوان والإحداثيات إلا بعد التأكيد.",
@@ -877,6 +871,18 @@
       "ar": "يحل الاستيراد محل بلاغ غير محفوظ. لن يتم إرسال أي بلاغ.",
       "ru": "Импорт заменит несохранённый отчёт. Ничего не будет отправлено.",
       "am": "ማስመጣት ያልተቀመጠ ሪፖርት ይተካል። ምንም ሪፖርት አይላክም።"
+    },
+    "Lookup downloads a small regional address file from GitHub. It sees the region and your IP address, not the report or photo.": {
+      "fr": "La recherche télécharge un petit fichier d'adresses régional depuis GitHub. Il voit la région et votre adresse IP, pas le signalement ni la photo.",
+      "ar": "ينزّل البحث ملف عناوين إقليمياً صغيراً من GitHub. يرى المنطقة وعنوان IP الخاص بك، وليس البلاغ أو الصورة.",
+      "ru": "Поиск скачивает небольшой региональный файл адресов с GitHub. Он видит регион и ваш IP-адрес, но не отчёт и не фото.",
+      "am": "ፍለጋው ትንሽ ክልላዊ የአድራሻ ፋይል ከGitHub ያወርዳል። ክልሉንና የእርስዎን IP አድራሻ ያያል፣ ሪፖርቱን ወይም ፎቶውን አያይም።"
+    },
+    "There is no address data for this street yet. You can type the location by hand.": {
+      "fr": "Il n'y a pas encore de données d'adresses pour cette rue. Vous pouvez saisir le lieu à la main.",
+      "ar": "لا توجد بيانات عناوين لهذا الشارع بعد. يمكنك كتابة الموقع يدوياً.",
+      "ru": "Для этой улицы пока нет данных об адресах. Можно ввести место вручную.",
+      "am": "ለዚህ መንገድ እስካሁን የአድራሻ ውሂብ የለም። ቦታውን በእጅ መጻፍ ይችላሉ።"
     }
   }
 }

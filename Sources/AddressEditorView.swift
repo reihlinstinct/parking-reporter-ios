@@ -114,11 +114,16 @@ struct AddressEditorView: View {
                                 .font(.caption).foregroundColor(.orange)
                                 .accessibilityIdentifier("lookup-failed")
                         }
+                        if model.lookupUnsupported {
+                            Text(language.text("אין עדיין נתוני כתובות לרחוב הזה. אפשר להקליד את המיקום ידנית.", "There is no address data for this street yet. You can type the location by hand."))
+                                .font(.caption).foregroundColor(.orange)
+                                .accessibilityIdentifier("lookup-unsupported")
+                        }
                         if !addressDataAvailable {
                             Text(language.text("נתוני הכתובות אינם זמינים במכשיר.", "Address data is unavailable on this device."))
                                 .font(.caption).foregroundColor(.secondary)
                         }
-                        Text(language.text("האיתור מקומי בלבד ואינו שולח דבר.", "Lookup is local only and sends nothing.")).font(.caption).foregroundColor(.secondary)
+                        Text(language.text("האיתור מוריד קובץ כתובות אזורי קטן מ-GitHub. נחשפים האזור וכתובת ה-IP, לא הדיווח או התמונה.", "Lookup downloads a small regional address file from GitHub. It sees the region and your IP address, not the report or photo.")).font(.caption).foregroundColor(.secondary)
                     }
                     if let pending = model.pendingResult {
                         Section {

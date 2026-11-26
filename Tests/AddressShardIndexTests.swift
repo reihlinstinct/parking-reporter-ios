@@ -25,6 +25,16 @@ final class AddressShardIndexTests: XCTestCase {
         }
     }
 
+    func testIndexedStreetWithoutRegionIsNoCoverageNotInvalidInput() throws {
+        let streets: [[String: Any]] = [["StreetCode": "9", "StreetName": "unmapped street"]]
+        let regions: [[String: Any]] = [["id": "a", "sha256": String(repeating: "a", count: 64), "bbox": [34, 31, 36, 32], "streetCodes": ["1"]]]
+        let data: [String: Any] = ["version": 1, "streets": streets, "regions": regions]
+        let json = String(data: try JSONSerialization.data(withJSONObject: data), encoding: .utf8)!
+        XCTAssertThrowsError(try AddressShardIndex(json: json).forStreets(["unmapped street"])) { error in
+            XCTAssertEqual(error as? AddressError, .noCoverage)
+        }
+    }
+
     func testMissingStreetRefuses() throws {
         XCTAssertThrowsError(try index().forStreets(["unknown"])) { error in
             guard case AddressError.invalidInput = error else { return XCTFail("got \(error)") }
