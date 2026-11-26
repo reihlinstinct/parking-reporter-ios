@@ -99,3 +99,7 @@ Every workflow ends with a `Run summary` job that writes a summary to the top of
 Start with an issue, use a small signed PR and describe verification and limits.
 Keep implementation claims tied to merged code and actual test results.
 See [contributing](CONTRIBUTING.md), [security](SECURITY.md) and [license](LICENSE).
+
+### Secret-pattern coverage
+
+The blocking full-history scan and its synthetic rejection controls are described in [Secret scan coverage](docs/SECRET_SCAN.md). Dependency scanning and privacy review remain separate checks.
