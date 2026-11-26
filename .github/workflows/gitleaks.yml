@@ -28,3 +28,9 @@ jobs:
         env:
           GITLEAKS_BIN: ${{ runner.temp }}/pinned-gitleaks/gitleaks
         run: bash scripts/ci/scan_gitleaks_history.sh
+      - name: Record qualification result
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+        run: |
+          printf '## Full-history secret scan\n\nResult: %s\n\nControls: clean repository, present synthetic token, deleted historical synthetic token.\nScope: all fetched refs, default rules, redacted output, no custom allowances.\n' "$RESULT" >> "$GITHUB_STEP_SUMMARY"
