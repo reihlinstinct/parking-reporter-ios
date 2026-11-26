@@ -52,6 +52,8 @@ The in-app notices screen is issue #91. The address editor carries user-facing s
 
 ## Coverage boundary
 
-The pinned index lists 3,683 unique street codes, but only 1,054 appear in a regional file. A street
+The pinned index lists 3,683 unique street codes. 1,054 unique codes appear in regional files (1,053 of
+them are also indexed streets), so 2,630 indexed codes have no regional mapping. A street
 without a regional file raises `AddressError.noCoverage`, and the editor says there is no address
-data for that street yet so the user can type the location. No house points are invented.
+data for that street yet and offers "Type the location by hand", which closes the editor and opens the plain location field.
+That text carries no coordinates and no confirmation. No house points are invented.

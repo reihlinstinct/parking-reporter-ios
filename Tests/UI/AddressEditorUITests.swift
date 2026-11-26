@@ -21,6 +21,26 @@ final class AddressEditorUITests: XCTestCase {
         XCTAssertFalse(app.buttons["confirm-address"].exists)
         app.buttons["Done"].tap()
     }
+    func testStreetWithoutAddressDataOffersReachableManualEntry() {
+        let app = launch(["--preview-en"])
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
+        app.buttons["open-address-editor"].tap()
+        let street = app.textFields["address-street"]
+        XCTAssertTrue(street.waitForExistence(timeout: 10))
+        street.tap(); street.typeText("אלסוואנה")
+        let house = app.textFields["address-house"]
+        house.tap(); house.typeText("1")
+        app.buttons["find-address"].tap()
+        // Indexed street with no regional address file: coverage message, no network, no invented point.
+        XCTAssertTrue(app.staticTexts["lookup-unsupported"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["confirm-address"].exists)
+        app.buttons["type-location-by-hand"].tap()
+        let field = app.textFields["Location"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap(); field.typeText("Near the school")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["Near the school"].waitForExistence(timeout: 10))
+    }
     func testHebrewEditorIsRightToLeft() {
         let app = launch(["--preview-he"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))

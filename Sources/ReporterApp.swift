@@ -61,6 +61,7 @@ struct ContentView: View {
     @State private var addressRepository: AddressRepository?
     @State private var reportTime = ""
     @State private var detailEditor: DetailField?
+    @State private var typeLocationByHand = false
     @State private var addressEditor = false
     /// Fixed IDs of missing municipal credentials (issue #92), read from the plaintext
     /// record only: the review screen explains an unavailable Send without decrypting.
@@ -153,7 +154,11 @@ struct ContentView: View {
                     CategoryPickerUnavailableView(language: language, dismiss: { topicPicker = false })
                 }
             }
-            .sheet(isPresented: $addressEditor) {
+            .sheet(isPresented: $addressEditor, onDismiss: {
+                // Typed text is the user's own words with no coordinates: the existing location
+                // field takes it, and the report keeps its "location needs confirmation" state.
+                if typeLocationByHand { typeLocationByHand = false; detailEditor = .location }
+            }) {
                 AddressEditorView(language: language,
                                   photoLatitude: confirmedPhotoCoordinates?.latitude,
                                   photoLongitude: confirmedPhotoCoordinates?.longitude,
@@ -178,7 +183,8 @@ struct ContentView: View {
                                           draft.confirmedLongitude = model.confirmedLongitude
                                       }
                                   },
-                                  dismiss: { addressEditor = false })
+                                  dismiss: { addressEditor = false },
+                                  typeByHand: { typeLocationByHand = true; addressEditor = false })
             }
             .sheet(item: $detailEditor) { field in
                 NavigationView {

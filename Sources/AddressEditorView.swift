@@ -16,6 +16,8 @@ struct AddressEditorView: View {
     let suggest: (String) -> [String]
     let apply: (AddressReviewModel) -> Void
     let dismiss: () -> Void
+    /// Closes this editor and opens the plain location text field, for streets with no address data.
+    let typeByHand: (() -> Void)?
 
     @State private var model: AddressReviewModel
     @State private var busy = false
@@ -28,11 +30,12 @@ struct AddressEditorView: View {
          lookup: @escaping (String, String) throws -> StreetDirectory.ConfirmableAddress,
          crossingLookup: @escaping (String, String) throws -> StreetDirectory.IntersectionAddress,
          suggest: @escaping (String) -> [String],
-         apply: @escaping (AddressReviewModel) -> Void, dismiss: @escaping () -> Void) {
+         apply: @escaping (AddressReviewModel) -> Void, dismiss: @escaping () -> Void,
+         typeByHand: (() -> Void)? = nil) {
         self.language = language; self.photoLatitude = photoLatitude; self.photoLongitude = photoLongitude
         self.capturedAtIso = capturedAtIso; self.addressDataAvailable = addressDataAvailable
         self.lookup = lookup; self.crossingLookup = crossingLookup; self.suggest = suggest
-        self.apply = apply; self.dismiss = dismiss
+        self.apply = apply; self.dismiss = dismiss; self.typeByHand = typeByHand
         _model = State(initialValue: AddressReviewModel(photoLatitude: photoLatitude, photoLongitude: photoLongitude))
     }
 
@@ -118,6 +121,12 @@ struct AddressEditorView: View {
                             Text(language.text("אין עדיין נתוני כתובות לרחוב הזה. אפשר להקליד את המיקום ידנית.", "There is no address data for this street yet. You can type the location by hand."))
                                 .font(.caption).foregroundColor(.orange)
                                 .accessibilityIdentifier("lookup-unsupported")
+                            if let typeByHand = typeByHand {
+                                Button { typeByHand() } label: {
+                                    Text(language.text("הקלדת המיקום ידנית", "Type the location by hand")).frame(minHeight: 44)
+                                }
+                                .accessibilityIdentifier("type-location-by-hand")
+                            }
                         }
                         if !addressDataAvailable {
                             Text(language.text("נתוני הכתובות אינם זמינים במכשיר.", "Address data is unavailable on this device."))
