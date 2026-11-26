@@ -75,7 +75,21 @@
     },
     "Resources": {
       "allow": [
-        "*.json"
+        "*.json",
+        "*.png"
+      ]
+    },
+    "Config": {
+      "allow": [
+        "*.plist",
+        "*.entitlements"
+      ]
+    },
+    "ShareExtension": {
+      "allow": [
+        "*.swift",
+        "*.plist",
+        "*.entitlements"
       ]
     }
   }

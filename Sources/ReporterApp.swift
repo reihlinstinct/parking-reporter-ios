@@ -4,7 +4,16 @@ import AVFoundation
 
 @main struct ReporterApp: App {
     var body: some Scene { WindowGroup {
-        if ProcessInfo.processInfo.arguments.contains("--preview-profile") {
+        if ProcessInfo.processInfo.arguments.contains("--preview-history-detail") {
+            let language = ReviewLanguage.resolve(arguments: ProcessInfo.processInfo.arguments, preferred: Locale.preferredLanguages)
+            // Synthetic detail-only capture. No journal/profile reads or writes, authentication or network.
+            let detail = sentReportDetail(
+                record: LedgerRecord(stableId: "synthetic-detail", draftJson: "", reviewedDigest: nil),
+                identifier: "synthetic-receipt", stateWrittenAtMs: 1_780_351_200_000,
+                decodeDraft: { _ in nil }, categoryLabel: { _ in nil })
+            SentReportDetailView(detail: detail, language: language, onBack: {})
+                .environment(\.layoutDirection, language.direction)
+        } else if ProcessInfo.processInfo.arguments.contains("--preview-profile") {
             let language = ReviewLanguage.resolve(arguments: ProcessInfo.processInfo.arguments, preferred: Locale.preferredLanguages)
             // Screenshot launches use always-success authentication, so every store
             // they can reach is isolated from production (profile and missing-field
@@ -30,6 +39,10 @@ struct ContentView: View {
     @State private var needsPhotoLocationChoice = false
     @State private var askPhotoLocation = false
     @State private var cleanupFailed = false
+    @State private var preparedOutgoing: PreparedOutgoingEvidence?
+    @State private var reviewedOutgoingSHA256: String?
+    @State private var outgoingPreparationFailed = false
+    @State private var showOutgoingReview = false
     @State private var busy = false
     @State private var editing: Bool
     @State private var revision = UUID()
@@ -52,10 +65,16 @@ struct ContentView: View {
     @State private var missingCredentials: [String] = []
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
     @State private var privacy = false
+    @State private var entryHint = EntryCategoryHint()
     private let accent = AppTheme.accent
     enum PickerKind { case camera, library }
     struct PhotoPickerSession: Identifiable { let id: UUID; let kind: PickerKind }
-    init(language: ReviewLanguage) {
+    let entry: Binding<EntrySignal?>
+    private let sharedContainer: URL?
+    init(language: ReviewLanguage, entry: Binding<EntrySignal?> = .constant(nil),
+         sharedContainer: URL? = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")) {
+        self.sharedContainer = sharedContainer
+        self.entry = entry
         let args = ProcessInfo.processInfo.arguments
         self.language = language
         let demo = ReviewLanguage.allCases.contains { args.contains("--preview-\($0.rawValue)") }
@@ -66,6 +85,12 @@ struct ContentView: View {
         _editing = State(initialValue: demo && uncertain)
         _review = State(initialValue: demo && !args.contains("--preview-capture"))
         let category: ReportCategory = args.contains("--preview-sign") ? .brokenSign : args.contains("--preview-crosswalk") ? .fadedCrosswalk : demo ? .sidewalkParking : .unknown
+        if demo && args.contains("--preview-outgoing-jpeg"), let evidence = try? ReviewPreview.photoMetadataEvidence(),
+           let prepared = try? OutgoingEvidencePreparer.prepare(evidence) {
+            _previewEvidence = State(initialValue: evidence)
+            _preparedOutgoing = State(initialValue: prepared)
+            _showOutgoingReview = State(initialValue: true)
+        }
         _category = State(initialValue: category)
         var seeded = CategoryReviewDraft()
         seeded.select(category)
@@ -90,6 +115,16 @@ struct ContentView: View {
             }) { selected in
                 if selected.kind == .camera { CameraPicker { accept($0, ticket: selected.id) } }
                 else { PhotoPicker { accept($0, ticket: selected.id) } }
+            }
+            .sheet(isPresented: $showOutgoingReview) {
+                if let prepared = preparedOutgoing {
+                    OutgoingPhotoReviewView(evidence: prepared, language: language, onApprove: { digest in
+                        guard preparedOutgoing?.outgoingSHA256 == digest,
+                              reviewEvidence?.id == prepared.originalID,
+                              reviewEvidence?.originalSHA256 == prepared.originalSHA256 else { return }
+                        reviewedOutgoingSHA256 = digest; showOutgoingReview = false
+                    }, onCancel: { showOutgoingReview = false })
+                }
             }
             .alert(language.text("להשתמש במיקום השמור בתמונה?", "Use location saved in this photo?"), isPresented: $askPhotoLocation) {
                 Button(language.text("שימוש במיקום מהתמונה", "Use photo location")) { confirmedPhotoCoordinates = reviewEvidence?.reviewCoordinates(usePhotoLocation: true) }
@@ -118,6 +153,8 @@ struct ContentView: View {
                 }.environment(\.layoutDirection, language.direction)
             }
         }.navigationViewStyle(.stack).accentColor(accent).environment(\.layoutDirection, language.direction)
+        .onAppear { handleEntry(entry.wrappedValue) }
+        .onChange(of: entry.wrappedValue) { signal in handleEntry(signal) }
         .onChange(of: category) { value in
             guard value != .unknown else { return }
             draft.select(value, screenPlate: plate)
@@ -171,6 +208,13 @@ struct ContentView: View {
                             }.frame(maxWidth: .infinity).frame(height: 188)
                         }
                     }.background(Color(.secondarySystemGroupedBackground)).cornerRadius(18)
+                    if outgoingPreparationFailed {
+                        Text(language.text("לא ניתן להכין JPEG לשליחה. השליחה נשארת חסומה.", "Outgoing JPEG could not be prepared. Sending stays blocked.")).font(.footnote).foregroundColor(.orange)
+                    } else if let prepared = preparedOutgoing {
+                        Button(reviewedOutgoingSHA256 == prepared.outgoingSHA256
+                            ? language.text("ה-JPEG נבדק", "JPEG reviewed")
+                            : language.text("בדיקת JPEG לשליחה", "Review outgoing JPEG")) { showOutgoingReview = true }.frame(minHeight:44)
+                    }
                     if image != nil && draft.needsPlate {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 10) {
@@ -340,6 +384,48 @@ struct ContentView: View {
             }
         }
     }
+    /// An external entry starts a fresh visible flow, never a background submission.
+    private func handleEntry(_ signal: EntrySignal?) {
+        guard let signal = signal else { return }
+        entry.wrappedValue = nil
+        entryHint.replace(with: signal.request)
+        revision = UUID(); permissionGeneration = UUID(); pickerGeneration = UUID()
+        picker = nil; pickerDismissed = true; detailEditor = nil; privacy = false
+        topicPicker = false; showOutgoingReview = false; askPhotoLocation = false
+        needsPhotoLocationChoice = false; confirmedPhotoCoordinates = nil
+        preparedOutgoing = nil; reviewedOutgoingSHA256 = nil; outgoingPreparationFailed = false
+        if let previous = storedOriginal { discardImport(previous) }
+        storedOriginal = nil; previewEvidence = nil; image = nil
+        plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
+        busy = false; status = ""; category = .unknown; draft = CategoryReviewDraft()
+        subjectLabel = ""; subjectPath = ""; location = ""; reportTime = ""
+        templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
+        review = false; editing = false
+        switch signal.request {
+        case .newReport: break
+        case .newReportInCategory(let code):
+            if let mapped = EntryIntents.category(forCode: code) { category = mapped }
+        case .sharedPhoto(let name):
+            let token = revision
+            busy = true
+            DispatchQueue.global(qos: .userInitiated).async {
+                let result: PhotoImportResult
+                do {
+                    guard let bytes = SharedInbox.read(filename: name, container: sharedContainer) else { throw SharedInboxError.unavailable }
+                    let photo = try PhotoEvidenceStore().importBytes(bytes)
+                    result = .success(photo)
+                } catch { result = .failure(error) }
+                DispatchQueue.main.async {
+                    guard revision == token else {
+                        if case .success(let photo?) = result { discardImport(photo) }
+                        return
+                    }
+                    busy = false
+                    acceptImported(result, sharedName: name)
+                }
+            }
+        }
+    }
     private func discardImport(_ photo: StoredPhotoEvidence) {
         DispatchQueue.global(qos: .utility).async {
             do { try PhotoEvidenceStore().discardUnreferencedImport(photo) }
@@ -371,6 +457,9 @@ struct ContentView: View {
             return
         }
         picker = nil
+        acceptImported(result)
+    }
+    private func acceptImported(_ result: PhotoImportResult, sharedName: String? = nil) {
         let photo: StoredPhotoEvidence
         switch result {
         case .failure:
@@ -392,15 +481,28 @@ struct ContentView: View {
                 }
                 return
             }
+            let preparedJPEG = try? OutgoingEvidencePreparer.prepare(photo.evidence)
             DispatchQueue.main.async {
                 guard revision == token else { discardImport(photo); return }
+                preparedOutgoing = preparedJPEG; reviewedOutgoingSHA256 = nil
+                outgoingPreparationFailed = preparedJPEG == nil
                 let previous = storedOriginal
                 storedOriginal = photo; previewEvidence = nil; image = preview
+                // Only a current-generation, preview-validated protected copy takes ownership.
+                // Stale results and preview failures retain the staged original for another try.
+                if let name = sharedName {
+                    DispatchQueue.global(qos: .utility).async {
+                        SharedInbox.discard(name, container: sharedContainer)
+                    }
+                }
                 plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
-                status = ""; category = .unknown; draft = CategoryReviewDraft(); location = ""; subjectLabel = ""; subjectPath = ""
+                status = ""; category = entryHint.consume() ?? .unknown; draft = CategoryReviewDraft()
+                draft.select(category)
+                location = ""; subjectLabel = ""; subjectPath = ""
                 reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
                 confirmedPhotoCoordinates = nil
                 needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
+                reapplyTemplate()
                 if let previous = previous, previous.evidence.id != photo.evidence.id { discardImport(previous) }
                 recognize(preview, token: token)
             }
