@@ -176,12 +176,16 @@ final class CategoryCatalogSourceTests: XCTestCase {
         let topics: [MunicipalSubject]
         private let lock = NSLock()
         private var held: CheckedContinuation<Void, Never>?
+        private var released = false
         init(topics: [MunicipalSubject]) { self.topics = topics }
         var isWaiting: Bool { lock.lock(); defer { lock.unlock() }; return held != nil }
-        func release() { lock.lock(); let c = held; held = nil; lock.unlock(); c?.resume() }
+        /// Safe in any order: a release that lands before login() is remembered, so login()
+        /// never waits forever on a loaded runner.
+        func release() { lock.lock(); released = true; let c = held; held = nil; lock.unlock(); c?.resume() }
         func login() async throws -> String {
             await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-                lock.lock(); held = c; lock.unlock()
+                lock.lock()
+                if released { lock.unlock(); c.resume() } else { held = c; lock.unlock() }
             }
             return "synthetic-token"
         }
@@ -197,7 +201,9 @@ final class CategoryCatalogSourceTests: XCTestCase {
     }
 
     private func waitUntilWaiting(_ client: GatedClient) async {
-        for _ in 0..<2000 where !client.isWaiting { await Task.yield() }
+        // Wall-clock bound (20 s), not a yield count: a busy simulator can starve a yield loop.
+        let deadline = Date().addingTimeInterval(20)
+        while !client.isWaiting && Date() < deadline { try? await Task.sleep(nanoseconds: 5_000_000) }
         XCTAssertTrue(client.isWaiting)
     }
 
