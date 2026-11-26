@@ -10,18 +10,32 @@ settings:
     CODE_SIGN_IDENTITY: '-'
     CODE_SIGNING_REQUIRED: NO
     PRODUCT_BUNDLE_IDENTIFIER: org.sidewalks.ParkingReporter
-    GENERATE_INFOPLIST_FILE: YES
-    INFOPLIST_KEY_NSCameraUsageDescription: Take a photo for local review. Nothing is submitted.
-    INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: One current-location read, only when you tap the button, to fill the report coordinates. Nothing is submitted.
-    INFOPLIST_KEY_NSFaceIDUsageDescription: Unlock to view or change reporter details. Nothing is submitted.
-    INFOPLIST_KEY_UILaunchScreen_Generation: YES
-    INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+    GENERATE_INFOPLIST_FILE: NO
     TARGETED_DEVICE_FAMILY: '1'
 targets:
   ParkingReporter:
     type: application
     platform: iOS
     sources: [Sources, Resources]
+    settings:
+      base:
+        INFOPLIST_FILE: Config/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: Config/ParkingReporter.entitlements
+    dependencies:
+      - target: ParkingReporterShare
+        embed: true
+  ParkingReporterShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      - path: Sources/SharedInbox.swift
+    settings:
+      base:
+        INFOPLIST_FILE: ShareExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/ShareExtension.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: org.sidewalks.ParkingReporter.share
   ParkingReporterTests:
     type: bundle.unit-test
     platform: iOS
@@ -30,10 +44,18 @@ targets:
         excludes: ['UI/**']
     dependencies:
       - target: ParkingReporter
+    # The app target switched to a hand-written Info.plist; test bundles have none,
+    # so they keep generating their own or ad-hoc signing fails (screens jobs).
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
   ParkingReporterUITests:
     type: bundle.ui-testing
     platform: iOS
     sources: [Tests/UI]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: ParkingReporter
 schemes:

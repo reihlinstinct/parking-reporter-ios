@@ -19,8 +19,9 @@ final class CategoryPickerUITests: XCTestCase {
         openPicker(app)
         let search = app.textFields["picker-search-input"]
         XCTAssertTrue(search.waitForExistence(timeout: 10))
-        search.tap()
+        guard focusForTyping(search, in: app) else { return }
         search.typeText("גרפיטי")
+        waitForTypedValue("גרפיטי", in: search)
         // A repeated code lists every hierarchy path so it stays visibly ambiguous.
         let row = app.buttons["picker-row-1072"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -35,8 +36,9 @@ final class CategoryPickerUITests: XCTestCase {
         // accessibility hierarchy; filter so the row is on screen on every runner.
         let search = app.textFields["picker-search-input"]
         XCTAssertTrue(search.waitForExistence(timeout: 10))
-        search.tap()
+        guard focusForTyping(search, in: app) else { return }
         search.typeText("מדרכה")
+        waitForTypedValue("מדרכה", in: search)
         let row = app.buttons["picker-row-1145"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()

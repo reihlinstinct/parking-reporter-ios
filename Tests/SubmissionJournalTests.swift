@@ -721,12 +721,12 @@ final class SubmissionJournalTests: XCTestCase {
         XCTAssertNil(historyIdentifier(.object([("status", .string("complete"))])))
         let state = PyValue.object([
             ("status", .string("complete")),
-            ("case", .object([("CaseNumberInCRM", .string("2000-1")), ("WebCaseIdInCRM", .string("web-1"))])),
+            ("case", .object([("CaseIdInCRM", .string("crm-1")), ("CaseNumberInCRM", .string("2000-1")), ("WebCaseIdInCRM", .string("web-1"))])),
         ])
         XCTAssertEqual(historyIdentifier(state), "2000-1")
         let noNumber = PyValue.object([
             ("status", .string("attaching")),
-            ("case", .object([("CaseNumberInCRM", .null), ("WebCaseIdInCRM", .string("web-1"))])),
+            ("case", .object([("CaseIdInCRM", .string("crm-1")), ("CaseNumberInCRM", .null), ("WebCaseIdInCRM", .string("web-1"))])),
         ])
         XCTAssertEqual(historyIdentifier(noNumber), "web-1")
     }
