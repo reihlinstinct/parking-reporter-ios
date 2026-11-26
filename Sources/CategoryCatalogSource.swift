@@ -39,6 +39,9 @@ final class CategoryCatalogSource {
         case keptLastGood(Reason)
         /// No list on this device and the pull failed.
         case noList(Reason)
+        /// A newer pull or an account change replaced this attempt; its
+        /// response was dropped and nothing was stored.
+        case superseded
     }
 
     private let cache: CityTopicCache
@@ -74,6 +77,15 @@ final class CategoryCatalogSource {
         return snapshot.topics.contains { $0.code == code }
     }
 
+    /// Drops every pull still in flight (call when the municipal account or
+    /// its credentials change): their responses were fetched for the old
+    /// account and must never be stored.
+    func invalidatePending() {
+        lock.lock()
+        generation += 1
+        lock.unlock()
+    }
+
     /// One pull attempt. First pull when no list exists, otherwise a refresh
     /// only when due. A failed refresh never changes the stored list. The
     /// newest attempt wins: a superseded response is dropped, not stored.
@@ -95,7 +107,7 @@ final class CategoryCatalogSource {
             let topics = try await client.subjectCategories(token: token)
             lock.lock()
             defer { lock.unlock() }
-            guard generation == request else { return failure(.failed) }
+            guard generation == request else { return .superseded }
             _ = try cache.replace(topics)
             return existing == nil ? .firstPulled : .refreshed
         } catch {

@@ -169,4 +169,73 @@ final class CategoryCatalogSourceTests: XCTestCase {
         XCTAssertEqual(f.source.contains(code: "1280"), false)
         XCTAssertEqual(f.source.contains(code: "2030"), true)
     }
+
+    // MARK: - Out-of-order and account-change responses
+
+    private final class GatedClient: MunicipalClient, @unchecked Sendable {
+        let topics: [MunicipalSubject]
+        private let lock = NSLock()
+        private var held: CheckedContinuation<Void, Never>?
+        init(topics: [MunicipalSubject]) { self.topics = topics }
+        var isWaiting: Bool { lock.lock(); defer { lock.unlock() }; return held != nil }
+        func release() { lock.lock(); let c = held; held = nil; lock.unlock(); c?.resume() }
+        func login() async throws -> String {
+            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                lock.lock(); held = c; lock.unlock()
+            }
+            return "synthetic-token"
+        }
+        func subjectCategories(token: String) async throws -> [MunicipalSubject] { topics }
+        func upsertContact(token: String, contact: PyValue) async throws -> PyValue { .null }
+        func createCase(token: String, contact: PyValue, report: PyValue) async throws -> PyValue { .null }
+        func attachPhoto(token: String, caseIdInCRM: String, webCaseIdInCRM: String,
+                         fileName: String, jpeg: [UInt8]) async throws {}
+    }
+
+    private final class ClientBox {
+        var current: MunicipalClient?
+    }
+
+    private func waitUntilWaiting(_ client: GatedClient) async {
+        for _ in 0..<2000 where !client.isWaiting { await Task.yield() }
+        XCTAssertTrue(client.isWaiting)
+    }
+
+    func testOlderResponseArrivingLastNeverOverwritesTheNewerList() async {
+        let clock = MutableClock()
+        let cache = CityTopicCache(file: tempFile(), now: clock.date)
+        let slow = GatedClient(topics: [subject("1001", "Old")])
+        let fast = FakeClient(topics: [subject("2002", "New")])
+        let box = ClientBox()
+        box.current = slow
+        let source = CategoryCatalogSource(cache: cache, makeClient: { box.current }, now: clock.date)
+
+        let first = Task { await source.pull() }
+        await waitUntilWaiting(slow)
+        box.current = fast
+        let second = await source.pull()
+        XCTAssertEqual(second, .firstPulled)
+        XCTAssertEqual(source.topics().map { $0.code }, ["2002"])
+
+        slow.release()
+        let firstResult = await first.value
+        XCTAssertEqual(firstResult, .superseded)
+        XCTAssertEqual(source.topics().map { $0.code }, ["2002"], "the older response must not be stored")
+    }
+
+    func testAccountChangeDropsAnInFlightPullAndStoresNothing() async {
+        let clock = MutableClock()
+        let cache = CityTopicCache(file: tempFile(), now: clock.date)
+        let slow = GatedClient(topics: [subject("1001", "OldAccount")])
+        let source = CategoryCatalogSource(cache: cache, makeClient: { slow }, now: clock.date)
+
+        let pending = Task { await source.pull() }
+        await waitUntilWaiting(slow)
+        source.invalidatePending()
+        slow.release()
+        let result = await pending.value
+        XCTAssertEqual(result, .superseded)
+        XCTAssertEqual(source.state(), .needsFirstPull)
+        XCTAssertTrue(source.topics().isEmpty)
+    }
 }
