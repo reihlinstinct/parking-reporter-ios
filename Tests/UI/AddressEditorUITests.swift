@@ -34,6 +34,7 @@ final class AddressEditorUITests: XCTestCase {
         // Indexed street with no regional address file: coverage message, no network, no invented point.
         XCTAssertTrue(app.staticTexts["lookup-unsupported"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["confirm-address"].exists)
+        XCTAssertFalse(app.staticTexts["address-confirmed-coordinates"].exists)
         app.buttons["type-location-by-hand"].tap()
         let field = app.textFields["Location"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))

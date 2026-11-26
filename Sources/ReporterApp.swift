@@ -184,7 +184,7 @@ struct ContentView: View {
                                       }
                                   },
                                   dismiss: { addressEditor = false },
-                                  typeByHand: { typeLocationByHand = true; addressEditor = false })
+                                  typeByHand: { draft.beginManualLocation(); typeLocationByHand = true; addressEditor = false })
             }
             .sheet(item: $detailEditor) { field in
                 NavigationView {
@@ -441,6 +441,7 @@ struct ContentView: View {
         entryHint.replace(with: signal.request)
         revision = UUID(); permissionGeneration = UUID(); pickerGeneration = UUID()
         picker = nil; pickerDismissed = true; detailEditor = nil; privacy = false
+        addressEditor = false; typeLocationByHand = false
         topicPicker = false; showOutgoingReview = false; askPhotoLocation = false
         needsPhotoLocationChoice = false; confirmedPhotoCoordinates = nil
         preparedOutgoing = nil; reviewedOutgoingSHA256 = nil; outgoingPreparationFailed = false
@@ -550,6 +551,7 @@ struct ContentView: View {
                 draft.select(category)
                 location = ""; subjectLabel = ""; subjectPath = ""
                 reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
+                typeLocationByHand = false; addressEditor = false
                 subjectLabel = ""; subjectPath = ""; templateState = TemplateSession.State()
                 templateNeedsReview = false; userEditedDescription = false
                 confirmedPhotoCoordinates = nil

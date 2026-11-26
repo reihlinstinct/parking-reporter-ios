@@ -31,4 +31,13 @@ final class CategoryReviewTests: XCTestCase {
         draft.select(.sidewalkParking, screenPlate: "")
         XCTAssertNil(draft.plate)
     }
+    func testManualLocationDropsEarlierConfirmedCoordinates() {
+        var draft = CategoryReviewDraft()
+        draft.location = "הרצל 5"
+        draft.confirmedLatitude = 31.7; draft.confirmedLongitude = 35.2
+        draft.beginManualLocation()
+        XCTAssertNil(draft.confirmedLatitude)
+        XCTAssertNil(draft.confirmedLongitude)
+        XCTAssertEqual(draft.location, "הרצל 5", "the user's text stays until they change it")
+    }
 }

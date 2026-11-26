@@ -49,6 +49,7 @@ struct AddressEditorView: View {
                             Text("\(lat), \(lon)")
                                 .font(.caption).foregroundColor(.secondary)
                                 .environment(\.layoutDirection, .leftToRight)
+                                .accessibilityIdentifier("address-confirmed-coordinates")
                         }
                     }
                 }

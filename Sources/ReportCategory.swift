@@ -45,6 +45,9 @@ struct CategoryReviewDraft: Equatable, Codable {
     var confirmedLatitude: Double?
     var confirmedLongitude: Double?
     var confirmedTime = ""
+    /// The user is typing the location themselves: earlier confirmed lookup coordinates no longer
+    /// describe that text, so they are dropped. Typed text is never a confirmed point.
+    mutating func beginManualLocation() { confirmedLatitude = nil; confirmedLongitude = nil }
     var description = ""
     /// The language the description text is actually written in (ReviewLanguage raw value).
     /// Stamped only when the whole text is engine-generated from the bundled templates; a
