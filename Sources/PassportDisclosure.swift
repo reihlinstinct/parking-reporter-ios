@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 /// Passport mode, international-phone rules and the explicit disclosure review
 /// (issue #93), ported from Android's PassportSubmission.kt without weakening the
@@ -10,7 +11,38 @@ import Foundation
 /// PII-shaped literal sits in the repository.
 enum PassportSupport {
     // TODO: remove once a verified municipal passport contact type is supported.
-    static let compatibilityID = ["1234", "56782"].joined()
+    /// Deterministic stand-in for the city ID field, identical to Android (scheme v4,
+    /// docs/PASSPORT_DERIVED_ID.md): normalize = NFKC, keep letters and digits, upper-case;
+    /// SHA-256 of "reporter-passport-id-v4:" + normalized; first 8 bytes as an unsigned
+    /// big-endian number mod 5*10^7; first digit = 5 + quotient by 10^7 (always 5-9), the
+    /// remainder is the other 7 digits; the Israeli check digit is appended (9 digits).
+    private static let idDerivationDomain = "reporter-passport-id-v4:"
+    static func normalizePassport(_ number: String) -> String {
+        String(number.precomposedStringWithCompatibilityMapping.filter { $0.isLetter || $0.isNumber })
+            .uppercased()
+    }
+    /// Israeli ID check digit for the first 8 digits of a 9-digit ID.
+    static func israeliCheckDigit(_ first8: String) -> Int {
+        let digits = first8.compactMap { $0.wholeNumberValue }
+        precondition(digits.count == 8 && first8.count == 8 && first8.allSatisfy { $0.isASCII })
+        var total = 0
+        for (index, digit) in digits.enumerated() {
+            let product = digit * (index % 2 == 0 ? 1 : 2)
+            total += product > 9 ? product - 9 : product
+        }
+        return (10 - total % 10) % 10
+    }
+    static func derivedID(_ passportNumber: String) -> String {
+        let normalized = normalizePassport(passportNumber)
+        precondition(!normalized.isEmpty)
+        let digest = SHA256.hash(data: Data((idDerivationDomain + normalized).utf8))
+        var value: UInt64 = 0
+        for byte in digest.prefix(8) { value = (value << 8) | UInt64(byte) }
+        let reduced = value % 50_000_000
+        let tail = String(reduced % 10_000_000)
+        let core = String(5 + reduced / 10_000_000) + String(repeating: "0", count: 7 - tail.count) + tail
+        return core + String(israeliCheckDigit(core))
+    }
     // User-stated: the 057 prefix is unassigned; unverified by us.
     // TODO: remove with native international support.
     static let internationalPhonePlaceholder = ["057", "1234", "567"].joined()
@@ -86,8 +118,8 @@ enum PassportSupport {
         let suffix = String(passport.suffix(suffixCount))
         let passportLine = profile.passportMode
             ? "הדיווח נשלח על ידי בעל/ת דרכון שמספרו xxxxx" + suffix
-                + "; המדווח/ת אינו/ה מחזיק/ה בתעודת זהות ישראלית. בשדה תעודת הזהות בממשק נשלח מספר מציין מקום "
-                + compatibilityID + ", ולא מספר תעודת זהות של המדווח/ת."
+                + "; המדווח/ת אינו/ה מחזיק/ה בתעודת זהות ישראלית. בשדה תעודת הזהות בממשק נשלח מספר מזהה שנגזר מהדרכון בגיבוב ("
+                + derivedID(profile.passportNumber) + "), ולא מספר תעודת זהות של המדווח/ת."
             : ""
         let canonical = ReporterValidation.canonicalPhone(profile.phone)
         let phoneLine = !isIsraeliPhone(canonical)

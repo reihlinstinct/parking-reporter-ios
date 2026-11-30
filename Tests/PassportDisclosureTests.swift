@@ -56,7 +56,8 @@ final class PassportDisclosureTests: XCTestCase {
         let lines = disclosure.components(separatedBy: "\n")
         XCTAssertEqual(lines.count, 2, "passport mode + international phone: two lines")
         XCTAssertTrue(lines[0].hasPrefix("הדיווח נשלח על ידי בעל/ת דרכון שמספרו xxxxxP9X"), "masked passport suffix")
-        XCTAssertTrue(lines[0].contains(PassportSupport.compatibilityID), "states the compatibility ID, never the real ID")
+        XCTAssertTrue(lines[0].contains("(" + PassportSupport.derivedID("SYNTH-P9X") + ")"), "states the derived ID, never the real passport number")
+        XCTAssertFalse(lines[0].contains("SYNTH-P9X"))
         XCTAssertTrue(lines[1].contains(j("+33", "612", "345", "678")), "states the real international phone")
         XCTAssertTrue(lines[1].contains(PassportSupport.internationalPhonePlaceholder), "states the placeholder")
         XCTAssertEqual(PassportSupport.disclosure(israeliProfile()), "", "Israeli ID + Israeli phone: no disclosure")
@@ -150,5 +151,33 @@ final class PassportDisclosureTests: XCTestCase {
         let decoded = try store.load()
         XCTAssertEqual(decoded.passportNumber, "", "cleared passport persists")
         XCTAssertFalse(decoded.passportMode)
+    }
+
+    // Vectors shared with Android PassportDerivedIdTest (computed independently in Python).
+    func testDerivedIDKnownVectorsAndProperties() {
+        XCTAssertEqual(PassportSupport.derivedID("SYNTHETIC-PASSPORT"), j("510", "753", "056"))
+        XCTAssertEqual(PassportSupport.derivedID("AB1234567"), j("607", "021", "300"))
+        XCTAssertEqual(PassportSupport.derivedID("12345678"), j("972", "659", "338"))
+        XCTAssertEqual(PassportSupport.derivedID("ABC"), j("937", "917", "854"))
+        let a = PassportSupport.derivedID("SYNTHETIC-PASSPORT")
+        for variant in ["synthetic passport", " Synthetic-Passport ", "SYNTHETIC PASSPORT"] {
+            XCTAssertEqual(PassportSupport.derivedID(variant), a, "normalization")
+        }
+        XCTAssertNotEqual(PassportSupport.derivedID("AB1234567"), PassportSupport.derivedID("AB1234568"))
+        XCTAssertEqual(PassportSupport.israeliCheckDigit("12345678"), 2)
+        XCTAssertEqual(PassportSupport.israeliCheckDigit("00000001"), 8)
+        for i in 0..<2000 {
+            let id = PassportSupport.derivedID("P\(i * 7919)")
+            XCTAssertEqual(id.count, 9)
+            XCTAssertTrue(id.allSatisfy { $0.isASCII && $0.isNumber })
+            XCTAssertTrue("56789".contains(id.first!), "first digit always 5-9")
+            let digits = id.compactMap { $0.wholeNumberValue }
+            var total = 0
+            for (index, digit) in digits.enumerated() {
+                let product = digit * (index % 2 == 0 ? 1 : 2)
+                total += product > 9 ? product - 9 : product
+            }
+            XCTAssertEqual(total % 10, 0, "passes the Israeli check digit")
+        }
     }
 }
