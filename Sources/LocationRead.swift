@@ -102,7 +102,7 @@ final class OneShotLocationReader: NSObject, CLLocationManagerDelegate {
             manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
             switch manager.authorizationStatus {
             case .authorizedWhenInUse, .authorizedAlways:
-                self.startTimeout()
+                self.startTimeout(for: manager.authorizationStatus)
                 manager.requestLocation()
             case .notDetermined: manager.requestWhenInUseAuthorization()
             case .denied, .restricted: self.finish(.denied)
@@ -115,7 +115,7 @@ final class OneShotLocationReader: NSObject, CLLocationManagerDelegate {
         switch manager.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways:
             guard !finished else { return }
-            startTimeout()
+            startTimeout(for: manager.authorizationStatus)
             manager.requestLocation()
         case .denied, .restricted: finish(.denied)
         default: break
@@ -131,8 +131,9 @@ final class OneShotLocationReader: NSObject, CLLocationManagerDelegate {
 
     /// Starts the fix timeout once, after authorization is resolved. A slow answer to the system
     /// prompt therefore cannot end the read before location access was even granted.
-    private func startTimeout() {
-        guard timer == nil, !finished else { return }
+    private func startTimeout(for status: CLAuthorizationStatus) {
+        // The same predicate the regression test pins: only an authorized status starts the clock.
+        guard CurrentLocation.startsTimeout(for: status), timer == nil, !finished else { return }
         timer = Timer.scheduledTimer(withTimeInterval: CurrentLocation.timeoutSeconds, repeats: false) { [weak self] _ in
             self?.finish(.unavailable)
         }
