@@ -184,6 +184,9 @@ final class AddressRepositoryTests: XCTestCase {
         }
         // 2000 chunks of 16 KiB are offered; the cap is 64 KiB, so cancellation must land long before.
         XCTAssertLessThan(OversizedStubProtocol.sentChunks, 500)
+        // stopLoading is delivered asynchronously after cancel(); give it a moment.
+        let deadline = Date().addingTimeInterval(3)
+        while !OversizedStubProtocol.stopped && Date() < deadline { Thread.sleep(forTimeInterval: 0.01) }
         XCTAssertTrue(OversizedStubProtocol.stopped)
     }
 
@@ -195,7 +198,9 @@ final class AddressRepositoryTests: XCTestCase {
         XCTAssertThrowsError(try fetch("a")) { error in
             guard case AddressError.tooLarge = error else { return XCTFail("expected tooLarge, got \(error)") }
         }
-        XCTAssertEqual(OversizedStubProtocol.sentChunks, 0)
+        // The stub sends a single 16 KiB chunk after the headers so the response is delivered; the
+        // declared length alone must stop the transfer there.
+        XCTAssertLessThanOrEqual(OversizedStubProtocol.sentChunks, 1)
     }
 }
 
@@ -220,16 +225,16 @@ final class OversizedStubProtocol: URLProtocol {
         if let length = length { headers["Content-Length"] = String(length) }
         let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        if length != nil { return }
         let chunk = Data(repeating: 0x41, count: 16 * 1024)
+        let total = length != nil ? 1 : 2000
         DispatchQueue.global().async { [weak self] in
-            for _ in 0..<2000 {
+            for _ in 0..<total {
                 guard let self = self, !Self.stopped else { return }
                 Self.lock.lock(); Self.chunks += 1; Self.lock.unlock()
                 self.client?.urlProtocol(self, didLoad: chunk)
                 Thread.sleep(forTimeInterval: 0.001)
             }
-            if let self = self, !Self.stopped { self.client?.urlProtocolDidFinishLoading(self) }
+            if length == nil, let self = self, !Self.stopped { self.client?.urlProtocolDidFinishLoading(self) }
         }
     }
     override func stopLoading() {
