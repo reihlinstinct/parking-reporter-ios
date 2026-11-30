@@ -1,6 +1,6 @@
 # Passport holders: derived city ID (v4)
 
-Replaces the fixed placeholder 123456782. For a reporter without an Israeli ID, the app sends a 9-digit value derived from the whole passport number.
+Replaces the earlier fixed placeholder number. For a reporter without an Israeli ID, the app sends a 9-digit value derived from the whole passport number.
 
 1. Normalize: Unicode NFKC, keep letters and digits only, upper-case. "ab-123 45" and "AB12345" give the same value.
 2. Hash: SHA-256 of `reporter-passport-id-v4:` + normalized text. Take the first 8 bytes as an unsigned big-endian number, modulo 5*10^7. The quotient by 10^7 (0 to 4) plus 5 is the first digit, so it is always 5 to 9 with no rejection loop; the remainder gives the other 7 digits, left-padded.
