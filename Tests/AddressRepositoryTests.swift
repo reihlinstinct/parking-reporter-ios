@@ -184,9 +184,10 @@ final class AddressRepositoryTests: XCTestCase {
         }
         // 2000 chunks of 16 KiB are offered; the cap is 64 KiB, so cancellation must land long before.
         XCTAssertLessThan(OversizedStubProtocol.sentChunks, 500)
-        // stopLoading is delivered asynchronously after cancel(); give it a moment.
-        let deadline = Date().addingTimeInterval(3)
-        while !OversizedStubProtocol.stopped && Date() < deadline { Thread.sleep(forTimeInterval: 0.01) }
+        // stopLoading is delivered asynchronously after cancel() and may need this thread's run loop
+        // (macOS 26 delivers it there); pump the run loop instead of blocking it.
+        let deadline = Date().addingTimeInterval(5)
+        while !OversizedStubProtocol.stopped && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
         XCTAssertTrue(OversizedStubProtocol.stopped)
     }
 
