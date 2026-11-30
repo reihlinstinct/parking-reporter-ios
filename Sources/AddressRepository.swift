@@ -54,36 +54,35 @@ final class AddressRepository {
         return data
     }
 
-    /// Default network fetcher: fixed base URL, no redirects, bounded body, GET only.
-    static func liveFetcher(session: URLSession? = nil) -> AddressShardFetcher {
-        let delegate = ShardFetchDelegate()
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 15
-        config.timeoutIntervalForResource = 30
-        config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        let session = session ?? URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+    /// Default network fetcher: fixed base URL, no redirects, GET only. The body is received through
+    /// a delegate-driven task (no completion handler), so the byte cap is enforced on each received
+    /// chunk and the transfer is cancelled the moment it is exceeded. A declared Content-Length above
+    /// the cap is refused before any body arrives.
+    /// - Parameter configuration: tests pass a stubbed configuration; production uses the default.
+    static func liveFetcher(configuration: URLSessionConfiguration? = nil,
+                            maxBytes: Int = AddressFileCache.maxBytes) -> AddressShardFetcher {
         return { id in
             guard let url = URL(string: AddressDataPin.shardBaseURL + id + ".json") else {
                 throw AddressError.invalidInput("Malformed region id.")
             }
             var request = URLRequest(url: url)
             request.httpMethod = "GET"
-            var result: Result<Data, Error> = .failure(AddressError.unavailable("Address region unavailable"))
-            let semaphore = DispatchSemaphore(value: 0)
-            let task = session.dataTask(with: request) { data, response, error in
-                defer { semaphore.signal() }
-                if let error = error { result = .failure(error); return }
-                guard let http = response as? HTTPURLResponse, http.statusCode == 200, let data = data else {
-                    result = .failure(AddressError.unavailable("Address region unavailable")); return
-                }
-                guard data.count <= AddressFileCache.maxBytes else {
-                    result = .failure(AddressError.tooLarge); return
-                }
-                result = .success(data)
+            let config: URLSessionConfiguration
+            if let configuration = configuration {
+                config = configuration
+            } else {
+                config = URLSessionConfiguration.ephemeral
+                config.timeoutIntervalForRequest = 15
+                config.timeoutIntervalForResource = 30
+                config.requestCachePolicy = .reloadIgnoringLocalCacheData
             }
+            let download = BoundedShardDownload(maxBytes: maxBytes)
+            let session = URLSession(configuration: config, delegate: download, delegateQueue: nil)
+            defer { session.invalidateAndCancel() }
+            let task = session.dataTask(with: request)
             task.resume()
-            if semaphore.wait(timeout: .now() + 40) == .timedOut { task.cancel() }
-            return try result.get()
+            if download.wait(seconds: 40) == .timedOut { task.cancel() }
+            return try download.result().get()
         }
     }
 
@@ -162,19 +161,73 @@ final class AddressRepository {
 
 private final class RepositoryBundleToken {}
 
-/// Refuses redirects (Android client: followRedirects(false), followSslRedirects(false))
-/// and bounds the accumulated body.
-private final class ShardFetchDelegate: NSObject, URLSessionDataDelegate {
+/// Refuses redirects (Android client: followRedirects(false), followSslRedirects(false)), accepts
+/// only HTTP 200 and bounds the accumulated body while it is received, cancelling as soon as the cap
+/// is exceeded. The first outcome wins; later callbacks from a cancelled task are ignored.
+private final class BoundedShardDownload: NSObject, URLSessionDataDelegate {
+    private let maxBytes: Int
+    private let lock = NSLock()
+    private let semaphore = DispatchSemaphore(value: 0)
+    private var buffer = Data()
+    private var outcome: Result<Data, Error>?
+
+    init(maxBytes: Int) { self.maxBytes = maxBytes }
+
+    func wait(seconds: TimeInterval) -> DispatchTimeoutResult {
+        semaphore.wait(timeout: .now() + seconds)
+    }
+
+    func result() -> Result<Data, Error> {
+        lock.lock(); defer { lock.unlock() }
+        return outcome ?? .failure(AddressError.unavailable("Address region unavailable"))
+    }
+
+    private func settle(_ value: Result<Data, Error>) {
+        lock.lock(); defer { lock.unlock() }
+        guard outcome == nil else { return }
+        outcome = value
+        semaphore.signal()
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest,
                     completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
     }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask,
+                    didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            settle(.failure(AddressError.unavailable("Address region unavailable")))
+            completionHandler(.cancel)
+            return
+        }
+        if http.expectedContentLength > Int64(maxBytes) {
+            settle(.failure(AddressError.tooLarge))
+            completionHandler(.cancel)
+            return
+        }
+        completionHandler(.allow)
+    }
+
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        if dataTask.countOfBytesReceived > Int64(AddressFileCache.maxBytes) ||
-            (dataTask.response?.expectedContentLength ?? 0) > Int64(AddressFileCache.maxBytes) {
+        lock.lock()
+        if outcome != nil { lock.unlock(); return }
+        buffer.append(data)
+        let exceeded = buffer.count > maxBytes
+        if exceeded { buffer = Data() }
+        lock.unlock()
+        if exceeded {
+            settle(.failure(AddressError.tooLarge))
             dataTask.cancel()
         }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error = error { settle(.failure(error)); return }
+        lock.lock(); let body = buffer; lock.unlock()
+        settle(.success(body))
     }
 }

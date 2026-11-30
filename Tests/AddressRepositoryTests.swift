@@ -173,4 +173,66 @@ final class AddressRepositoryTests: XCTestCase {
         XCTAssertFalse(index.shards.isEmpty)
         XCTAssertFalse(try index.suggestStreets("הנב").isEmpty)
     }
+
+    func testLiveFetcherCancelsAnOversizedTransferEarly() {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [OversizedStubProtocol.self]
+        OversizedStubProtocol.reset(declaredLength: nil)
+        let fetch = AddressRepository.liveFetcher(configuration: config, maxBytes: 64 * 1024)
+        XCTAssertThrowsError(try fetch("a")) { error in
+            guard case AddressError.tooLarge = error else { return XCTFail("expected tooLarge, got \(error)") }
+        }
+        // 2000 chunks of 16 KiB are offered; the cap is 64 KiB, so cancellation must land long before.
+        XCTAssertLessThan(OversizedStubProtocol.sentChunks, 500)
+        XCTAssertTrue(OversizedStubProtocol.stopped)
+    }
+
+    func testLiveFetcherRefusesADeclaredOversizeBeforeAnyBody() {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [OversizedStubProtocol.self]
+        OversizedStubProtocol.reset(declaredLength: 10 * 1024 * 1024)
+        let fetch = AddressRepository.liveFetcher(configuration: config, maxBytes: 64 * 1024)
+        XCTAssertThrowsError(try fetch("a")) { error in
+            guard case AddressError.tooLarge = error else { return XCTFail("expected tooLarge, got \(error)") }
+        }
+        XCTAssertEqual(OversizedStubProtocol.sentChunks, 0)
+    }
+}
+
+/// Serves an HTTP 200 response in 16 KiB chunks and records how many were sent before the client
+/// stopped the load. Synthetic bytes only; no network.
+final class OversizedStubProtocol: URLProtocol {
+    private static let lock = NSLock()
+    private static var chunks = 0
+    private static var wasStopped = false
+    private static var declared: Int?
+    static func reset(declaredLength: Int?) {
+        lock.lock(); chunks = 0; wasStopped = false; declared = declaredLength; lock.unlock()
+    }
+    static var sentChunks: Int { lock.lock(); defer { lock.unlock() }; return chunks }
+    static var stopped: Bool { lock.lock(); defer { lock.unlock() }; return wasStopped }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let length = Self.declared
+        var headers: [String: String] = [:]
+        if let length = length { headers["Content-Length"] = String(length) }
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        if length != nil { return }
+        let chunk = Data(repeating: 0x41, count: 16 * 1024)
+        DispatchQueue.global().async { [weak self] in
+            for _ in 0..<2000 {
+                guard let self = self, !Self.stopped else { return }
+                Self.lock.lock(); Self.chunks += 1; Self.lock.unlock()
+                self.client?.urlProtocol(self, didLoad: chunk)
+                Thread.sleep(forTimeInterval: 0.001)
+            }
+            if let self = self, !Self.stopped { self.client?.urlProtocolDidFinishLoading(self) }
+        }
+    }
+    override func stopLoading() {
+        Self.lock.lock(); Self.wasStopped = true; Self.lock.unlock()
+    }
 }

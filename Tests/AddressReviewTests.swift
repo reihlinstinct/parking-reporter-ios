@@ -1,7 +1,16 @@
 import XCTest
+import CoreLocation
 @testable import ParkingReporter
 
 final class LocationReadTests: XCTestCase {
+    func testFixTimeoutStartsOnlyAfterAuthorizationIsGranted() {
+        XCTAssertTrue(CurrentLocation.startsTimeout(for: .authorizedWhenInUse))
+        XCTAssertTrue(CurrentLocation.startsTimeout(for: .authorizedAlways))
+        XCTAssertFalse(CurrentLocation.startsTimeout(for: .notDetermined))
+        XCTAssertFalse(CurrentLocation.startsTimeout(for: .denied))
+        XCTAssertFalse(CurrentLocation.startsTimeout(for: .restricted))
+    }
+
     func testFreshCaptureWindowAndFutureGuard() {
         let zone = TimeZone(identifier: "Asia/Jerusalem")!
         let now = ISO8601DateFormatter().date(from: "2026-11-22T07:00:00Z")!
