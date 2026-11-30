@@ -180,4 +180,12 @@ final class PassportDisclosureTests: XCTestCase {
             XCTAssertEqual(total % 10, 0, "passes the Israeli check digit")
         }
     }
+
+    func testDerivedIDFoldingAndCoincidenceNotice() {
+        XCTAssertEqual(PassportSupport.derivedID("STRASSE1"), PassportSupport.derivedID("Straße1"))
+        XCTAssertEqual(PassportSupport.derivedID("Straße1"), j("960", "997", "880"))
+        XCTAssertEqual(PassportSupport.derivedID("İSTANBUL1"), j("800", "996", "738"))
+        XCTAssertEqual(PassportSupport.derivedID("דרכון12"), j("551", "703", "630"))
+        XCTAssertTrue(PassportSupport.disclosure(passportProfile()).contains("ייתכן שהמספר חופף במקרה למספר תעודת זהות אמיתי"))
+    }
 }

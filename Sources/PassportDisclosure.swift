@@ -119,7 +119,7 @@ enum PassportSupport {
         let passportLine = profile.passportMode
             ? "הדיווח נשלח על ידי בעל/ת דרכון שמספרו xxxxx" + suffix
                 + "; המדווח/ת אינו/ה מחזיק/ה בתעודת זהות ישראלית. בשדה תעודת הזהות בממשק נשלח מספר מזהה שנגזר מהדרכון בגיבוב ("
-                + derivedID(profile.passportNumber) + "), ולא מספר תעודת זהות של המדווח/ת."
+                + derivedID(profile.passportNumber) + "), ולא מספר תעודת זהות של המדווח/ת. ייתכן שהמספר חופף במקרה למספר תעודת זהות אמיתי של אדם אחר."
             : ""
         let canonical = ReporterValidation.canonicalPhone(profile.phone)
         let phoneLine = !isIsraeliPhone(canonical)
