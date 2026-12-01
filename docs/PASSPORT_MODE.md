@@ -28,7 +28,7 @@ disclosure review that keeps the payload contract honest.
 ## Disclosure before send
 
 `disclosure(_:)` builds the exact Hebrew lines the payload contract needs
-(passport line with masked number + compatibility ID; international-phone
+(passport line with masked number + hash notice; international-phone
 line with the placeholder). `reconcileDisclosure(_:_:)` rewrites reviewed
 text so those lines are visible BEFORE a later send; it must never run after
 the reporter confirms the text. `hasReviewedDisclosure(_:_:)` verifies the
