@@ -24,7 +24,8 @@ final class PassportDisclosureTests: XCTestCase {
         XCTAssertFalse(PassportSupport.validPassport("AB$12"), "only letters, digits, space, hyphen")
         XCTAssertTrue(PassportSupport.validPassport("AB12 "), "surrounding whitespace is trimmed before the trailing-character rule")
         XCTAssertFalse(PassportSupport.validPassport("AB12-"), "must end in a letter or digit")
-        XCTAssertTrue(PassportSupport.validPassport("דרכון12"), "unicode letters allowed")
+        XCTAssertFalse(PassportSupport.validPassport("דרכון12"), "fewer than 3 ASCII characters after normalization")
+        XCTAssertFalse(PassportSupport.validPassport("A-B"), "normalized to 2 characters")
     }
 
     func testPhoneRules() {
@@ -56,7 +57,8 @@ final class PassportDisclosureTests: XCTestCase {
         let lines = disclosure.components(separatedBy: "\n")
         XCTAssertEqual(lines.count, 2, "passport mode + international phone: two lines")
         XCTAssertTrue(lines[0].hasPrefix("הדיווח נשלח על ידי בעל/ת דרכון שמספרו xxxxxP9X"), "masked passport suffix")
-        XCTAssertTrue(lines[0].contains("(" + PassportSupport.derivedID("SYNTH-P9X") + ")"), "states the derived ID, never the real passport number")
+        XCTAssertFalse(lines[0].contains(PassportSupport.derivedID("SYNTH-P9X")), "does not print the derived value (it is in the ID field)")
+        XCTAssertTrue(lines[0].contains("אין למזג או להחליף"), "asks that no existing record be merged")
         XCTAssertFalse(lines[0].contains("SYNTH-P9X"))
         XCTAssertTrue(lines[1].contains(j("+33", "612", "345", "678")), "states the real international phone")
         XCTAssertTrue(lines[1].contains(PassportSupport.internationalPhonePlaceholder), "states the placeholder")
@@ -153,12 +155,36 @@ final class PassportDisclosureTests: XCTestCase {
         XCTAssertFalse(decoded.passportMode)
     }
 
-    // Vectors shared with Android PassportDerivedIdTest (computed independently in Python).
+    // Vectors shared with Android PassportDerivedIdTest (app/src/test/resources/passport/normalization-vectors.json
+    // in parking-reporter-app, computed independently in Python). Derived values are split so no ID-shaped literal sits here.
+    private let sharedVectors: [(String, String, [String])] = [
+        ("SYNTHETIC-PASSPORT", "SYNTHETICPASSPORT", ["722", "019", "239"]),
+        ("AB1234567", "AB1234567", ["879", "757", "409"]),
+        ("12345678", "12345678", ["504", "963", "125"]),
+        ("ABC", "ABC", ["667", "384", "440"]),
+        ("ab-123 45", "AB12345", ["881", "497", "341"]),
+        ("AB12345", "AB12345", ["881", "497", "341"]),
+        ("Stra\u{df}e1", "STRAE1", ["642", "589", "584"]),
+        ("\u{130}STANBUL1", "STANBUL1", ["705", "614", "790"]),
+        ("\u{5d3}\u{5e8}\u{5db}\u{5d5}\u{5df}12ab9", "12AB9", ["651", "149", "791"]),
+        ("\u{ff33}\u{ff39}\u{ff2e}\u{ff34}\u{ff28}\u{ff25}\u{ff34}\u{ff29}\u{ff23}\u{ff11}\u{ff12}\u{ff13}A4", "A4", ["810", "464", "479"]),
+        ("\u{e9}1\u{c9}2e3", "12E3", ["876", "332", "545"]),
+        ("\u{1c5}1x2", "1X2", ["883", "995", "946"]),
+        ("K\u{212a}77", "K77", ["650", "458", "961"]),
+        ("A\u{301}B2C", "AB2C", ["867", "784", "969"]),
+        ("\u{661}\u{662}\u{663}ABC", "ABC", ["667", "384", "440"]),
+        ("Ab\u{200b}12-3_4", "AB1234", ["508", "081", "684"]),
+    ]
+
+    func testSharedAsciiOnlyVectorsMatchAndroid() {
+        XCTAssertTrue(sharedVectors.contains { $0.0.unicodeScalars.contains { $0.value > 127 } })
+        for (input, normalized, derived) in sharedVectors {
+            XCTAssertEqual(PassportSupport.normalizePassport(input), normalized, input)
+            XCTAssertEqual(PassportSupport.derivedID(input), derived.joined(), input)
+        }
+    }
+
     func testDerivedIDKnownVectorsAndProperties() {
-        XCTAssertEqual(PassportSupport.derivedID("SYNTHETIC-PASSPORT"), j("510", "753", "056"))
-        XCTAssertEqual(PassportSupport.derivedID("AB1234567"), j("607", "021", "300"))
-        XCTAssertEqual(PassportSupport.derivedID("12345678"), j("972", "659", "338"))
-        XCTAssertEqual(PassportSupport.derivedID("ABC"), j("937", "917", "854"))
         let a = PassportSupport.derivedID("SYNTHETIC-PASSPORT")
         for variant in ["synthetic passport", " Synthetic-Passport ", "SYNTHETIC PASSPORT"] {
             XCTAssertEqual(PassportSupport.derivedID(variant), a, "normalization")
@@ -181,11 +207,14 @@ final class PassportDisclosureTests: XCTestCase {
         }
     }
 
-    func testDerivedIDFoldingAndCoincidenceNotice() {
-        XCTAssertEqual(PassportSupport.derivedID("STRASSE1"), PassportSupport.derivedID("Straße1"))
-        XCTAssertEqual(PassportSupport.derivedID("Straße1"), j("960", "997", "880"))
-        XCTAssertEqual(PassportSupport.derivedID("İSTANBUL1"), j("800", "996", "738"))
-        XCTAssertEqual(PassportSupport.derivedID("דרכון12"), j("551", "703", "630"))
+    func testNormalizationKeepsOnlyAsciiLettersAndDigits() {
+        XCTAssertEqual(PassportSupport.normalizePassport("ab-123 45"), "AB12345")
+        XCTAssertEqual(PassportSupport.normalizePassport("\u{5d3}\u{5e8}\u{5db}\u{5d5}\u{5df}"), "")
+        XCTAssertEqual(PassportSupport.normalizePassport("K\u{212a}77"), "K77")
+        XCTAssertEqual(PassportSupport.normalizePassport("A\u{301}B2C"), "AB2C", "combining mark dropped, like Kotlin")
+    }
+
+    func testDisclosureSaysTheNumberCanCoincideWithARealId() {
         XCTAssertTrue(PassportSupport.disclosure(passportProfile()).contains("ייתכן שהמספר חופף במקרה למספר תעודת זהות אמיתי"))
     }
 }
