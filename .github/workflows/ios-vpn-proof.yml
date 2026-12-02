@@ -1,0 +1,51 @@
+name: iOS VPN route proof (inactive, no municipal requests)
+
+# Brings the owner's home L2TP/IPsec tunnel up on a disposable macOS runner,
+# verifies municipal routing by DNS and routing-table reads only, and tears
+# the tunnel down. No municipal login, no report, no simulator run. This is
+# phase 1 of docs/IOS_CI_SIMULATOR_ROUTE.md: it qualifies the macOS port of
+# the Android pipeline's trial/l2tp.py before any submission workflow exists.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type VPN_ROUTE_PROOF to run. Tunnel bring-up and route verification only; no municipal request is sent.'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-vpn-route-proof
+  cancel-in-progress: false
+
+jobs:
+  vpn-route-proof:
+    if: ${{ github.repository == 'reihlinstinct/parking-reporter-ios' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.event.inputs.confirm == 'VPN_ROUTE_PROOF' }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Bring up the owner L2TP tunnel (bounded) and verify municipal routing
+        env:
+          VPN_L2TP_SERVER: ${{ secrets.VPN_L2TP_SERVER }}
+          VPN_L2TP_PSK: ${{ secrets.VPN_L2TP_PSK }}
+          VPN_L2TP_USERNAME: ${{ secrets.VPN_L2TP_USERNAME }}
+          VPN_L2TP_PASSWORD: ${{ secrets.VPN_L2TP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$VPN_L2TP_SERVER"
+          test -n "$VPN_L2TP_PSK"
+          test -n "$VPN_L2TP_USERNAME"
+          test -n "$VPN_L2TP_PASSWORD"
+          sudo --preserve-env=VPN_L2TP_SERVER,VPN_L2TP_PSK,VPN_L2TP_USERNAME,VPN_L2TP_PASSWORD \
+            python3 tools/l2tp_macos.py up-bounded
+          sudo python3 -c 'import sys; sys.path.insert(0, "tools"); import l2tp_macos; l2tp_macos.verify_municipal_routes()'
+      - name: Always remove the tunnel and private config
+        if: always()
+        run: sudo python3 tools/l2tp_macos.py down || true
+      - name: State the proof limit
+        run: echo IOS_VPN_ROUTE_PROOF_IS_NOT_LOGIN_OR_SUBMISSION_PROOF
