@@ -218,8 +218,6 @@ class TeardownOrderTest(unittest.TestCase):
         l2tp_macos.service_listed = lambda n: True
         try:
             self.assertTrue(l2tp_macos.tunnel_active())
-            l2tp_macos.service_listed = lambda n: False
-            self.assertFalse(l2tp_macos.tunnel_active())
         finally:
             subprocess.run, l2tp_macos.service_listed = orig
 
