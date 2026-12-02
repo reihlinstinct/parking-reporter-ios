@@ -141,6 +141,22 @@ def save_preferences(prefs: dict) -> None:
     os.chmod(PREFERENCES, mode)
 
 
+CREATED_SET_PREFIX = 'PARKING-L2TP-'
+
+
+def current_set_key(prefs: dict) -> str | None:
+    """CurrentSet is a path like '/Sets/<ID>' while Sets is keyed by '<ID>'.
+    Accept both forms; None when the current set cannot be resolved."""
+    current = prefs.get('CurrentSet')
+    sets = prefs.get('Sets', {})
+    if not isinstance(current, str) or not current:
+        return None
+    for candidate in (current, current.rsplit('/', 1)[-1]):
+        if candidate in sets:
+            return candidate
+    return None
+
+
 def add_service(prefs: dict, uuid: str, server: str, user: str) -> dict:
     service = {
         'UserDefinedName': SERVICE_NAME,
@@ -179,10 +195,18 @@ def add_service(prefs: dict, uuid: str, server: str, user: str) -> dict:
         },
     }
     prefs.setdefault('NetworkServices', {})[uuid] = service
-    current = prefs.get('CurrentSet')
-    if not current or current not in prefs.get('Sets', {}):
-        raise TunnelError('No current network set in preferences')
-    network = prefs['Sets'][current].setdefault('Network', {})
+    key = current_set_key(prefs)
+    if key is None:
+        # No usable current set: build one linking every existing service so
+        # host networking keeps working. remove_service() deletes it again.
+        key = CREATED_SET_PREFIX + uuid
+        links = {sid: {'__LINK__': '/NetworkServices/' + sid}
+                 for sid in prefs.get('NetworkServices', {}) if sid != uuid}
+        prefs.setdefault('Sets', {})[key] = {
+            'UserDefinedName': 'Automatic',
+            'Network': {'Service': links, 'Global': {'IPv4': {'ServiceOrder': list(links)}}}}
+        prefs['CurrentSet'] = '/Sets/' + key
+    network = prefs['Sets'][key].setdefault('Network', {})
     network.setdefault('Service', {})[uuid] = {'__LINK__': '/NetworkServices/' + uuid}
     ipv4 = network.setdefault('Global', {}).setdefault('IPv4', {})
     order = ipv4.setdefault('ServiceOrder', [])
@@ -228,9 +252,14 @@ def delete_secrets(uuid: str) -> None:
 
 def remove_service(prefs: dict, uuid: str) -> dict:
     prefs.get('NetworkServices', {}).pop(uuid, None)
-    current = prefs.get('CurrentSet')
-    if current and current in prefs.get('Sets', {}):
-        network = prefs['Sets'][current].get('Network', {})
+    created = CREATED_SET_PREFIX + uuid
+    if created in prefs.get('Sets', {}):
+        prefs['Sets'].pop(created)
+        if prefs.get('CurrentSet') == '/Sets/' + created:
+            prefs.pop('CurrentSet', None)
+    key = current_set_key(prefs)
+    if key is not None:
+        network = prefs['Sets'][key].get('Network', {})
         network.get('Service', {}).pop(uuid, None)
         order = network.get('Global', {}).get('IPv4', {}).get('ServiceOrder', [])
         if uuid in order:
@@ -538,6 +567,13 @@ def up(env: Mapping[str, str]) -> None:
     READINESS.update({'interface_ready': True, 'policy_anchor': True})
 
 
+FIXED_CLASSES = {
+    'invalid credential characters': 'invalid_credential_characters',
+    'VPN credential format unsupported': 'credential_format_unsupported',
+    'VPN service not registered with the system': 'service_not_registered',
+}
+
+
 def safe_failure(error: Exception) -> str:
     if isinstance(error, subprocess.TimeoutExpired):
         return 'command_timeout'
@@ -545,7 +581,9 @@ def safe_failure(error: Exception) -> str:
         return 'dns_resolution_failed'
     if isinstance(error, TunnelError):
         value = str(error)
-        return value if re.fullmatch(r'command_exit_[0-9]+', value) else 'stage_validation_failed'
+        if re.fullmatch(r'command_exit_[0-9]+', value):
+            return value
+        return FIXED_CLASSES.get(value, 'stage_validation_failed')
     if isinstance(error, OSError):
         return 'os_error_' + str(error.errno or 0)
     return 'unexpected_error'
