@@ -153,23 +153,23 @@ class FailurePathTest(unittest.TestCase):
         self.assertIn(['pfctl', '-X', '4242'], calls)
 
     def test_stop_failure_with_active_tunnel_is_reported(self):
-        orig = (subprocess.run, l2tp_macos.nc_status)
+        orig = (subprocess.run, l2tp_macos.tunnel_active)
         subprocess.run = lambda args, **k: subprocess.CompletedProcess(args, 1)
-        l2tp_macos.nc_status = lambda: 'Connected\n'
+        l2tp_macos.tunnel_active = lambda: True
         try:
             with self.assertRaises(l2tp_macos.TunnelError):
                 l2tp_macos.stop_tunnel()
         finally:
-            subprocess.run, l2tp_macos.nc_status = orig
+            subprocess.run, l2tp_macos.tunnel_active = orig
 
     def test_stop_nonzero_but_disconnected_is_clean(self):
-        orig = (subprocess.run, l2tp_macos.nc_status)
+        orig = (subprocess.run, l2tp_macos.tunnel_active)
         subprocess.run = lambda args, **k: subprocess.CompletedProcess(args, 1)
-        l2tp_macos.nc_status = lambda: 'Disconnected\n'
+        l2tp_macos.tunnel_active = lambda: False
         try:
             l2tp_macos.stop_tunnel()
         finally:
-            subprocess.run, l2tp_macos.nc_status = orig
+            subprocess.run, l2tp_macos.tunnel_active = orig
 
     def test_route_removal_failure_is_reported_but_absent_route_is_fine(self):
         orig = subprocess.run
@@ -181,6 +181,70 @@ class FailurePathTest(unittest.TestCase):
                 l2tp_macos.remove_pinned_route('203.0.113.9')
         finally:
             subprocess.run = orig
+
+
+class TeardownOrderTest(unittest.TestCase):
+    def test_failed_stop_keeps_pf_and_secrets(self):
+        import tempfile
+        root = l2tp_macos.Path(tempfile.mkdtemp())
+        (root / 'state.json').write_text('{"uuid":"U1","pf_token":"7"}')
+        saved = (l2tp_macos.ROOT, l2tp_macos.stop_tunnel, l2tp_macos.run, l2tp_macos.delete_secrets)
+        ran = []
+        l2tp_macos.ROOT = root
+
+        def boom():
+            raise l2tp_macos.TunnelError('tunnel still active')
+        l2tp_macos.stop_tunnel = boom
+        l2tp_macos.run = lambda *a, **k: ran.append(a) or ''
+        l2tp_macos.delete_secrets = lambda u: ran.append(('del',))
+        try:
+            self.assertEqual(l2tp_macos.down(), ['nc_stop'])
+        finally:
+            l2tp_macos.ROOT, l2tp_macos.stop_tunnel, l2tp_macos.run, l2tp_macos.delete_secrets = saved
+        self.assertEqual(ran, [])
+        self.assertTrue((root / 'state.json').exists())
+
+    def test_unreadable_status_counts_as_active(self):
+        orig = (subprocess.run, l2tp_macos.service_listed)
+
+        def fail(*a, **k):
+            raise OSError('x')
+        subprocess.run = fail
+        try:
+            self.assertTrue(l2tp_macos.tunnel_active())
+        finally:
+            subprocess.run, l2tp_macos.service_listed = orig
+        subprocess.run = lambda a, **k: subprocess.CompletedProcess(a, 1, stdout='')
+        l2tp_macos.service_listed = lambda n: True
+        try:
+            self.assertTrue(l2tp_macos.tunnel_active())
+            l2tp_macos.service_listed = lambda n: False
+            self.assertFalse(l2tp_macos.tunnel_active())
+        finally:
+            subprocess.run, l2tp_macos.service_listed = orig
+
+    def test_failed_pf_release_is_reported_not_swallowed(self):
+        import tempfile
+        root = l2tp_macos.Path(tempfile.mkdtemp())
+        orig = (l2tp_macos.run, l2tp_macos.run_combined, subprocess.run, l2tp_macos.ANCHOR_FILE,
+                l2tp_macos.anchor_rules, l2tp_macos.ROOT)
+        l2tp_macos.run = lambda *a, **k: ''
+        l2tp_macos.run_combined = lambda *a: 'Token : 99'
+        l2tp_macos.anchor_rules = lambda i: ''
+        l2tp_macos.ANCHOR_FILE = type('F', (), {'write_text': lambda s, t: None})()
+        oc = l2tp_macos.os.chmod
+        l2tp_macos.os.chmod = lambda *a: None
+        l2tp_macos.ROOT = root  # no state.json -> read fails
+        subprocess.run = lambda a, **k: subprocess.CompletedProcess(a, 1)
+        try:
+            with self.assertRaises(l2tp_macos.TunnelError) as ctx:
+                l2tp_macos.install_anchor('ppp0')
+        finally:
+            (l2tp_macos.run, l2tp_macos.run_combined, subprocess.run, l2tp_macos.ANCHOR_FILE,
+             l2tp_macos.anchor_rules, l2tp_macos.ROOT) = orig
+            l2tp_macos.os.chmod = oc
+        self.assertEqual(str(ctx.exception), 'pf token release failed')
+        self.assertEqual((root / 'pf-token.orphan').read_text(), '99')
 
 
 if __name__ == '__main__':

@@ -342,11 +342,25 @@ def install_anchor(iface: str) -> str:
         state['pf_token'] = token
         write_state(state)
     except Exception:
-        # The token never reached durable state; release it now so the
-        # enable reference cannot leak.
-        subprocess.run(['pfctl', '-X', token], stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, timeout=60)
-        raise TunnelError('pf token not persisted')
+        # The token never reached durable state; release it now, retrying
+        # once. If release also fails, keep the token in an owner-only
+        # orphan file so down() can retry, and fail with a distinct class.
+        released = False
+        for _ in range(2):
+            result = subprocess.run(['pfctl', '-X', token], stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL, timeout=60)
+            if result.returncode == 0:
+                released = True
+                break
+        if released:
+            raise TunnelError('pf token not persisted')
+        try:
+            fd = os.open(str(ROOT / 'pf-token.orphan'), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, 'w') as stream:
+                stream.write(token)
+        except Exception:
+            pass
+        raise TunnelError('pf token release failed')
     if 'Status: Enabled' not in run('pfctl', '-s', 'info'):
         raise TunnelError('pf not enabled')
     verify_anchor_active(iface)
@@ -382,9 +396,18 @@ def stop_tunnel() -> None:
 
 
 def tunnel_active() -> bool:
-    status = nc_status()
-    first = status.splitlines()[0].strip() if status else ''
-    return first in ('Connected', 'Connecting', 'Disconnecting')
+    """True unless the tunnel is positively known to be down. An unreadable
+    status counts as active so teardown never assumes success."""
+    try:
+        result = subprocess.run(['scutil', '--nc', 'status', SERVICE_NAME], stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, text=True, timeout=60)
+    except Exception:
+        return True
+    first = (result.stdout or '').strip().splitlines()[:1]
+    if result.returncode:
+        # A missing service is down; any other failure is unknown, so active.
+        return service_listed(SERVICE_NAME)
+    return not first or first[0].strip() != 'Disconnected'
 
 
 def remove_pinned_route(pinned: str) -> None:
@@ -413,8 +436,18 @@ def down() -> list[str]:
             failures.append(name)
 
     step('nc_stop', stop_tunnel)
+    if 'nc_stop' in failures:
+        # Tunnel may still be up: keep the pf policy and secrets in place so
+        # nothing leaks, and report the failure.
+        return failures
     step('anchor_flush', lambda: run('pfctl', '-a', ANCHOR_NAME, '-F', 'all'))
     token = state.get('pf_token')
+    orphan = ROOT / 'pf-token.orphan'
+    if not token and orphan.exists():
+        try:
+            token = orphan.read_text().strip()
+        except OSError:
+            failures.append('pf_orphan_unreadable')
     if token:
         step('pf_release', lambda: run('pfctl', '-X', str(token)))
     uuid = state.get('uuid')
