@@ -33,8 +33,12 @@ like the Android emulator using its host's VPN.
     the multi-MB filing upload without clamping, run 42762339581).
   - Municipal route verification by DNS plus routing-table reads only; the
     script never sends a municipal HTTP, login or report request.
-  - Fixed-class diagnostics only; credentials live solely in the root-owned
-    SystemConfiguration entry and are removed with it; bounded bring-up
+  - Fixed-class diagnostics only; credentials live only in the System keychain (the plist holds item names
+    only) and are deleted with the service; the policy anchor sits under
+    `com.apple/` so the stock pf.conf reaches it, and is verified active
+    before readiness; the `pfctl -E` token is stored and released with
+    `-X`; the recovery uuid is persisted before any host mutation and
+    teardown failures fail the job; bounded bring-up
     retries (1 or 3, 60 s/300 s backoff); `down` is always safe and removes
     only what it created.
 - `.github/workflows/ios-vpn-proof.yml`: manual dispatch only, main branch

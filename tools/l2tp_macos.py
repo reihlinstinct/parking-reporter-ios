@@ -47,8 +47,13 @@ READINESS: dict[str, object] = {}
 SERVICE_NAME = 'Parking106-L2TP'
 ROOT = Path('/private/var/run/parking-l2tp')
 PREFERENCES = Path('/Library/Preferences/SystemConfiguration/preferences.plist')
-ANCHOR_NAME = 'parking-l2tp'
-ANCHOR_FILE = Path('/etc/pf.anchors/parking-l2tp')
+# Stock macOS /etc/pf.conf evaluates scrub-anchor/anchor "com.apple/*", so an
+# anchor under com.apple/ is reached by the active ruleset without replacing
+# the system pf.conf. install_anchor() verifies that before reporting ready.
+ANCHOR_NAME = 'com.apple/parking-l2tp'
+ANCHOR_FILE = Path('/private/var/run/parking-l2tp/pf-anchor.rules')
+SYSTEM_KEYCHAIN = '/Library/Keychains/System.keychain'
+PPP_MTU = 1350
 
 PRIVATE_NETWORKS = ('0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10',
                     '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12',
@@ -70,6 +75,27 @@ def run(*args: str, check: bool = True) -> str:
     if check and result.returncode:
         raise TunnelError('command_exit_' + str(result.returncode))
     return (result.stdout or '').strip()
+
+
+def run_combined(*args: str) -> str:
+    """Like run() but returns stdout+stderr; only for output we parse and never print."""
+    result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, timeout=60)
+    if result.returncode:
+        raise TunnelError('command_exit_' + str(result.returncode))
+    return result.stdout or ''
+
+
+def parse_pf_token(text: str) -> str:
+    match = re.search(r'Token\s*:\s*([0-9]+)', text)
+    if not match:
+        raise TunnelError('pf enable token not returned')
+    return match.group(1)
+
+
+def keychain_services(uuid: str) -> tuple[str, str]:
+    """Keychain service names the native client resolves for this service."""
+    return uuid + '.SS', uuid
 
 
 def quote(value: str) -> str:
@@ -108,9 +134,11 @@ def load_preferences() -> dict:
 
 
 def save_preferences(prefs: dict) -> None:
+    # Keep the file's existing owner and mode; credentials never go in here.
+    mode = PREFERENCES.stat().st_mode & 0o777
     data = plistlib.dumps(prefs, fmt=plistlib.FMT_XML)
     PREFERENCES.write_bytes(data)
-    os.chmod(PREFERENCES, 0o644)
+    os.chmod(PREFERENCES, mode)
 
 
 def add_service(prefs: dict, uuid: str, server: str, user: str) -> dict:
@@ -121,6 +149,7 @@ def add_service(prefs: dict, uuid: str, server: str, user: str) -> dict:
             'AuthenticationMethod': 'SharedSecret',
             'LocalIdentifier': '',
             'LocalIdentifierType': 'KeyID',
+            'SharedSecret': keychain_services(uuid)[0],
             'SharedSecretEncryption': 'Keychain',
             'XAuthEnabled': 0,
             'XAuthName': user,
@@ -129,6 +158,8 @@ def add_service(prefs: dict, uuid: str, server: str, user: str) -> dict:
         },
         'PPP': {
             'AuthName': user,
+            'AuthPassword': keychain_services(uuid)[1],
+            'AuthPasswordEncryption': 'Keychain',
             'CCPEnabled': 0,
             'CommDisplayRemoteAddress': server,
             'CommRemoteAddress': server,
@@ -159,13 +190,26 @@ def add_service(prefs: dict, uuid: str, server: str, user: str) -> dict:
     return prefs
 
 
-def add_service_secrets(prefs: dict, uuid: str, psk: str, password: str) -> dict:
-    """Credentials live only in the root-owned preferences entry and are
-    removed with the service in down(); they never touch argv or logs."""
-    service = prefs['NetworkServices'][uuid]
-    service['IPSec']['SharedSecret'] = psk
-    service['PPP']['AuthPassword'] = password
-    return prefs
+def store_secrets(uuid: str, user: str, psk: str, password: str) -> None:
+    """Credentials go to the System keychain, never into the preferences plist.
+    The plist holds only the keychain item names. Values pass to `security`
+    on a disposable runner (GitHub also masks them in logs)."""
+    shared, ppp = keychain_services(uuid)
+    for service, account, value in ((shared, '', psk), (ppp, user, password)):
+        run('security', 'add-generic-password', '-s', service, '-a', account,
+            '-l', SERVICE_NAME, '-U',
+            '-T', '/usr/sbin/pppd', '-T', '/usr/sbin/racoon', '-T', '/usr/libexec/configd',
+            '-w', value, SYSTEM_KEYCHAIN)
+
+
+def delete_secrets(uuid: str) -> None:
+    for service in keychain_services(uuid):
+        # exit 44 = item already absent, which is the desired end state.
+        result = subprocess.run(['security', 'delete-generic-password', '-s', service,
+                                 SYSTEM_KEYCHAIN], stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, timeout=60)
+        if result.returncode not in (0, 44):
+            raise TunnelError('command_exit_' + str(result.returncode))
 
 
 def remove_service(prefs: dict, uuid: str) -> dict:
@@ -263,66 +307,78 @@ def verify_municipal_routes() -> None:
             raise TunnelError('Municipal route did not select VPN')
 
 
-def pf_enabled() -> bool:
-    try:
-        return 'Status: Enabled' in run('pfctl', '-s', 'info', check=False)
-    except Exception:
-        return False
+def verify_anchor_active(iface: str) -> None:
+    """The anchor only counts when the active ruleset reaches it and it holds our rules."""
+    active = run('pfctl', '-s', 'rules', check=False) + '\n' + run_combined('pfctl', '-s', 'Anchors')
+    if 'com.apple/*' not in active and ANCHOR_NAME not in active:
+        raise TunnelError('pf anchor not attached to the active ruleset')
+    loaded = run('pfctl', '-a', ANCHOR_NAME, '-s', 'rules')
+    if 'block return out quick' not in loaded or iface not in loaded:
+        raise TunnelError('pf anchor rules not loaded')
 
 
-def install_anchor(iface: str) -> bool:
-    """Load the policy anchor; returns True when this call enabled pf."""
-    ANCHOR_FILE.parent.mkdir(parents=True, exist_ok=True)
+def install_anchor(iface: str) -> str:
+    """Load and verify the policy anchor; returns the pf enable token."""
     ANCHOR_FILE.write_text(anchor_rules(iface))
     os.chmod(ANCHOR_FILE, 0o600)
     run('pfctl', '-a', ANCHOR_NAME, '-f', str(ANCHOR_FILE))
-    was_enabled = pf_enabled()
-    if not was_enabled:
-        run('pfctl', '-E', check=False)
-    return not was_enabled
+    token = parse_pf_token(run_combined('pfctl', '-E'))
+    state = json.loads((ROOT / 'state.json').read_text())
+    state['pf_token'] = token
+    write_state(state)
+    if 'Status: Enabled' not in run('pfctl', '-s', 'info'):
+        raise TunnelError('pf not enabled')
+    verify_anchor_active(iface)
+    # Belt and braces for the MSS clamp: a lower interface MTU lowers the MSS
+    # we advertise even if the scrub rule is not applied.
+    run('ifconfig', iface, 'mtu', str(PPP_MTU))
+    return token
 
 
-def remove_anchor(we_enabled_pf: bool) -> None:
-    try:
-        run('pfctl', '-a', ANCHOR_NAME, '-F', 'all', check=False)
-    except Exception:
-        pass
-    try:
-        ANCHOR_FILE.unlink()
-    except OSError:
-        pass
-    if we_enabled_pf:
-        run('pfctl', '-d', check=False)
+def write_state(state: dict) -> None:
+    tmp = ROOT / 'state.json.tmp'
+    with tmp.open('w') as stream:
+        stream.write(json.dumps(state))
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(tmp, ROOT / 'state.json')
 
 
-def down() -> None:
+def down() -> list[str]:
+    """Remove only what this helper created. Returns fixed failure classes;
+    an empty list means the host is back to its pre-tunnel state."""
+    failures: list[str] = []
     if not ROOT.exists():
-        return  # Disabled/not-started workflow must not touch host configuration.
-    # Never print routes, peer addresses, config or daemon output.
+        return failures  # Disabled/not-started workflow must not touch host configuration.
     state = {}
     try:
         state = json.loads((ROOT / 'state.json').read_text())
     except (OSError, ValueError):
-        pass
-    try:
-        run('scutil', '--nc', 'stop', SERVICE_NAME, check=False)
-    except Exception:
-        pass
-    remove_anchor(bool(state.get('we_enabled_pf')))
+        failures.append('state_unreadable')
+
+    def step(name: str, action) -> None:
+        try:
+            action()
+        except Exception:
+            failures.append(name)
+
+    step('nc_stop', lambda: run('scutil', '--nc', 'stop', SERVICE_NAME, check=False))
+    step('anchor_flush', lambda: run('pfctl', '-a', ANCHOR_NAME, '-F', 'all'))
+    token = state.get('pf_token')
+    if token:
+        step('pf_release', lambda: run('pfctl', '-X', str(token)))
     uuid = state.get('uuid')
     if uuid:
-        try:
-            prefs = load_preferences()
-            save_preferences(remove_service(prefs, uuid))
-        except Exception:
-            pass
+        step('preferences_remove', lambda: save_preferences(remove_service(load_preferences(), uuid)))
+        step('keychain_remove', lambda: delete_secrets(uuid))
+    elif 'state_unreadable' not in failures:
+        failures.append('uuid_missing')
     pinned = state.get('pinned_server')
     if pinned:
-        try:
-            run('route', '-n', 'delete', '-host', pinned, check=False)
-        except Exception:
-            pass
-    shutil.rmtree(ROOT, ignore_errors=True)
+        step('route_remove', lambda: run('route', '-n', 'delete', '-host', pinned, check=False))
+    if not failures:
+        shutil.rmtree(ROOT, ignore_errors=True)
+    return failures
 
 
 def up(env: Mapping[str, str]) -> None:
@@ -336,6 +392,9 @@ def up(env: Mapping[str, str]) -> None:
     stage('create_private_directory')
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=False)
     os.umask(0o077)
+    uuid = run('uuidgen')
+    # Recovery identity first: teardown must find the uuid even if a later write fails.
+    write_state({'uuid': uuid})
     # Record the pre-tunnel transport path so the peer route cannot loop.
     stage('read_transport_route')
     pre_gateway = route_gateway(address)
@@ -343,10 +402,8 @@ def up(env: Mapping[str, str]) -> None:
     if re.fullmatch(r'ppp[0-9]+', pre_iface or ''):
         raise TunnelError('Stale PPP interface owns the VPN transport route')
     stage('write_private_config')
-    uuid = run('uuidgen')
-    prefs = add_service(load_preferences(), uuid, address, user)
-    save_preferences(add_service_secrets(prefs, uuid, psk, password))
-    (ROOT / 'state.json').write_text(json.dumps({'uuid': uuid}))
+    store_secrets(uuid, user, psk, password)
+    save_preferences(add_service(load_preferences(), uuid, address, user))
     stage('await_service_registration')
     await_service_registration(uuid)
     stage('connect_start')
@@ -380,14 +437,11 @@ def up(env: Mapping[str, str]) -> None:
         run('route', '-n', 'add', '-host', address, pre_gateway)
         state = json.loads((ROOT / 'state.json').read_text())
         state['pinned_server'] = address
-        (ROOT / 'state.json').write_text(json.dumps(state))
+        write_state(state)
         if re.fullmatch(r'ppp[0-9]+', route_interface(address) or ''):
             raise TunnelError('VPN transport route loops through the tunnel')
     stage('install_policy_anchor')
-    we_enabled = install_anchor(iface)
-    state = json.loads((ROOT / 'state.json').read_text())
-    state['we_enabled_pf'] = we_enabled
-    (ROOT / 'state.json').write_text(json.dumps(state))
+    install_anchor(iface)
     stage('verify_municipal_routes_without_request')
     verify_municipal_routes()
     READINESS.update({'interface_ready': True, 'policy_anchor': True})
@@ -420,12 +474,14 @@ def connect_bounded(env: Mapping[str, str], attempts: int = 3) -> None:
         except Exception as error:
             failed_stage = STAGE
             diagnostic = safe_failure(error)
-            down()
-            print(json.dumps({'status': 'vpn_failed', 'stage': failed_stage,
+            cleanup = down()
+            print(json.dumps({'status': 'vpn_failed', 'cleanup_failures': cleanup, 'stage': failed_stage,
                               'diagnostic': diagnostic, 'attempt': attempt,
                               'readiness': dict(READINESS),
                               'negotiation': dict(DIAGNOSTICS),
                               'municipal_requests': 0}), flush=True)
+            if cleanup:
+                raise TunnelError('teardown incomplete; no further attempts') from None
             if attempt == attempts:
                 raise TunnelError('VPN attempts exhausted; no municipal action permitted') from None
             wait = delays[attempt - 1]
@@ -438,7 +494,10 @@ def main() -> None:
     if os.geteuid() != 0:
         raise SystemExit('VPN helper requires the disposable macOS runner sudo context')
     if sys.argv[1:] == ['down']:
-        down()
+        failures = down()
+        print(json.dumps({'status': 'vpn_down', 'cleanup_failures': failures}), flush=True)
+        if failures:
+            raise SystemExit('Teardown incomplete')
         return
     if sys.argv[1:] not in (['up'], ['up-bounded']):
         raise SystemExit('Use up, up-bounded or down')

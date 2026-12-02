@@ -46,6 +46,6 @@ jobs:
           sudo python3 -c 'import sys; sys.path.insert(0, "tools"); import l2tp_macos; l2tp_macos.verify_municipal_routes()'
       - name: Always remove the tunnel and private config
         if: always()
-        run: sudo python3 tools/l2tp_macos.py down || true
+        run: sudo python3 tools/l2tp_macos.py down
       - name: State the proof limit
         run: echo IOS_VPN_ROUTE_PROOF_IS_NOT_LOGIN_OR_SUBMISSION_PROOF

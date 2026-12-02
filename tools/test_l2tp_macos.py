@@ -74,5 +74,32 @@ class StatusSummaryTest(unittest.TestCase):
                       l2tp_macos.summarize_status('Disconnected (Authentication failure)')['classes'])
 
 
+class PfAndSecretsTest(unittest.TestCase):
+    def test_token_parsed_from_pfctl_output(self):
+        out = 'pf enabled\nToken : 15999999\n'
+        self.assertEqual(l2tp_macos.parse_pf_token(out), '15999999')
+        with self.assertRaises(l2tp_macos.TunnelError):
+            l2tp_macos.parse_pf_token('pf enabled')
+
+    def test_anchor_is_under_the_stock_com_apple_wildcard(self):
+        self.assertTrue(l2tp_macos.ANCHOR_NAME.startswith('com.apple/'))
+
+    def test_plist_service_holds_no_secret_values(self):
+        prefs = {'CurrentSet': '/Sets/A', 'Sets': {'/Sets/A': {}}}
+        l2tp_macos.add_service(prefs, 'UUID-1', '203.0.113.9', 'user1')
+        service = prefs['NetworkServices']['UUID-1']
+        self.assertEqual(service['IPSec']['SharedSecret'], 'UUID-1.SS')
+        self.assertEqual(service['PPP']['AuthPassword'], 'UUID-1')
+        self.assertEqual(l2tp_macos.keychain_services('UUID-1'), ('UUID-1.SS', 'UUID-1'))
+
+    def test_down_without_root_is_a_noop_and_reports_clean(self):
+        old = l2tp_macos.ROOT
+        l2tp_macos.ROOT = l2tp_macos.Path('/nonexistent/parking-l2tp-test')
+        try:
+            self.assertEqual(l2tp_macos.down(), [])
+        finally:
+            l2tp_macos.ROOT = old
+
+
 if __name__ == '__main__':
     unittest.main()
