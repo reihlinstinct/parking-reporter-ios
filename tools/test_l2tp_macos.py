@@ -101,5 +101,87 @@ class PfAndSecretsTest(unittest.TestCase):
             l2tp_macos.ROOT = old
 
 
+class FailurePathTest(unittest.TestCase):
+    def test_secrets_never_in_argv(self):
+        calls = []
+
+        def fake(args, **kw):
+            calls.append((args, kw.get('input')))
+            return subprocess.CompletedProcess(args, 0)
+        orig = subprocess.run
+        subprocess.run = fake
+        try:
+            l2tp_macos.store_secrets('U1', 'user1', 'psk"x\\y', 'pw1')
+        finally:
+            subprocess.run = orig
+        self.assertEqual(len(calls), 2)
+        for args, stdin in calls:
+            self.assertEqual(args, ['security', '-i'])
+            self.assertNotIn('pw1', ' '.join(args))
+        self.assertIn('pw1', calls[1][1])
+        self.assertIn('psk\\"x\\\\y', calls[0][1])
+
+    def test_newline_credential_refused(self):
+        with self.assertRaises(l2tp_macos.TunnelError):
+            l2tp_macos._sq('a\nb')
+
+    def test_pf_token_released_when_state_write_fails(self):
+        calls = []
+        orig = (l2tp_macos.run, l2tp_macos.run_combined, subprocess.run, l2tp_macos.ANCHOR_FILE,
+                l2tp_macos.anchor_rules, l2tp_macos.ROOT)
+
+        class Boom:
+            def read_text(self):
+                raise OSError('x')
+            def __truediv__(self, o):
+                return self
+        l2tp_macos.run = lambda *a, **k: ''
+        l2tp_macos.run_combined = lambda *a: 'Token : 4242'
+        l2tp_macos.anchor_rules = lambda i: ''
+        l2tp_macos.ANCHOR_FILE = type('F', (), {'write_text': lambda s, t: None})()
+        orig_chmod = l2tp_macos.os.chmod
+        l2tp_macos.os.chmod = lambda *a: None
+        l2tp_macos.ROOT = Boom()
+        subprocess.run = lambda args, **k: calls.append(list(args)) or subprocess.CompletedProcess(args, 0)
+        try:
+            with self.assertRaises(l2tp_macos.TunnelError):
+                l2tp_macos.install_anchor('ppp0')
+        finally:
+            (l2tp_macos.run, l2tp_macos.run_combined, subprocess.run, l2tp_macos.ANCHOR_FILE,
+             l2tp_macos.anchor_rules, l2tp_macos.ROOT) = orig
+            l2tp_macos.os.chmod = orig_chmod
+        self.assertIn(['pfctl', '-X', '4242'], calls)
+
+    def test_stop_failure_with_active_tunnel_is_reported(self):
+        orig = (subprocess.run, l2tp_macos.nc_status)
+        subprocess.run = lambda args, **k: subprocess.CompletedProcess(args, 1)
+        l2tp_macos.nc_status = lambda: 'Connected\n'
+        try:
+            with self.assertRaises(l2tp_macos.TunnelError):
+                l2tp_macos.stop_tunnel()
+        finally:
+            subprocess.run, l2tp_macos.nc_status = orig
+
+    def test_stop_nonzero_but_disconnected_is_clean(self):
+        orig = (subprocess.run, l2tp_macos.nc_status)
+        subprocess.run = lambda args, **k: subprocess.CompletedProcess(args, 1)
+        l2tp_macos.nc_status = lambda: 'Disconnected\n'
+        try:
+            l2tp_macos.stop_tunnel()
+        finally:
+            subprocess.run, l2tp_macos.nc_status = orig
+
+    def test_route_removal_failure_is_reported_but_absent_route_is_fine(self):
+        orig = subprocess.run
+        try:
+            subprocess.run = lambda a, **k: subprocess.CompletedProcess(a, 1, stdout='route: writing to routing socket: not in table')
+            l2tp_macos.remove_pinned_route('203.0.113.9')
+            subprocess.run = lambda a, **k: subprocess.CompletedProcess(a, 1, stdout='permission denied')
+            with self.assertRaises(l2tp_macos.TunnelError):
+                l2tp_macos.remove_pinned_route('203.0.113.9')
+        finally:
+            subprocess.run = orig
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -196,10 +196,24 @@ def store_secrets(uuid: str, user: str, psk: str, password: str) -> None:
     on a disposable runner (GitHub also masks them in logs)."""
     shared, ppp = keychain_services(uuid)
     for service, account, value in ((shared, '', psk), (ppp, user, password)):
-        run('security', 'add-generic-password', '-s', service, '-a', account,
-            '-l', SERVICE_NAME, '-U',
+        # `security -i` reads the command from stdin, so the secret never
+        # appears in any process argument list.
+        command = ' '.join([
+            'add-generic-password', '-s', _sq(service), '-a', _sq(account),
+            '-l', _sq(SERVICE_NAME), '-U',
             '-T', '/usr/sbin/pppd', '-T', '/usr/sbin/racoon', '-T', '/usr/libexec/configd',
-            '-w', value, SYSTEM_KEYCHAIN)
+            '-w', _sq(value), SYSTEM_KEYCHAIN]) + '\n'
+        result = subprocess.run(['security', '-i'], input=command, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, text=True, timeout=60)
+        if result.returncode:
+            raise TunnelError('command_exit_' + str(result.returncode))
+
+
+def _sq(value: str) -> str:
+    """Quote one token for `security -i` (double quotes, backslash escapes)."""
+    if any(ch in value for ch in '\r\n\x00'):
+        raise TunnelError('invalid credential characters')
+    return '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
 def delete_secrets(uuid: str) -> None:
@@ -323,9 +337,16 @@ def install_anchor(iface: str) -> str:
     os.chmod(ANCHOR_FILE, 0o600)
     run('pfctl', '-a', ANCHOR_NAME, '-f', str(ANCHOR_FILE))
     token = parse_pf_token(run_combined('pfctl', '-E'))
-    state = json.loads((ROOT / 'state.json').read_text())
-    state['pf_token'] = token
-    write_state(state)
+    try:
+        state = json.loads((ROOT / 'state.json').read_text())
+        state['pf_token'] = token
+        write_state(state)
+    except Exception:
+        # The token never reached durable state; release it now so the
+        # enable reference cannot leak.
+        subprocess.run(['pfctl', '-X', token], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=60)
+        raise TunnelError('pf token not persisted')
     if 'Status: Enabled' not in run('pfctl', '-s', 'info'):
         raise TunnelError('pf not enabled')
     verify_anchor_active(iface)
@@ -342,6 +363,35 @@ def write_state(state: dict) -> None:
         stream.flush()
         os.fsync(stream.fileno())
     os.replace(tmp, ROOT / 'state.json')
+
+
+def stop_tunnel() -> None:
+    """Stop the tunnel and prove it is not connected afterwards."""
+    result = subprocess.run(['scutil', '--nc', 'stop', SERVICE_NAME], stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, timeout=60)
+    if result.returncode:
+        # Already-absent services also exit nonzero; only a still-active tunnel is a failure.
+        if tunnel_active():
+            raise TunnelError('tunnel still active')
+        return
+    for _ in range(10):
+        if not tunnel_active():
+            return
+        time.sleep(1)
+    raise TunnelError('tunnel still active')
+
+
+def tunnel_active() -> bool:
+    status = nc_status()
+    first = status.splitlines()[0].strip() if status else ''
+    return first in ('Connected', 'Connecting', 'Disconnecting')
+
+
+def remove_pinned_route(pinned: str) -> None:
+    result = subprocess.run(['route', '-n', 'delete', '-host', pinned], stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, timeout=60)
+    if result.returncode and 'not in table' not in (result.stdout or ''):
+        raise TunnelError('route removal failed')
 
 
 def down() -> list[str]:
@@ -362,7 +412,7 @@ def down() -> list[str]:
         except Exception:
             failures.append(name)
 
-    step('nc_stop', lambda: run('scutil', '--nc', 'stop', SERVICE_NAME, check=False))
+    step('nc_stop', stop_tunnel)
     step('anchor_flush', lambda: run('pfctl', '-a', ANCHOR_NAME, '-F', 'all'))
     token = state.get('pf_token')
     if token:
@@ -375,7 +425,7 @@ def down() -> list[str]:
         failures.append('uuid_missing')
     pinned = state.get('pinned_server')
     if pinned:
-        step('route_remove', lambda: run('route', '-n', 'delete', '-host', pinned, check=False))
+        step('route_remove', lambda: remove_pinned_route(pinned))
     if not failures:
         shutil.rmtree(ROOT, ignore_errors=True)
     return failures
