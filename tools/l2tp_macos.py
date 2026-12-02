@@ -405,8 +405,16 @@ def tunnel_active() -> bool:
         return True
     first = (result.stdout or '').strip().splitlines()[:1]
     if result.returncode:
-        # A missing service is down; any other failure is unknown, so active.
-        return service_listed(SERVICE_NAME)
+        # Down only if a successful service list proves the service is gone;
+        # any list error or timeout is unknown, so active.
+        try:
+            listing = subprocess.run(['scutil', '--nc', 'list'], stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, text=True, timeout=60)
+        except Exception:
+            return True
+        if listing.returncode:
+            return True
+        return SERVICE_NAME in (listing.stdout or '')
     return not first or first[0].strip() != 'Disconnected'
 
 

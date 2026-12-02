@@ -247,5 +247,38 @@ class TeardownOrderTest(unittest.TestCase):
         self.assertEqual((root / 'pf-token.orphan').read_text(), '99')
 
 
+class UnknownStatusTest(unittest.TestCase):
+    def _run_with(self, status_rc, list_behavior):
+        orig = subprocess.run
+
+        def fake(args, **k):
+            if 'status' in args:
+                return subprocess.CompletedProcess(args, status_rc, stdout='')
+            if list_behavior == 'raise':
+                raise subprocess.TimeoutExpired(args, 60)
+            if list_behavior == 'error':
+                return subprocess.CompletedProcess(args, 1, stdout='')
+            if list_behavior == 'absent':
+                return subprocess.CompletedProcess(args, 0, stdout='* (Disconnected) other')
+            return subprocess.CompletedProcess(args, 0, stdout='* (Disconnected) ' + l2tp_macos.SERVICE_NAME)
+        subprocess.run = fake
+        try:
+            return l2tp_macos.tunnel_active()
+        finally:
+            subprocess.run = orig
+
+    def test_status_fails_and_list_times_out_is_active(self):
+        self.assertTrue(self._run_with(1, 'raise'))
+
+    def test_status_fails_and_list_errors_is_active(self):
+        self.assertTrue(self._run_with(1, 'error'))
+
+    def test_status_fails_and_service_listed_is_active(self):
+        self.assertTrue(self._run_with(1, 'present'))
+
+    def test_status_fails_and_list_proves_absent_is_down(self):
+        self.assertFalse(self._run_with(1, 'absent'))
+
+
 if __name__ == '__main__':
     unittest.main()
