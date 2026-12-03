@@ -40,6 +40,14 @@
       "evidence": "contents: write",
       "issue": "https://github.com/reihlinstinct/parking-reporter-ios/issues/125",
       "reason": "Automatic README metrics publication: exact publish job only; Python writes metrics.json/dashboard.svg and updates dashboard-assets, never main. Token is repository-wide, not branch-scoped. Trusted-main/event and destination regression checks apply; see docs/README_METRICS_WRITES.md. No PAT or security-setting change."
+    },
+    {
+      "path": ".github/workflows/review-gate.yml",
+      "rule": "job-write",
+      "scope": "gate",
+      "evidence": "statuses: write",
+      "issue": "https://github.com/reihlinstinct/parking-reporter-ios/issues/188",
+      "reason": "Job-scoped statuses: write lets the single gate job publish the advisory any-review commit status; workflow default is contents: read, the gate runs only default-branch code via workflow_run, checks out no PR code and writes no content. Port of the parking-reporter-app gate pattern (app issue #518). Tracked in #188."
     }
   ]
 }
