@@ -6,8 +6,10 @@ struct BatchSendView: View {
     let language: ReviewLanguage
     @ObservedObject var controller: BatchSendController
     @ObservedObject private var coordinator: LiveSendCoordinator
+    private let autoPrepare: Bool
 
-    init(language: ReviewLanguage, controller: BatchSendController) {
+    init(language: ReviewLanguage, controller: BatchSendController, autoPrepare: Bool = false) {
+        self.autoPrepare = autoPrepare
         self.language = language
         self.controller = controller
         self.coordinator = controller.coordinator
@@ -67,6 +69,10 @@ struct BatchSendView: View {
             }
         }
         .navigationTitle(language.text("שליחת הדיווחים", "Send reports"))
+        .task {
+            // Preview screenshots only: stage (never confirm) so the confirm screen can be captured.
+            if autoPrepare, case .idle = coordinator.phase { await controller.prepare() }
+        }
     }
 
     private func label(_ outcome: BatchOutcome) -> String {

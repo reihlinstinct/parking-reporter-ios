@@ -89,11 +89,14 @@ struct BatchIntakeView: View {
     @State private var picking = false
     @State private var reviewing = false
     @State private var sending = false
+    private let autoOpenSend: Bool
     @StateObject private var sendController: BatchSendController
 
     init(language: ReviewLanguage, arguments: [String] = []) {
         self.language = language
         let preview = arguments.contains("--preview-batch")
+        // Screenshot-only state: opens the send sheet and stages it (stub submitter, no network).
+        autoOpenSend = preview && arguments.contains("--preview-batch-send")
         let model = preview ? BatchIntakeModel(syntheticPhotos: 3) : BatchIntakeModel()
         if preview && arguments.contains("--preview-batch-ready") { model.seedReadyReviews() }
         _model = StateObject(wrappedValue: model)
@@ -166,8 +169,9 @@ struct BatchIntakeView: View {
             BatchPhotoPicker { results in picking = false; model.receive(results) }
         }
         .sheet(isPresented: $sending) {
-            NavigationView { BatchSendView(language: language, controller: sendController) }
+            NavigationView { BatchSendView(language: language, controller: sendController, autoPrepare: autoOpenSend) }
         }
+        .onAppear { if autoOpenSend { sending = true } }
         .sheet(isPresented: $reviewing) {
             NavigationView { BatchReviewPagerView(language: language, model: model) }
         }
