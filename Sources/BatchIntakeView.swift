@@ -11,6 +11,18 @@ final class BatchIntakeModel: ObservableObject {
     @Published private(set) var failedImports = 0
     private(set) var stored: [UUID: StoredPhotoEvidence] = [:]
 
+    init() {}
+
+    /// Preview/UI-test seed: synthetic photos through the same intake path,
+    /// stored in a throwaway directory. Never used outside `--preview-batch`.
+    convenience init(syntheticPhotos count: Int) {
+        self.init()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("batch-preview-\(UUID().uuidString)", isDirectory: true)
+        let store = PhotoEvidenceStore(directory: dir)
+        guard let bytes = ReviewPreview.image().jpegData(compressionQuality: 0.9) else { return }
+        receive((0..<count).map { _ in Result { try store.importBytes(bytes) } })
+    }
+
     /// Each successfully imported photo becomes its own draft vehicle.
     /// Failures are counted, never hidden, and never stop the rest.
     func receive(_ results: [PhotoImportResult]) {
@@ -51,9 +63,15 @@ final class BatchIntakeModel: ObservableObject {
 
 struct BatchIntakeView: View {
     let language: ReviewLanguage
-    @StateObject private var model = BatchIntakeModel()
+    @StateObject private var model: BatchIntakeModel
     @State private var picking = false
     @State private var reviewing = false
+
+    init(language: ReviewLanguage, arguments: [String] = []) {
+        self.language = language
+        _model = StateObject(wrappedValue: arguments.contains("--preview-batch")
+            ? BatchIntakeModel(syntheticPhotos: 3) : BatchIntakeModel())
+    }
 
     var body: some View {
         List {
