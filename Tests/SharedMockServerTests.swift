@@ -120,6 +120,65 @@ final class SharedMockServerTests: XCTestCase {
 
     // MARK: - Happy path
 
+    /// End-to-end native composition using the SAME coordinator the Send
+    /// button calls: reviewed fields -> real HTTP client -> durable journal
+    /// -> history. Reopening the report must not make another CreateCase.
+    func testSendControllerThroughRealHTTPToDurableHistoryWithoutReplay() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("submissions")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fields = WorkflowReportFields(reportID: "synthetic-native-send", text: "דיווח סינתטי בלבד",
+            subjectCode: "1145", streetCode: "1630", streetName: "הפלמח", houseNumber: "900",
+            locationDescription: "הפלמח 900", coordinateX: 220000, coordinateY: 630500,
+            plate: nil, plateClass: nil)
+        let route = SendController.Route.localMock(baseURL: try XCTUnwrap(mockBaseURL()))
+        let identifier = try await SendController.submit(route: route, profile: nil,
+            fields: fields, jpeg: jpeg, binding: WorkflowReportBinding(reportID: fields.reportID, manifestSHA256: String(repeating: "a", count: 64), originalSHA256: String(repeating: "b", count: 64), outgoingSHA256: submissionPhotoDigest(jpeg)), submissionsDir: root, fileNameGenerator: { "synthetic.jpg" })
+        XCTAssertEqual(identifier, "0000-" + "0000001")
+        let log = SentReportsLog(submissionsDir: root).scan()
+        XCTAssertFalse(log.incomplete)
+        XCTAssertEqual(log.entries.map { $0.identifier }, [identifier])
+        XCTAssertEqual(log.entries.first?.stableId, fields.reportID)
+        let again = try await SendController.submit(route: route, profile: nil,
+            fields: fields, jpeg: jpeg, binding: WorkflowReportBinding(reportID: fields.reportID, manifestSHA256: String(repeating: "a", count: 64), originalSHA256: String(repeating: "b", count: 64), outgoingSHA256: submissionPhotoDigest(jpeg)), submissionsDir: root)
+        XCTAssertEqual(again, identifier)
+        // A re-import has a new report UUID and edited text, but the same
+        // original or outgoing photo must never start another CreateCase.
+        let changed = WorkflowReportFields(reportID: "synthetic-reimport", text: "changed synthetic",
+            subjectCode: fields.subjectCode, streetCode: fields.streetCode,
+            streetName: fields.streetName, houseNumber: fields.houseNumber,
+            locationDescription: fields.locationDescription, coordinateX: fields.coordinateX,
+            coordinateY: fields.coordinateY, plate: nil, plateClass: nil)
+        do {
+            _ = try await SendController.submit(route: route, profile: nil, fields: changed,
+                jpeg: jpeg, binding: WorkflowReportBinding(reportID: changed.reportID,
+                    manifestSHA256: String(repeating: "c", count: 64),
+                    originalSHA256: String(repeating: "b", count: 64),
+                    outgoingSHA256: submissionPhotoDigest(jpeg)), submissionsDir: root)
+            XCTFail("Same photo under a new report ID must stay held")
+        } catch { }
+        // Even a completed identical claim cannot short-circuit the full
+        // inventory scan and hide a different conflict or corrupt record.
+        let extra = root.deletingLastPathComponent().appendingPathComponent("workflow-attempts/extra.claim")
+        let conflict = ["other-id", String(repeating: "c", count: 64),
+                        submissionPhotoDigest(jpeg), String(repeating: "d", count: 64)].joined(separator: "\n") + "\n"
+        for content in [conflict, "corrupt"] {
+            try WorkflowProtectedFiles.publishCreateOnly(Data(content.utf8), at: extra)
+            do {
+                _ = try await SendController.submit(route: route, profile: nil,
+                    fields: fields, jpeg: jpeg, binding: WorkflowReportBinding(reportID: fields.reportID,
+                        manifestSHA256: String(repeating: "a", count: 64),
+                        originalSHA256: String(repeating: "b", count: 64),
+                        outgoingSHA256: submissionPhotoDigest(jpeg)), submissionsDir: root)
+                XCTFail("Completed state must not conceal conflicting or corrupt claims")
+            } catch WorkflowBridgeError.reconciliationRequired { }
+            catch { XCTFail("Expected inventory reconciliation hold") }
+            try FileManager.default.removeItem(at: extra)
+        }
+        let stats = try await control.stats()
+        XCTAssertEqual(stats["CreateCase"], 1)
+        XCTAssertEqual(stats["AddFileToCase"], 1)
+    }
+
     func testFullSubmissionSequenceOverRealHTTP() async throws {
         let token = try await client.login()
         XCTAssertFalse(token.isEmpty)

@@ -105,9 +105,9 @@ struct MunicipalDiagnostic {
 /// - 45 s timeouts. Response bodies are capped at 16 MB.
 /// - Errors never contain credentials, tokens, URLs, or response bodies.
 ///
-/// Issue #94. The production send path stays unreachable from the app: no
-/// caller in app code constructs this client; only tests (with a mock
-/// server) do. No live activation is authorized by this work.
+/// Issue #94. SendController constructs this client for the owner-controlled
+/// native municipal route after review, confirmation and device authentication.
+/// Mock qualification is not proof of real acceptance or assistant filing authority.
 protocol MunicipalClient {
     /// Read-only catalog GET.
     func subjectCategories(token: String) async throws -> [MunicipalSubject]
@@ -164,6 +164,7 @@ final class URLSessionMunicipalClient: MunicipalClient {
         self.diagnostic = diagnostic
     }
 
+    #if DEBUG
     /// Test-only: points the client at a mock server through stubbed
     /// URLProtocol classes. Never used in app code.
     static func forTesting(baseURL: String, subscriptionKey: String, username: String, password: String,
@@ -171,6 +172,22 @@ final class URLSessionMunicipalClient: MunicipalClient {
         URLSessionMunicipalClient(baseURL: baseURL, subscriptionKey: subscriptionKey, username: username,
                                   password: password, protocolClasses: protocolClasses, diagnostic: diagnostic)
     }
+
+    #endif
+
+    #if DEBUG
+    /// Debug-only qualification lane (#150): real networking to a
+    /// caller-supplied base URL - the app owner's shared local mock over a
+    /// loopback socket, with no URLProtocol stubs, so a debug app build can
+    /// run the full submission sequence the CI workflow qualifies. Release
+    /// builds cannot construct this mock client; the documented municipal
+    /// endpoint stays the only release path.
+    static func forLocalMock(baseURL: String, subscriptionKey: String, username: String, password: String,
+                             diagnostic: ((MunicipalDiagnostic) -> Void)? = nil) -> URLSessionMunicipalClient {
+        URLSessionMunicipalClient(baseURL: baseURL, subscriptionKey: subscriptionKey, username: username,
+                                  password: password, protocolClasses: nil, diagnostic: diagnostic)
+    }
+    #endif
 
     func login() async throws -> String {
         let result = try await post("Login", .object([

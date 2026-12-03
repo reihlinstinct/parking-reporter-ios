@@ -38,10 +38,10 @@ final class TabNavigationUITests: XCTestCase {
         XCTAssertTrue(tabs.waitForExistence(timeout: 20))
         XCTAssertTrue(tabs.buttons["Report"].exists)
         tabs.buttons["My reports"].tap()
-        // The production history carries no synthetic rows: a fresh install
-        // shows the empty-history message (its journal directory does not
-        // exist yet, which is a legitimately empty history, not an error).
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'No reports have been sent yet'")).firstMatch.waitForExistence(timeout: 10))
+        // A preceding native-send test may have persisted a real mock receipt.
+        // This navigation test must not assume empty storage or erase history.
+        XCTAssertTrue(app.navigationBars["My reports"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Report history"].exists)
         tabs.buttons["Settings"].tap()
         XCTAssertTrue(app.staticTexts["Reporter details"].waitForExistence(timeout: 10))
         app.staticTexts["Privacy"].tap()

@@ -24,6 +24,11 @@ import AVFoundation
 }
 struct ContentView: View {
     private let language: ReviewLanguage
+    /// Explicitly provisioned protected route only. Default nil keeps release
+    /// sending unavailable until deployment/pairing is qualified.
+    private let workflowBroker: WorkflowApprovedReportBroker?
+    @StateObject private var sendAuthentication: AuthenticationGate
+    @Environment(\.scenePhase) private var scenePhase
     @State private var image: UIImage?
     @State private var recognition: PlateRecognition
     @State private var plate: String
@@ -43,6 +48,12 @@ struct ContentView: View {
     @State private var reviewedOutgoingSHA256: String?
     @State private var outgoingPreparationFailed = false
     @State private var showOutgoingReview = false
+    @State private var workflowFixtureStarted = false
+    @State private var workflowReview: WorkflowReportReview?
+    @State private var workflowReportID = UUID().uuidString
+    @State private var workflowExport: URL?
+    @State private var shareExport = false
+    @State private var importReceipt = false
     @State private var busy = false
     @State private var editing: Bool
     @State private var revision = UUID()
@@ -58,11 +69,21 @@ struct ContentView: View {
     @State private var templateNeedsReview = false
     @State private var userEditedDescription = false
     @State private var location = ""
+    @State private var addressRepository: AddressRepository?
     @State private var reportTime = ""
+    /// Photo capture time from the asset/camera, never user-editable: it gates the device-location read.
+    @State private var captureTime = ""
     @State private var detailEditor: DetailField?
+    @State private var addressEditor = false
     /// Fixed IDs of missing municipal credentials (issue #92), read from the plaintext
     /// record only: the review screen explains an unavailable Send without decrypting.
     @State private var missingCredentials: [String] = []
+    @State private var profileCredentialsReady = false
+    /// In-app send state (#150): the review snapshot the confirmation alert shows,
+    /// and whether one durable submission attempt is in flight.
+    @State private var pendingSendReview: WorkflowReportReview?
+    @State private var sendConfirmation = false
+    @State private var sending = false
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
     @State private var privacy = false
     @State private var entryHint = EntryCategoryHint()
@@ -72,11 +93,14 @@ struct ContentView: View {
     let entry: Binding<EntrySignal?>
     private let sharedContainer: URL?
     init(language: ReviewLanguage, entry: Binding<EntrySignal?> = .constant(nil),
-         sharedContainer: URL? = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")) {
+         sharedContainer: URL? = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter"),
+         workflowBroker: WorkflowApprovedReportBroker? = nil) {
         self.sharedContainer = sharedContainer
         self.entry = entry
         let args = ProcessInfo.processInfo.arguments
         self.language = language
+        self.workflowBroker = workflowBroker
+        _sendAuthentication = StateObject(wrappedValue: AuthenticationGate(provider: LocalDeviceAuthentication()))
         let demo = ReviewLanguage.allCases.contains { args.contains("--preview-\($0.rawValue)") }
         let uncertain = args.contains("--preview-uncertain")
         _image = State(initialValue: demo ? ReviewPreview.image() : nil)
@@ -101,6 +125,18 @@ struct ContentView: View {
             _reportTime = State(initialValue: evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? "")
             _askPhotoLocation = State(initialValue: true)
         }
+        _addressRepository = State(initialValue: Self.makeRepository(preview: demo))
+    }
+    private static func makeRepository(preview: Bool) -> AddressRepository? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains(WorkflowSyntheticFixture.argument) {
+            return try? WorkflowSyntheticFixture.repository()
+        }
+        #endif
+        guard let indexData = try? AddressRepository.bundledIndexData(),
+              let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+                .appendingPathComponent("address-cache", isDirectory: true) else { return nil }
+        return try? AddressRepository(directory: dir, indexData: indexData, fetcher: AddressRepository.liveFetcher())
     }
     var body: some View {
         NavigationView {
@@ -115,6 +151,31 @@ struct ContentView: View {
             }) { selected in
                 if selected.kind == .camera { CameraPicker { accept($0, ticket: selected.id) } }
                 else { PhotoPicker { accept($0, ticket: selected.id) } }
+            }
+            .sheet(item: $workflowReview) { snapshot in
+                WorkflowReportReviewView(review: snapshot, categoryTitle: categoryValue, language: language,
+                    approve: { approval in exportWorkflowReport(approval) }, cancel: { workflowReview = nil })
+            }
+            .sheet(isPresented: $shareExport) {
+                if let export = workflowExport,
+                   let items = try? WorkflowReceiptTransfer.shareItems(exportDirectory: export) {
+                    ActivityShareSheet(items: items)
+                }
+            }
+            .sheet(isPresented: $importReceipt) {
+                ReceiptClaimPicker { bytes in
+                    guard let bytes = bytes, let export = workflowExport else { return }
+                    do {
+                        let support = try FileManager.default.url(for: .applicationSupportDirectory,
+                            in: .userDomainMask, appropriateFor: nil, create: true)
+                        let receipt = try WorkflowReceiptTransfer.importClaim(bytes,
+                            exportDirectory: export,
+                            submissionsDirectory: support.appendingPathComponent("submissions", isDirectory: true))
+                        status = language.text("אישור התיק נקלט להיסטוריה: ", "Case receipt imported into history: ") + receipt.identifier
+                    } catch {
+                        status = language.text("לא ניתן לאמת את האישור או להציגו בהיסטוריה. ייתכן שהדיווח התקבל בעירייה. אין לשלוח שוב, גם אם ההיסטוריה ריקה. יש לבדוק מול העירייה באופן ידני.", "Acceptance could not be verified or shown in history. The city may have received the report. Do not resend, even if history is empty. Check with the city manually.")
+                    }
+                }
             }
             .sheet(isPresented: $showOutgoingReview) {
                 if let prepared = preparedOutgoing {
@@ -132,7 +193,7 @@ struct ContentView: View {
             } message: {
                 Text(language.text("זהו המיקום שבתמונה, לא מיקומכם הנוכחי. אפשר לדלג ולהזין את מיקום הדיווח בעצמכם.", "Location comes from the photo, not your current position. You can skip it and enter the report location yourself."))
             }
-            .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
+            .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(Localizer.shared.string("privacy.submission", language)).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
             .sheet(isPresented: $topicPicker) {
                 if let catalog = catalog {
                     CategoryPickerView(language: language, topics: catalog.subjects,
@@ -144,10 +205,37 @@ struct ContentView: View {
                     CategoryPickerUnavailableView(language: language, dismiss: { topicPicker = false })
                 }
             }
+            .sheet(isPresented: $addressEditor) {
+                AddressEditorView(language: language, photoLatitude: nil, photoLongitude: nil,
+                                  capturedAtIso: captureTime.isEmpty ? nil : captureTime,
+                                  addressDataAvailable: addressRepository != nil,
+                                  lookup: { street, house in
+                                      guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
+                                      return try repository.loadForStreets([street]).findConfirmedAddress(street: street, house: house)
+                                  },
+                                  crossingLookup: { streetA, streetB in
+                                      guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
+                                      return try repository.loadForStreets([streetA, streetB]).findIntersectionAddress(streetA: streetA, streetB: streetB)
+                                  },
+                                  suggest: { text in
+                                      // Repository-level suggestions: the pinned index picks the shards.
+                                      (try? addressRepository?.suggestStreets(text)) ?? []
+                                  },
+                                  apply: { model in
+                                      if model.mayApplyToReport {
+                                          location = model.address
+                                          draft.confirmedLatitude = model.confirmedLatitude
+                                          draft.confirmedLongitude = model.confirmedLongitude
+                                          draft.confirmedStreetCode = model.confirmedStreetCode
+                                          draft.confirmedStreetName = model.confirmedStreetName
+                                          draft.confirmedHouse = model.confirmedHouse
+                                      }
+                                  },
+                                  dismiss: { addressEditor = false })
+            }
             .sheet(item: $detailEditor) { field in
                 NavigationView {
                     Form {
-                        if field == .location { TextField(language.text("מיקום", "Location"), text: $location) }
                         if field == .time { TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime) }
                     }.navigationTitle(language.text("עריכת פרט", "Edit detail")).toolbar { Button(language.text("סיום", "Done")) { detailEditor = nil } }
                 }.environment(\.layoutDirection, language.direction)
@@ -168,7 +256,12 @@ struct ContentView: View {
         .onChange(of: plate) { draft.correctPlate($0); reapplyTemplate() }
         .onChange(of: location) { draft.location = $0; reapplyTemplate() }
         .onChange(of: reportTime) { draft.confirmedTime = $0 }
-        .onDisappear { permissionGeneration = UUID() }
+        .onAppear { importWorkflowSyntheticInputIfRequested() }
+        .onDisappear { permissionGeneration = UUID(); sendAuthentication.invalidate() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .background { sendAuthentication.sceneDidBackground() }
+            else if phase == .active { sendAuthentication.sceneDidBecomeActive() }
+        }
     }
     private var capturePage: some View {
         VStack(spacing: 24) {
@@ -184,14 +277,30 @@ struct ContentView: View {
             evidenceCleanupWarning
             if !status.isEmpty { Text(status).font(.footnote).foregroundColor(.secondary) }
             Spacer()
-            Text(language.text("ניתוח מקומי בלבד • אין שליחה בגרסת הפיתוח", "Local analysis only • No submission in this preview")).font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)
+            Text(language.text("ניתוח מקומי • שליחה דורשת בדיקה ואישור מפורש", "Local analysis • Sending requires review and explicit confirmation")).font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)
         }.padding(24).background(Color(.systemGroupedBackground))
     }
     private var reviewPage: some View {
-            ScrollView {
+            ScrollView { reviewContent }
+            .background(Color(.systemGroupedBackground))
+            .onAppear {
+                missingCredentials = MissingCredentialStore().load()
+                profileCredentialsReady = (try? ProfileStore().load().hasMunicipalCredentials()) ?? false
+            }
+            .safeAreaInset(edge: .bottom) { sendFooter }
+            .alert(sendAlertTitle, isPresented: $sendConfirmation) {
+                Button(language.text("ביטול", "Cancel"), role: .cancel) { pendingSendReview = nil }
+                Button(language.text("שלח", "Send")) { runSend() }
+            } message: {
+                Text(sendConfirmationSummary)
+            }
+    }
+    // The review scroll content, extracted so the page expression and the
+    // content expression each stay inside the type-checker budget.
+    private var reviewContent: some View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Label(language.text("תצוגת פיתוח", "Development preview"), systemImage: "hammer.fill")
+                        Label(language.text("בדיקת דיווח", "Report review"), systemImage: "hammer.fill")
                             .font(.caption.weight(.semibold)).foregroundColor(accent)
                         Spacer()
                         Button { privacy = true } label: { Image(systemName: "lock.shield").frame(width: 44, height: 44) }
@@ -261,21 +370,66 @@ struct ContentView: View {
                         }
                     }
                     Text(language.text("בדקו את סוג הדיווח, המיקום ומועד הצילום. נתוני התמונה הם הצעה, לא הוכחה לעבירה.", "Check the category, location and photo time. Photo metadata is a suggestion, not proof of an offence.")).font(.caption).foregroundColor(.secondary)
-                    Button(language.text("צילום מחדש", "Retake photo")) { review = false }.frame(minHeight: 44)
-                    Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
-                }.padding(16)
-            }.background(Color(.systemGroupedBackground))
-            .onAppear { missingCredentials = MissingCredentialStore().load() }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 6) {
-                    Button {} label: { Label(language.text("שלח", "Send"), systemImage: "paperplane.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 48) }.foregroundColor(.white).background(Color.gray).cornerRadius(14).disabled(true)
-                    Text(language.text("אין שליחת דיווח בגרסה זו", "No report submission in this version")).font(.caption.weight(.medium)).foregroundColor(accent)
-                    if !missingCredentials.isEmpty {
-                        Text(language.text("שליחה לא זמינה: חסרים פרטי גישה ל-API עירוני: ", "Send unavailable: missing municipal API credential(s): ") + missingCredentials.joined(separator: ", "))
+                    Button(language.text("בדיקת חבילה לייצוא מקומי", "Review package for local export")) {
+                        do { workflowReview = try currentWorkflowReview() }
+                        catch { status = language.text("יש להשלים ולבדוק קטגוריה, כתובת, נוסח ותמונה לפני ייצוא.", "Complete and review category, address, text and photo before export.") }
+                    }.frame(minHeight: 44).disabled(busy || storedOriginal == nil)
+                        .accessibilityIdentifier("workflow-review-export")
+                    if workflowExport != nil {
+                        HStack(spacing: 12) {
+                            Button(language.text("שיתוף החבילה למסלול ההגשה", "Share package to the filing route")) { shareExport = true }
+                                .frame(minHeight: 44).accessibilityIdentifier("workflow-share-export")
+                            Button(language.text("יבוא אישור תיק", "Import case receipt")) { importReceipt = true }
+                                .frame(minHeight: 44).disabled(true).accessibilityIdentifier("workflow-import-receipt")
+                        }
+                        Text(Localizer.shared.string("firstrun.intro", language))
                             .font(.caption).foregroundColor(.secondary)
                     }
-                }.padding(.horizontal, 16).padding(.vertical, 8).background(Color(.systemGroupedBackground))
+                    Button(language.text("צילום מחדש", "Retake photo")) { review = false }.frame(minHeight: 44)
+                    Text(Localizer.shared.string("firstrun.intro", language)).font(.caption).foregroundColor(Color(.secondaryLabel))
+                }.padding(16)
+    }
+    // Extracted from reviewPage: the Swift type-checker timed out on the
+    // combined body expression once the municipal route footer joined it.
+    private var sendFooter: some View {
+        VStack(spacing: 6) {
+            if SendController.route(hasMunicipalCredentials: profileCredentialsReady) != nil || workflowBroker != nil {
+                Button { prepareSend() } label: {
+                    Label(language.text("שלח", "Send"), systemImage: "paperplane.fill")
+                        .font(.headline).frame(maxWidth: .infinity).frame(height: 48)
+                }.foregroundColor(.white).background(sending ? Color.gray : accent).cornerRadius(14)
+                    .disabled(busy || sending || storedOriginal == nil)
+                    .accessibilityIdentifier("send-report")
+            } else {
+                Button {} label: { Label(language.text("שלח", "Send"), systemImage: "paperplane.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 48) }.foregroundColor(.white).background(Color.gray).cornerRadius(14).disabled(true)
+                Text(language.text("שליחה לא זמינה", "Send unavailable")).font(.caption.weight(.medium)).foregroundColor(accent)
+                if !missingCredentials.isEmpty {
+                    Text(language.text("שליחה לא זמינה: חסרים פרטי גישה ל-API עירוני: ", "Send unavailable: missing municipal API credential(s): ") + missingCredentials.joined(separator: ", "))
+                        .font(.caption).foregroundColor(.secondary)
+                }
             }
+        }.padding(.horizontal, 16).padding(.vertical, 8).background(Color(.systemGroupedBackground))
+    }
+    private var sendAlertTitle: String {
+        if workflowBroker != nil { return language.text("שליחה במסלול המוגן", "Send through the protected workflow") }
+        if SendController.route(hasMunicipalCredentials: profileCredentialsReady) == .municipal {
+            return language.text("שליחת הדיווח לעירייה", "Send the report to the municipality")
+        }
+        return language.text("שליחה לשרת בדיקה מקומי בלבד", "Send to local mock server only")
+    }
+    private var sendConfirmationSummary: String {
+        let address: String = pendingSendReview?.fields.locationDescription ?? ""
+        let details: [String] = [sendAlertMessage, "\n", categoryValue, " • ", address]
+        return details.joined()
+    }
+    private var sendAlertMessage: String {
+        if workflowBroker != nil {
+            return language.text("הדיווח יועבר למסלול ההגשה המוגן לאחר בדיקת ההרשאה. אין ניסיון חוזר אוטומטי.", "The report will enter the protected filing workflow after authority checks. No automatic retry.")
+        }
+        if SendController.route(hasMunicipalCredentials: profileCredentialsReady) == .municipal {
+            return language.text("הדיווח יישלח לעירייה עם הפרטים שבפרופיל. אין ניסיון חוזר אוטומטי.", "The report will be sent to the municipality with the profile details. No automatic retry.")
+        }
+        return language.text("הדיווח יישלח לשרת בדיקה מקומי, לא לעירייה. אין ניסיון חוזר אוטומטי.", "The report goes to a local mock server, not the municipality. No automatic retry.")
     }
     private func detailRow(_ title: String, value: String, field: DetailField) -> some View {
         HStack {
@@ -286,10 +440,194 @@ struct ContentView: View {
             Spacer()
             if field == .category {
                 Button { topicPicker = true } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel(language.text("תיקון סוג דיווח", "Correct category")).accessibilityIdentifier("open-topic-picker")
+            } else if field == .location {
+                Button { addressEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title).accessibilityIdentifier("open-address-editor")
             } else {
                 Button { detailEditor = field } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title)
             }
         }.frame(minHeight: 56)
+    }
+    private func importWorkflowSyntheticInputIfRequested() {
+        #if DEBUG
+        guard !workflowFixtureStarted,
+              ProcessInfo.processInfo.arguments.contains(WorkflowSyntheticFixture.argument) else { return }
+        workflowFixtureStarted = true
+        do {
+            let photo = try WorkflowSyntheticFixture.photo()
+            let ticket = UUID()
+            // Exercise the SAME retained-original importer and async OCR callback path
+            // as a successful photo picker. Only the synthetic input replaces the picker.
+            pickerGeneration = ticket; pickerDismissed = true
+            picker = PhotoPickerSession(id: ticket, kind: .library)
+            accept(.success(photo), ticket: ticket)
+        } catch { status = language.text("לא ניתן לקרוא את התמונה. נסו תמונה אחרת.", "Could not read the photo. Try another photo.") }
+        #endif
+    }
+    private func prepareSend() {
+        guard (SendController.route(hasMunicipalCredentials: profileCredentialsReady) != nil || workflowBroker != nil), !sending else { return }
+        do {
+            let snapshot = try currentWorkflowReview(purpose: workflowBroker == nil ? .nativeSend : .genericExport)
+            guard !snapshot.fields.streetCode.isEmpty,
+                  reviewedOutgoingSHA256 == snapshot.prepared.outgoingSHA256 else {
+                throw WorkflowBridgeError.reviewRequired
+            }
+            pendingSendReview = snapshot
+            sendConfirmation = true
+        } catch {
+            status = language.text("יש לאשר כתובת מהחיפוש ולבדוק את ה-JPEG לפני שליחה.", "Confirm a looked-up address and review the JPEG before sending.")
+        }
+    }
+    private func runSend() {
+        if workflowBroker != nil {
+            let started = sendAuthentication.require(.sendReport,
+                reason: language.text("בטלו נעילה כדי לשלוח דיווח", "Unlock to send the report")) { runProtectedSend() }
+            if !started { pendingSendReview = nil }
+            return
+        }
+        guard let route = SendController.route(hasMunicipalCredentials: profileCredentialsReady),
+              pendingSendReview != nil, !sending else { return }
+        if case .municipal = route {
+            // A live municipal send is the owner's own act: fresh device
+            // authentication confirms it, like the protected route.
+            let started = sendAuthentication.require(.sendReport,
+                reason: language.text("בטלו נעילה כדי לשלוח דיווח", "Unlock to send the report")) { performSend(route: route) }
+            if !started { pendingSendReview = nil }
+            return
+        }
+        performSend(route: route)
+    }
+    private func performSend(route: SendController.Route) {
+        guard let snapshot = pendingSendReview, !sending else { return }
+        pendingSendReview = nil
+        do {
+            let current = try currentWorkflowReview(purpose: .nativeSend)
+            try current.require(snapshot.approve())
+            guard reviewedOutgoingSHA256 == current.prepared.outgoingSHA256 else {
+                throw WorkflowBridgeError.reviewRequired
+            }
+            let jpeg = try current.prepared.jpegForSubmission(original: current.original,
+                reviewedSHA256: current.prepared.outgoingSHA256)
+            let support = try FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true)
+            // The municipal route reads the encrypted owner profile at send
+            // time; credentials are never cached in the view.
+            let profile: ReporterProfile? = (route == .municipal) ? try? ProfileStore().load() : nil
+            sending = true
+            Task { @MainActor in
+                defer { sending = false }
+                do {
+                    let identifier = try await SendController.submit(route: route, profile: profile,
+                        fields: current.fields, jpeg: Array(jpeg), binding: WorkflowReportBinding(current),
+                        submissionsDir: support.appendingPathComponent("submissions", isDirectory: true))
+                    status = (route == .municipal
+                        ? language.text("אישור העירייה נשמר בהיסטוריה: ", "Municipal acceptance saved in history: ")
+                        : language.text("אישור משרת הבדיקה נשמר בהיסטוריה: ", "Mock acceptance saved in history: ")) + identifier
+                } catch {
+                    // Do not display raw network errors or credential-bearing diagnostics.
+                    if route == .municipal {
+                        status = language.text("לא ניתן לאמת את האישור או להציגו בהיסטוריה. ייתכן שהדיווח התקבל בעירייה. אין לשלוח שוב, גם אם ההיסטוריה ריקה. יש לבדוק מול העירייה באופן ידני.", "Acceptance could not be verified or shown in history. The city may have received the report. Do not resend, even if history is empty. Check with the city manually.")
+                    } else {
+                        status = language.text("לא ניתן לאמת את תוצאת הבדיקה או להציגה בהיסטוריה. לא נוצר קשר עם העירייה. אין לשלוח שוב, גם אם ההיסטוריה ריקה. יש לבדוק ידנית את תוצאת שרת הבדיקה המקומי.", "The test result could not be verified or shown in history. The city was not contacted. Do not resend, even if history is empty. Check the local test server result manually.")
+                    }
+                }
+            }
+        } catch {
+            status = language.text("הפרטים השתנו או שלא ניתן לייצא. בדקו שוב; שום דיווח לא נשלח.", "Details changed or export failed. Review again; no report was sent.")
+        }
+    }
+    private func runProtectedSend() {
+        guard let broker = workflowBroker, let snapshot = pendingSendReview, !sending else { return }
+        pendingSendReview = nil
+        do {
+            let current = try currentWorkflowReview()
+            let approval = snapshot.approve()
+            try current.require(approval)
+            guard reviewedOutgoingSHA256 == current.prepared.outgoingSHA256 else {
+                throw WorkflowBridgeError.reviewRequired
+            }
+            let support = try FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true)
+            let exportParent = support.appendingPathComponent("approved-report-exports", isDirectory: true)
+            try FileManager.default.createDirectory(at: exportParent, withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.complete, .posixPermissions: 0o700])
+            let session = WorkflowSubmissionSession(broker: broker,
+                journal: try WorkflowAttemptJournal(directory: support),
+                exportParent: exportParent,
+                submissionsDirectory: support.appendingPathComponent("submissions", isDirectory: true))
+            sending = true
+            Task { @MainActor in
+                defer { sending = false }
+                do {
+                    let receipt = try await session.submit(current: current, approval: approval)
+                    status = language.text("אישור התיק נשמר בהיסטוריה: ", "Case acceptance saved in history: ") + receipt.identifier
+                } catch {
+                    status = language.text("לא ניתן לאמת את האישור או להציגו בהיסטוריה. ייתכן שהדיווח התקבל בעירייה. אין לשלוח שוב, גם אם ההיסטוריה ריקה. יש לבדוק מול העירייה באופן ידני.", "Acceptance could not be verified or shown in history. The city may have received the report. Do not resend, even if history is empty. Check with the city manually.")
+                }
+            }
+        } catch {
+            status = language.text("הפרטים השתנו או שלא ניתן לייצא. בדקו שוב; שום דיווח לא נשלח.", "Details changed or export failed. Review again; no report was sent.")
+        }
+    }
+    private func currentWorkflowReview(purpose: WorkflowReportReview.Purpose = .genericExport) throws -> WorkflowReportReview {
+        guard let original = storedOriginal?.evidence, let prepared = preparedOutgoing,
+              let subject = draft.municipalSubjectCode, let catalog = catalog,
+              catalog.byCode(subject).count == 1, !templateNeedsReview,
+              let latitude = draft.confirmedLatitude, let longitude = draft.confirmedLongitude,
+              !draft.location.isEmpty, !draft.description.isEmpty else { throw WorkflowBridgeError.reviewRequired }
+        let required = try MunicipalPlatePolicy.required(code: subject, topics: catalog.subjects)
+        if required {
+            guard let plate = draft.detectedPlate, PlateClasses.ready(plate.number, plate.kind) else {
+                throw WorkflowBridgeError.reviewRequired
+            }
+        }
+        let coordinates = try Itm.toItm(latitude: latitude, longitude: longitude)
+        let fields = WorkflowReportFields(reportID: workflowReportID, text: draft.description,
+            subjectCode: subject, streetCode: draft.confirmedStreetCode ?? "",
+            streetName: draft.confirmedStreetName ?? "", houseNumber: draft.confirmedHouse ?? "",
+            locationDescription: draft.location, coordinateX: coordinates.x, coordinateY: coordinates.y,
+            plate: required ? draft.detectedPlate?.number : nil,
+            plateClass: required ? draft.detectedPlate?.kind.rawValue : nil)
+        return try WorkflowReportReview(fields: fields, original: original, prepared: prepared, unresolved: [], purpose: purpose)
+    }
+    private func exportWorkflowReport(_ approval: WorkflowReportApproval) {
+        do {
+            // Recompose CURRENT fields. An edit while review was shown cannot export
+            // a stale text/category/address/photo under the old confirmation.
+            let current = try currentWorkflowReview()
+            try current.require(approval)
+            let support = try FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true)
+            let parent = support.appendingPathComponent("approved-report-exports", isDirectory: true)
+            try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.complete, .posixPermissions: 0o700])
+            var protected = parent
+            var values = URLResourceValues(); values.isExcludedFromBackup = true
+            try protected.setResourceValues(values)
+            workflowExport = try WorkflowReportExporter.write(review: current, approval: approval, parent: parent)
+            workflowReview = nil
+            status = language.text("החבילה נשמרה במכשיר בלבד. שום דיווח לא נשלח.", "Package saved on this device only. No report was sent.")
+        } catch {
+            workflowReview = nil
+            status = language.text("הפרטים השתנו או שלא ניתן לייצא. בדקו שוב; שום דיווח לא נשלח.", "Details changed or export failed. Review again; no report was sent.")
+        }
+    }
+    private var evidenceCleanupWarning: some View {
+        Group {
+            if cleanupFailed {
+                Text(language.text("לא ניתן היה למחוק תמונה שאינה בשימוש. היא עדיין מוגנת במכשיר זה.", "Could not remove an unused photo. It remains protected on this device.")).font(.caption).foregroundColor(.orange)
+            }
+        }
+    }
+    private func discardImport(_ photo: StoredPhotoEvidence) {
+        DispatchQueue.global(qos: .utility).async {
+            do { try PhotoEvidenceStore().discardUnreferencedImport(photo) }
+            catch { DispatchQueue.main.async { cleanupFailed = true } }
+        }
+    }
+    private func beginPicker(_ kind: PickerKind, ticket: UUID = UUID()) {
+        guard !busy else { return }
+        permissionGeneration = UUID(); pickerGeneration = ticket; pickerDismissed = false
+        picker = PhotoPickerSession(id: ticket, kind: kind)
     }
     // Deterministic template application: only facts actually present in the draft drive text.
     // The session never overwrites a user-edited description.
@@ -336,13 +674,6 @@ struct ContentView: View {
               catalog.subjects.allSatisfy({ $0.code != code }) else { return }
         draft.subjectRemovedFromCatalog()
     }
-    private var evidenceCleanupWarning: some View {
-        Group {
-            if cleanupFailed {
-                Text(language.text("לא ניתן היה למחוק תמונה שאינה בשימוש. היא עדיין מוגנת במכשיר זה.", "Could not remove an unused photo. It remains protected on this device.")).font(.caption).foregroundColor(.orange)
-            }
-        }
-    }
     /// An external entry starts a fresh visible flow, never a background submission.
     private func handleEntry(_ signal: EntrySignal?) {
         guard let signal = signal else { return }
@@ -385,17 +716,6 @@ struct ContentView: View {
             }
         }
     }
-    private func discardImport(_ photo: StoredPhotoEvidence) {
-        DispatchQueue.global(qos: .utility).async {
-            do { try PhotoEvidenceStore().discardUnreferencedImport(photo) }
-            catch { DispatchQueue.main.async { cleanupFailed = true } }
-        }
-    }
-    private func beginPicker(_ kind: PickerKind, ticket: UUID = UUID()) {
-        guard !busy else { return }
-        permissionGeneration = UUID(); pickerGeneration = ticket; pickerDismissed = false
-        picker = PhotoPickerSession(id: ticket, kind: kind)
-    }
     private func requestCamera() {
         guard !busy else { return }
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else { status = language.text("המצלמה אינה זמינה.", "Camera unavailable."); return }
@@ -428,6 +748,7 @@ struct ContentView: View {
         }
         templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
         busy = true
+
         let token = UUID(); revision = token
         DispatchQueue.global(qos: .userInitiated).async {
             let preview: UIImage
@@ -458,7 +779,11 @@ struct ContentView: View {
                 status = ""; category = entryHint.consume() ?? .unknown; draft = CategoryReviewDraft()
                 draft.select(category)
                 location = ""; subjectLabel = ""; subjectPath = ""
+                workflowReportID = UUID().uuidString; workflowExport = nil; workflowReview = nil
+                templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
                 reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
+                // Non-editable freshness input: EXIF capture time from the retained original (unknown -> gate closed, like Android).
+                captureTime = photo.evidence.capturedWallTime ?? ""
                 confirmedPhotoCoordinates = nil
                 needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
                 reapplyTemplate()

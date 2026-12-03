@@ -62,7 +62,7 @@ enum ProtectedAction: String, CaseIterable {
     case saveProfile
     case deleteProfile
     case deletePassport
-    /// Reserved for the future explicit Send; sending stays disabled in this roadmap.
+    /// One fresh authentication for the explicitly provisioned protected Send route.
     case sendReport
 }
 

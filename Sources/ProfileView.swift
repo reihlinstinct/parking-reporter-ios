@@ -114,7 +114,7 @@ struct ProfileView: View {
             if !locked {
                 Section {
                     DisclosureGroup(language.text("מתקדם: API עירוני (106)", "Advanced: municipal API (106)")) {
-                        Text(language.text("אופציונלי בגרסת הפיתוח. נשמר רק בתוך הפרופיל המוצפן במכשיר; לעולם לא נרשם בלוג ולא נשלח.", "Optional in this development version. Stored only inside the encrypted on-device profile; never logged or sent.")).font(.footnote).foregroundColor(.secondary)
+                        Text(Localizer.shared.string("credentials.submission", language)).font(.footnote).foregroundColor(.secondary)
                         SecureField(language.text("מפתח מנוי", "Subscription key"), text: credentialBinding(\.municipalSubscriptionKey, id: MunicipalFieldID.subscriptionKey.rawValue)).disableAutocorrection(true).textContentType(nil)
                         TextField(language.text("שם משתמש ל-API", "API username"), text: credentialBinding(\.municipalUsername, id: MunicipalFieldID.apiUsername.rawValue)).disableAutocorrection(true).textContentType(nil).textInputAutocapitalization(.never)
                         SecureField(language.text("סיסמה ל-API", "API password"), text: credentialBinding(\.municipalPassword, id: MunicipalFieldID.apiPassword.rawValue)).disableAutocorrection(true).textContentType(nil)

@@ -34,9 +34,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a photo for local review. Nothing is submitted.</string>
+	<string>Take a photo for review. Sending requires your confirmation and device authentication.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>One location read when you tap to fill report coordinates. Coordinates are sent only with a report you confirm.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Unlock to view or change reporter details. Nothing is submitted.</string>
+	<string>Unlock to view or change reporter details or confirm sending a report.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

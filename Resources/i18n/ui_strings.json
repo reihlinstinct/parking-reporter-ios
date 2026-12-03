@@ -103,12 +103,6 @@
       "ru": "Удалено.",
       "am": "ተሰርዟል።"
     },
-    "Development preview": {
-      "fr": "Aperçu de développement",
-      "ar": "معاينة التطوير",
-      "ru": "Версия для разработки",
-      "am": "የልማት ቅድመ እይታ"
-    },
     "Done": {
       "fr": "Terminé",
       "ar": "تم",
@@ -199,12 +193,6 @@
       "ru": "Фамилия",
       "am": "የአባት ስም"
     },
-    "Local analysis only • No submission in this preview": {
-      "fr": "Analyse locale uniquement • Aucun envoi dans cet aperçu",
-      "ar": "تحليل محلي فقط • لا إرسال في هذه المعاينة",
-      "ru": "Только локальный анализ • В этой версии нет отправки",
-      "am": "የአካባቢ ትንተና ብቻ • በዚህ ቅድመ እይታ መላክ የለም"
-    },
     "Location": {
       "fr": "Lieu",
       "ar": "الموقع",
@@ -241,12 +229,6 @@
       "ru": "Номер не найден. Введите вручную.",
       "am": "ታርጋ አልተገኘም። በእጅ ያስገቡ።"
     },
-    "No report submission in this version": {
-      "fr": "Aucun envoi de signalement dans cette version",
-      "ar": "لا يوجد إرسال للبلاغات في هذا الإصدار",
-      "ru": "В этой версии отправка обращений отключена",
-      "am": "በዚህ ስሪት ሪፖርት መላክ የለም"
-    },
     "Not identified yet": {
       "fr": "Pas encore identifié",
       "ar": "لم يُحدَّد بعد",
@@ -277,12 +259,6 @@
       "ru": "Телефон",
       "am": "ስልክ"
     },
-    "Photo and recognition stay on-device. Profile is encrypted locally.": {
-      "fr": "La photo et la reconnaissance restent sur l'appareil. Le profil est chiffré localement.",
-      "ar": "تبقى الصورة والتعرف على الجهاز. الملف الشخصي مشفّر محلياً.",
-      "ru": "Фото и распознавание остаются на устройстве. Профиль зашифрован локально.",
-      "am": "ፎቶ እና ማወቂያ በመሣሪያው ላይ ይቆያሉ። መገለጫው በአካባቢው ተመስጥሯል።"
-    },
     "Photo coordinates. A street address still needs confirmation.": {
       "fr": "Coordonnées de la photo. L'adresse doit encore être confirmée.",
       "ar": "إحداثيات الصورة. لا يزال عنوان الشارع بحاجة إلى تأكيد.",
@@ -300,12 +276,6 @@
       "ar": "صوّر المشكلة",
       "ru": "Сфотографируйте проблему",
       "am": "ችግሩን ፎቶ ያንሱ"
-    },
-    "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.": {
-      "fr": "Les photos et la reconnaissance de texte restent sur cet appareil. Rien n'est envoyé. Aucun SDK d'analyse. Le profil utilise une clé du trousseau propre à l'appareil.",
-      "ar": "تبقى الصور والتعرف على النص على هذا الجهاز. لا يتم إرسال شيء. لا توجد حزمة تحليلات. يستخدم الملف الشخصي مفتاحاً في سلسلة المفاتيح خاصاً بالجهاز.",
-      "ru": "Фото и распознавание текста остаются на этом устройстве. Ничего не отправляется. Нет SDK аналитики. Профиль использует ключ связки ключей только этого устройства.",
-      "am": "ፎቶዎች እና የጽሑፍ ማወቂያ በዚህ መሣሪያ ላይ ይቆያሉ። ምንም አይላክም። የትንታኔ SDK የለም። መገለጫው ለመሣሪያው ብቻ የሆነ የቁልፍ ሰንሰለት ቁልፍ ይጠቀማል።"
     },
     "Plate": {
       "fr": "Plaque",
@@ -354,12 +324,6 @@
       "ar": "تفاصيل المبلّغ",
       "ru": "Данные заявителя",
       "am": "የሪፖርተር ዝርዝሮች"
-    },
-    "Reports are not submitted in this version.": {
-      "fr": "Les signalements ne sont pas envoyés dans cette version.",
-      "ar": "لا يتم إرسال البلاغات في هذا الإصدار.",
-      "ru": "В этой версии обращения не отправляются.",
-      "am": "በዚህ ስሪት ሪፖርቶች አይላኩም።"
     },
     "Retake photo": {
       "fr": "Reprendre la photo",
@@ -547,12 +511,6 @@
       "ru": "Дополнительно: муниципальный API (106)",
       "am": "የላቀ: የከተማ API (106)"
     },
-    "Optional in this development version. Stored only inside the encrypted on-device profile; never logged or sent.": {
-      "fr": "Facultatif dans cette version de développement. Stocké uniquement dans le profil chiffré de l'appareil ; jamais consigné ni envoyé.",
-      "ar": "اختياري في نسخة التطوير هذه. يُحفظ فقط داخل الملف الشخصي المشفر على الجهاز؛ لا يُسجَّل ولا يُرسَل أبدًا.",
-      "ru": "Необязательно в этой версии разработки. Хранится только внутри зашифрованного профиля на устройстве; никогда не записывается в журнал и не отправляется.",
-      "am": "በዚህ የልማት ስሪት አማራጭ ነው። በመሣሪያው ላይ ባለው በተመሰጠረው መገለጫ ውስጥ ብቻ ይቀመጣል፤ በቅጂ አይመዘገብም እና አይላክም።"
-    },
     "Subscription key": {
       "fr": "Clé d'abonnement",
       "ar": "مفتاح الاشتراك",
@@ -697,6 +655,264 @@
       "ar": "يحل الاستيراد محل بلاغ غير محفوظ. لن يتم إرسال أي بلاغ.",
       "ru": "Импорт заменит несохранённый отчёт. Ничего не будет отправлено.",
       "am": "ማስመጣት ያልተቀመጠ ሪፖርት ይተካል። ምንም ሪፖርት አይላክም።"
+    },
+    "Send unavailable": {
+      "fr": "Envoi indisponible",
+      "ar": "الإرسال غير متاح",
+      "ru": "Отправка недоступна",
+      "am": "መላክ አይገኝም"
+    },
+    "Use current location": {
+      "fr": "Utiliser la position actuelle",
+      "ar": "استخدام الموقع الحالي",
+      "ru": "Использовать текущее местоположение",
+      "am": "የአሁኑን ቦታ ተጠቀም"
+    },
+    "Reading device location...": {
+      "fr": "Lecture de la position de l'appareil...",
+      "ar": "جارٍ قراءة موقع الجهاز...",
+      "ru": "Чтение местоположения устройства...",
+      "am": "የመሣሪያውን ቦታ በማንበብ ላይ..."
+    },
+    "Location permission denied. You can enter an address manually.": {
+      "fr": "Autorisation de localisation refusée. Vous pouvez saisir une adresse manuellement.",
+      "ar": "تم رفض إذن الموقع. يمكنك إدخال عنوان يدوياً.",
+      "ru": "Доступ к геолокации запрещён. Можно ввести адрес вручную.",
+      "am": "የቦታ ፈቃድ ተከልክሏል። አድራሻ በእጅ ማስገባት ይችላሉ።"
+    },
+    "Location unavailable right now. You can enter an address manually.": {
+      "fr": "Position indisponible pour le moment. Vous pouvez saisir une adresse manuellement.",
+      "ar": "الموقع غير متاح حالياً. يمكنك إدخال عنوان يدوياً.",
+      "ru": "Местоположение сейчас недоступно. Можно ввести адрес вручную.",
+      "am": "ቦታው አሁን አይገኝም። አድራሻ በእጅ ማስገባት ይችላሉ።"
+    },
+    "The photo has its own location; it will not be replaced.": {
+      "fr": "La photo a sa propre position ; elle ne sera pas remplacée.",
+      "ar": "للصورة موقعها الخاص؛ لن يُستبدل.",
+      "ru": "У фото есть собственные координаты; они не будут заменены.",
+      "am": "ፎቶው የራሱ ቦታ አለው፤ አይተካም።"
+    },
+    "Street": {
+      "fr": "Rue",
+      "ar": "الشارع",
+      "ru": "Улица",
+      "am": "መንገድ"
+    },
+    "House number": {
+      "fr": "Numéro de maison",
+      "ar": "رقم البيت",
+      "ru": "Номер дома",
+      "am": "የቤት ቁጥር"
+    },
+    "Find address": {
+      "fr": "Trouver l'adresse",
+      "ar": "ابحث عن العنوان",
+      "ru": "Найти адрес",
+      "am": "አድራሻ ፈልግ"
+    },
+    "Cross street (if no house number)": {
+      "fr": "Rue croisée (si pas de numéro)",
+      "ar": "الشارع المتقاطع (إن لم يوجد رقم بيت)",
+      "ru": "Перекрёсток (если нет номера дома)",
+      "am": "መላጊያ መንገድ (የቤት ቁጥር ከሌለ)"
+    },
+    "Find crossing": {
+      "fr": "Trouver le croisement",
+      "ar": "ابحث عن التقاطع",
+      "ru": "Найти перекрёсток",
+      "am": "መላጊያ ፈልግ"
+    },
+    "Lookup failed. Check the names and try again.": {
+      "fr": "La recherche a échoué. Vérifiez les noms et réessayez.",
+      "ar": "فشل البحث. تحقق من الأسماء وحاول مرة أخرى.",
+      "ru": "Поиск не удался. Проверьте названия и повторите.",
+      "am": "ፍለጋ አልተሳካም። ስሞቹን ያረጋግጡ እና እንደገና ይሞክሩ።"
+    },
+    "Address data is unavailable on this device.": {
+      "fr": "Les données d'adresses sont indisponibles sur cet appareil.",
+      "ar": "بيانات العناوين غير متاحة على هذا الجهاز.",
+      "ru": "Данные адресов недоступны на этом устройстве.",
+      "am": "የአድራሻ ውሂብ በዚህ መሣሪያ ላይ አይገኝም።"
+    },
+    "The address and coordinates fill only after confirmation.": {
+      "fr": "L'adresse et les coordonnées ne se remplissent qu'après confirmation.",
+      "ar": "لا يُملأ العنوان والإحداثيات إلا بعد التأكيد.",
+      "ru": "Адрес и координаты заполняются только после подтверждения.",
+      "am": "አድራሻው እና መጋጠሚያዎቹ ከማረጋገጥ በኋላ ብቻ ይሞላሉ።"
+    },
+    "The crossing is estimated from municipal data; check against the photo.": {
+      "fr": "Le croisement est estimé à partir des données municipales ; vérifiez avec la photo.",
+      "ar": "التقاطع مقدَّر من بيانات البلدية؛ تحقق منه مقابل الصورة.",
+      "ru": "Перекрёсток оценён по муниципальным данным; сверьте с фото.",
+      "am": "መላጊያው ከከተማ ውሂብ የተገመተ ነው፤ ከፎቶው ጋር ያረጋግጡ።"
+    },
+    "Confirm address": {
+      "fr": "Confirmer l'adresse",
+      "ar": "تأكيد العنوان",
+      "ru": "Подтвердить адрес",
+      "am": "አድራሻ አረጋግጥ"
+    },
+    "Review package for local export": {
+      "fr": "Vérifier le dossier pour un export local",
+      "ar": "مراجعة الحزمة للتصدير المحلي",
+      "ru": "Проверить пакет для локального экспорта",
+      "am": "ለአካባቢ ማውጣት ጥቅሉን ይገምግሙ"
+    },
+    "Review full report": {
+      "fr": "Vérifier le signalement complet",
+      "ar": "مراجعة البلاغ الكامل",
+      "ru": "Проверить полный отчёт",
+      "am": "ሙሉውን ሪፖርት ይገምግሙ"
+    },
+    "Reviewed, save locally": {
+      "fr": "Vérifié, enregistrer sur cet appareil",
+      "ar": "تمت المراجعة، احفظ على الجهاز",
+      "ru": "Проверено, сохранить на устройстве",
+      "am": "ተገምግሟል፣ በመሣሪያው ላይ አስቀምጥ"
+    },
+    "Review for local export only. No report will be sent.": {
+      "fr": "Vérification pour export local uniquement. Aucun signalement ne sera envoyé.",
+      "ar": "المراجعة للتصدير المحلي فقط. لن يتم إرسال أي بلاغ.",
+      "ru": "Проверка только для локального экспорта. Отчёт не будет отправлен.",
+      "am": "ግምገማው ለአካባቢ ማውጣት ብቻ ነው። ምንም ሪፖርት አይላክም።"
+    },
+    "Complete and review category, address, text and photo before export.": {
+      "fr": "Complétez et vérifiez la catégorie, l’adresse, le texte et la photo avant l’export.",
+      "ar": "أكمل وراجع الفئة والعنوان والنص والصورة قبل التصدير.",
+      "ru": "Перед экспортом заполните и проверьте категорию, адрес, текст и фото.",
+      "am": "ከማውጣት በፊት ምድቡን፣ አድራሻውን፣ ጽሑፉን እና ፎቶውን ያሟሉ እና ይገምግሙ።"
+    },
+    "Package saved on this device only. No report was sent.": {
+      "fr": "Dossier enregistré uniquement sur cet appareil. Aucun signalement envoyé.",
+      "ar": "تم حفظ الحزمة على هذا الجهاز فقط. لم يتم إرسال أي بلاغ.",
+      "ru": "Пакет сохранён только на этом устройстве. Отчёт не отправлен.",
+      "am": "ጥቅሉ በዚህ መሣሪያ ላይ ብቻ ተቀምጧል። ምንም ሪፖርት አልተላከም።"
+    },
+    "Details changed or export failed. Review again; no report was sent.": {
+      "fr": "Les détails ont changé ou l’export a échoué. Vérifiez à nouveau ; aucun signalement envoyé.",
+      "ar": "تغيّرت التفاصيل أو فشل التصدير. راجع مرة أخرى؛ لم يتم إرسال أي بلاغ.",
+      "ru": "Данные изменились или экспорт не удался. Проверьте ещё раз. Отчёт не отправлен.",
+      "am": "ዝርዝሮቹ ተቀይረዋል ወይም ማውጣቱ አልተሳካም። እንደገና ይገምግሙ፤ ምንም ሪፖርት አልተላከም።"
+    },
+    "Reporter identity, filing approval and duplicate protection must be checked separately in the existing workflow. Export does not mean the municipality received a report.": {
+      "fr": "L’identité du déclarant, l’autorisation d’envoi et les doublons doivent être vérifiés séparément dans le circuit existant. L’export ne signifie pas que la ville a reçu un signalement.",
+      "ar": "يجب التحقق من هوية المبلّغ والموافقة على الإرسال ومنع التكرار بشكل منفصل في المسار الحالي. التصدير لا يعني أن البلدية استلمت البلاغ.",
+      "ru": "Личность отправителя, разрешение на подачу и защиту от повторов нужно проверить отдельно в существующем процессе. Экспорт не означает получение отчёта муниципалитетом.",
+      "am": "የላኪው ማንነት፣ የማቅረብ ፈቃድ እና ድግግሞሽ መከላከል ባለው ሂደት ውስጥ በተለየ መልኩ መረጋገጥ አለባቸው። ማውጣት ማለት ማዘጋጃ ቤቱ ሪፖርቱን ተቀብሏል ማለት አይደለም።"
+    },
+    "Lookup uses regional address data from the internet or cache. It does not use device location or change the photo.": {
+      "fr": "La recherche utilise les données d'adresses régionales, depuis Internet ou le cache. Elle n'utilise pas la position de l'appareil et ne modifie pas la photo.",
+      "ar": "يستخدم البحث بيانات العناوين الإقليمية من الإنترنت أو الذاكرة المؤقتة. لا يستخدم موقع الجهاز ولا يغيّر الصورة.",
+      "ru": "Поиск использует адреса районов из интернета или кэша. Местоположение устройства не используется, фото не меняется.",
+      "am": "ፍለጋው ከበይነመረብ ወይም ከመሸጎጫ የክልል አድራሻ ውሂብን ይጠቀማል። የመሣሪያውን አካባቢ አይጠቀምም እና ፎቶውን አይቀይርም።"
+    },
+    "Share package to the filing route": {
+      "fr": "Partager le paquet vers le circuit de dépôt",
+      "ar": "مشاركة الحزمة إلى مسار التقديم",
+      "ru": "Поделиться пакетом для существующего маршрута подачи",
+      "am": "ጥቅሉን ወደ አለባበሱ የማቅረቢያ መስመር ያጋሩ"
+    },
+    "Import case receipt": {
+      "fr": "Importer la confirmation du dossier",
+      "ar": "استيراد تأكيد الملف",
+      "ru": "Импортировать подтверждение обращения",
+      "am": "የጉዳይ ደረሰኝ አስገባ"
+    },
+    "Case receipt imported into history: ": {
+      "fr": "Confirmation du dossier importée dans l'historique : ",
+      "ar": "تم استيراد تأكيد الملف إلى السجل: ",
+      "ru": "Подтверждение обращения импортировано в историю: ",
+      "am": "የጉዳይ ደረሰኝ ወደ ታሪክ ገብቷል: "
+    },
+    "Confirm a looked-up address and review the JPEG before sending.": {
+      "fr": "Confirmez une adresse trouvée et vérifiez le JPEG avant l’envoi.",
+      "ar": "أكد عنوانًا من البحث وراجع JPEG قبل الإرسال.",
+      "ru": "Подтвердите найденный адрес и проверьте JPEG перед отправкой.",
+      "am": "ከመላክዎ በፊት የተገኘውን አድራሻ ያረጋግጡ እና JPEG ይመልከቱ።"
+    },
+    "Municipal acceptance saved in history: ": {
+      "fr": "Confirmation de la municipalité enregistrée dans l’historique : ",
+      "ar": "تم حفظ تأكيد البلدية في السجل: ",
+      "ru": "Подтверждение муниципалитета сохранено в истории: ",
+      "am": "የከተማው ማረጋገጫ በታሪክ ተቀምጧል፦ "
+    },
+    "Mock acceptance saved in history: ": {
+      "fr": "Accusé de réception de test enregistré : ",
+      "ar": "تم حفظ قبول خادم الاختبار في السجل: ",
+      "ru": "Подтверждение тестового сервера сохранено: ",
+      "am": "የሙከራ አገልጋዩ ማረጋገጫ በታሪክ ተቀምጧል፦ "
+    },
+    "Send the report to the municipality": {
+      "fr": "Envoyer le signalement à la municipalité",
+      "ar": "إرسال البلاغ إلى البلدية",
+      "ru": "Отправить обращение в муниципалитет",
+      "am": "ሪፖርቱን ወደ ከተማው ላክ"
+    },
+    "Send to local mock server only": {
+      "fr": "Envoyer uniquement au serveur de test local",
+      "ar": "الإرسال إلى خادم اختبار محلي فقط",
+      "ru": "Отправить только на локальный тестовый сервер",
+      "am": "ወደ አካባቢ የሙከራ አገልጋይ ብቻ ላክ"
+    },
+    "The report goes to a local mock server, not the municipality. No automatic retry.": {
+      "fr": "Le signalement est envoyé au serveur de test local, pas à la municipalité. Aucun nouvel essai automatique.",
+      "ar": "يُرسل البلاغ إلى خادم اختبار محلي، وليس إلى البلدية. لا توجد إعادة محاولة تلقائية.",
+      "ru": "Отчёт поступит на локальный тестовый сервер, не в муниципалитет. Автоматического повтора нет.",
+      "am": "ሪፖርቱ ወደ አካባቢ የሙከራ አገልጋይ ይላካል፣ ወደ ማዘጋጃ ቤት አይደለም። ራስ-ሰር ድጋሚ ሙከራ የለም።"
+    },
+    "Case acceptance saved in history: ": {
+      "fr": "Accusé de réception enregistré : ",
+      "ar": "تم حفظ قبول البلاغ في السجل: ",
+      "ru": "Подтверждение обращения сохранено: ",
+      "am": "የጉዳዩ ማረጋገጫ በታሪክ ተቀምጧል፦ "
+    },
+    "Send through the protected workflow": {
+      "fr": "Envoyer via le circuit protégé",
+      "ar": "الإرسال عبر المسار المحمي",
+      "ru": "Отправить через защищённый процесс",
+      "am": "በተጠበቀው የስራ ሂደት ላክ"
+    },
+    "The report will be sent to the municipality with the profile details. No automatic retry.": {
+      "fr": "Le signalement sera envoyé à la municipalité avec les coordonnées du profil. Aucun nouvel essai automatique.",
+      "ar": "سيتم إرسال البلاغ إلى البلدية بتفاصيل الملف الشخصي. لا توجد إعادة محاولة تلقائية.",
+      "ru": "Обращение будет отправлено в муниципалитет с данными профиля. Автоматического повтора нет.",
+      "am": "ሪፖርቱ በመገለጫ ዝርዝሮች ወደ ከተማው ይላካል። ራስ-ሰር ድጋሚ ሙከራ የለም።"
+    },
+    "The report will enter the protected filing workflow after authority checks. No automatic retry.": {
+      "fr": "Le signalement sera transmis au circuit protégé après vérification de l’autorisation. Aucun nouvel essai automatique.",
+      "ar": "سيدخل البلاغ مسار الإرسال المحمي بعد التحقق من التفويض. لا توجد إعادة محاولة تلقائية.",
+      "ru": "Отчёт поступит в защищённый процесс после проверки разрешения. Автоматического повтора нет.",
+      "am": "ፈቃድ ከተረጋገጠ በኋላ ሪፖርቱ ወደ ተጠበቀው የማስገባት ሂደት ይገባል። ራስ-ሰር ድጋሚ ሙከራ የለም።"
+    },
+    "Unlock to send the report": {
+      "fr": "Déverrouillez pour envoyer le signalement",
+      "ar": "افتح القفل لإرسال البلاغ",
+      "ru": "Разблокируйте для отправки отчёта",
+      "am": "ሪፖርቱን ለመላክ ቁልፉን ይክፈቱ"
+    },
+    "Report review": {
+      "fr": "Vérification du signalement",
+      "ar": "مراجعة البلاغ",
+      "ru": "Проверка сообщения",
+      "am": "የሪፖርት ግምገማ"
+    },
+    "Local analysis • Sending requires review and explicit confirmation": {
+      "fr": "Analyse locale • L'envoi nécessite une vérification et une confirmation explicite",
+      "ar": "تحليل محلي • يتطلب الإرسال مراجعة وتأكيدًا صريحًا",
+      "ru": "Локальный анализ • Для отправки нужны проверка и явное подтверждение",
+      "am": "የአካባቢ ትንተና • መላክ ግምገማና ግልጽ ማረጋገጫ ይፈልጋል"
+    },
+    "Acceptance could not be verified or shown in history. The city may have received the report. Do not resend, even if history is empty. Check with the city manually.": {
+      "fr": "L'acceptation n'a pas pu être vérifiée ni affichée dans l'historique. La ville a peut-être reçu le signalement. Ne le renvoyez pas, même si l'historique est vide. Vérifiez manuellement auprès de la ville.",
+      "ar": "تعذر التحقق من القبول أو عرضه في السجل. ربما استلمت البلدية البلاغ. لا ترسله مجددًا، حتى لو كان السجل فارغًا. تحقق يدويًا مع البلدية.",
+      "ru": "Не удалось проверить принятие или показать его в истории. Город мог получить сообщение. Не отправляйте повторно, даже если история пуста. Уточните вручную в муниципалитете.",
+      "am": "መቀበሉን ማረጋገጥ ወይም በታሪክ ማሳየት አልተቻለም። ማዘጋጃ ቤቱ ሪፖርቱን ተቀብሎ ሊሆን ይችላል። ታሪኩ ባዶ ቢሆንም እንደገና አይላኩ። ከማዘጋጃ ቤቱ ጋር በቀጥታ ያረጋግጡ።"
+    },
+    "The test result could not be verified or shown in history. The city was not contacted. Do not resend, even if history is empty. Check the local test server result manually.": {
+      "fr": "Le résultat du test n'a pas pu être vérifié ni affiché dans l'historique. La ville n'a pas été contactée. Ne renvoyez pas, même si l'historique est vide. Vérifiez manuellement le résultat du serveur de test local.",
+      "ar": "تعذر التحقق من نتيجة الاختبار أو عرضها في السجل. لم يتم الاتصال بالبلدية. لا ترسل مجددًا، حتى لو كان السجل فارغًا. تحقق يدويًا من نتيجة خادم الاختبار المحلي.",
+      "ru": "Не удалось проверить результат теста или показать его в истории. Связи с городом не было. Не отправляйте повторно, даже если история пуста. Проверьте результат локального тестового сервера вручную.",
+      "am": "የሙከራውን ውጤት ማረጋገጥ ወይም በታሪክ ማሳየት አልተቻለም። ከማዘጋጃ ቤቱ ጋር ግንኙነት አልተደረገም። ታሪኩ ባዶ ቢሆንም እንደገና አይላኩ። የአካባቢውን የሙከራ አገልጋይ ውጤት በቀጥታ ያረጋግጡ።"
     }
   }
 }

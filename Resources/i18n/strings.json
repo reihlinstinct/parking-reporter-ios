@@ -1430,12 +1430,12 @@
       "fr": "Historique des signalements"
     },
     "reports.history.empty": {
-      "he": "אין דיווחים שנשלחו עדיין. שליחה חיה תופעל רק באישור נפרד, וסטטוס יגיע מדואר העירייה בלבד.",
-      "en": "No reports have been sent yet. Live sending is turned on only with a separate approval, and status comes only from the municipality's email.",
-      "ar": "لم تُرسل أي بلاغات بعد. لن يُفعَّل الإرسال المباشر إلا بموافقة منفصلة، وتأتي الحالة من بريد البلدية فقط.",
-      "ru": "Отправленных обращений пока нет. Отправка включается только по отдельному разрешению, а статус приходит только из почты муниципалитета.",
-      "am": "እስካሁን የተላኩ ሪፖርቶች የሉም። ቀጥታ መላክ የሚበራው በተለየ ፈቃድ ብቻ ነው፤ ሁኔታውም የሚመጣው ከማዘጋጃ ቤቱ ኢሜይል ብቻ ነው።",
-      "fr": "Aucun signalement n'a encore été envoyé. L'envoi réel n'est activé qu'avec une approbation distincte, et le statut ne vient que de l'e-mail de la municipalité."
+      "he": "אין כאן אישורי קבלה מאומתים. היסטוריה ריקה אינה הוכחה שהדיווח לא התקבל. אם השליחה אינה ודאית, אין לשלוח שוב; יש לבדוק מול העירייה באופן ידני.",
+      "en": "No verified receipts are shown here. Empty history does not prove a report was not received. If sending is uncertain, do not resend; check with the city manually.",
+      "fr": "Aucun reçu vérifié n'est affiché ici. Un historique vide ne prouve pas qu'un signalement n'a pas été reçu. Si l'envoi est incertain, ne le renvoyez pas ; vérifiez manuellement auprès de la ville.",
+      "ar": "لا تظهر هنا إيصالات موثقة. السجل الفارغ لا يثبت عدم استلام البلاغ. إذا كان الإرسال غير مؤكد، فلا ترسل مجددًا؛ تحقق يدويًا مع البلدية.",
+      "ru": "Здесь нет подтверждённых квитанций. Пустая история не доказывает, что сообщение не получено. Если отправка не подтверждена, не отправляйте повторно; уточните вручную в муниципалитете.",
+      "am": "እዚህ የተረጋገጡ ደረሰኞች አይታዩም። ባዶ ታሪክ ሪፖርቱ እንዳልደረሰ አያረጋግጥም። መላኩ እርግጠኛ ካልሆነ እንደገና አይላኩ፤ ከማዘጋጃ ቤቱ ጋር በቀጥታ ያረጋግጡ።"
     },
     "category.sidewalk_parking": {
       "he": "חניה על המדרכה",
@@ -1956,6 +1956,22 @@
       "ru": "Парковочная карта для инвалидов, символ инвалидной коляски",
       "am": "የአካል ጉዳተኞች ማቆሚያ ካርድ፣ የዊልቸር ምልክት",
       "fr": "Macaron de stationnement handicapé, fauteuil roulant"
+    },
+    "privacy.submission": {
+      "he": "זיהוי הטקסט נעשה במכשיר. רק לאחר בדיקה, אישור ואימות במכשיר, ה-JPEG המאושר, פרטי הדיווח ופרטי המדווח נשלחים לעירייה. פרטי הגישה ל-API משמשים לאימות מול העירייה. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.",
+      "en": "Text recognition runs on-device. Only after review, confirmation and device authentication are the approved JPEG, report and reporter details sent to the municipality. API credentials authenticate with the municipality. No analytics SDK. The profile uses a device-only Keychain key.",
+      "fr": "La reconnaissance du texte se fait sur l’appareil. Le JPEG approuvé, le signalement et les informations du signalant ne sont envoyés à la municipalité qu’après vérification, confirmation et authentification sur l’appareil. Les identifiants API servent à l’authentification auprès de la municipalité. Aucun SDK analytique. Le profil utilise une clé Keychain propre à cet appareil.",
+      "ar": "يتم التعرف على النص على الجهاز. تُرسل صورة JPEG المعتمدة وبيانات البلاغ والمُبلّغ إلى البلدية فقط بعد المراجعة والتأكيد والمصادقة على الجهاز. تُستخدم بيانات API للمصادقة لدى البلدية. لا توجد حزمة تحليلات. يُشفّر الملف الشخصي بمفتاح Keychain خاص بهذا الجهاز.",
+      "ru": "Распознавание текста выполняется на устройстве. Только после проверки, подтверждения и аутентификации на устройстве одобренный JPEG, обращение и данные заявителя отправляются в муниципалитет. Данные API используются для аутентификации в муниципалитете. Нет SDK аналитики. Профиль зашифрован ключом Keychain только для этого устройства.",
+      "am": "የጽሑፍ ማወቂያ በስልኩ ላይ ይሰራል። ከግምገማ፣ ማረጋገጫ እና በስልኩ ማንነት ማረጋገጥ በኋላ ብቻ የጸደቀው JPEG፣ ሪፖርቱ እና የሪፖርተሩ መረጃ ለከተማ አስተዳደር ይላካሉ። የAPI መግቢያ መረጃ ለከተማው ማረጋገጫ ይጠቅማል። የትንታኔ SDK የለም። ፕሮፋይሉ ለዚህ ስልክ ብቻ በሆነ የKeychain ቁልፍ ይመሰጠራል።"
+    },
+    "credentials.submission": {
+      "he": "נשמר רק בפרופיל המוצפן במכשיר. משמש לאימות מול העירייה רק בשליחה שאישרתם. לעולם לא נרשם בלוג.",
+      "en": "Stored only in the encrypted on-device profile. Used to authenticate with the municipality only for a send you confirm. Never logged.",
+      "fr": "Conservés uniquement dans le profil chiffré sur l’appareil. Utilisés pour l’authentification auprès de la municipalité uniquement pour un envoi que vous confirmez. Jamais journalisés.",
+      "ar": "تُحفظ فقط في الملف الشخصي المشفر على الجهاز. تُستخدم للمصادقة لدى البلدية فقط عند إرسال تؤكده. لا تُسجّل أبداً في السجلات.",
+      "ru": "Хранятся только в зашифрованном профиле на устройстве. Используются для аутентификации в муниципалитете только при подтверждённой вами отправке. Никогда не записываются в журналы.",
+      "am": "በስልኩ ላይ ባለው የተመሰጠረ ፕሮፋይል ብቻ ይቀመጣሉ። እርስዎ ላረጋገጡት መላክ ብቻ ከከተማ አስተዳደር ጋር ለማረጋገጥ ይጠቅማሉ። በሎግ አይመዘገቡም።"
     }
   }
 }
