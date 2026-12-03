@@ -5,8 +5,8 @@ import XCTest
 final class LiveSubmitFactoryTests: XCTestCase {
     private func profile(passport: Bool = false, key: String = "k", user: String = "u", pass: String = "p") -> ReporterProfile {
         var p = ReporterProfile()
-        p.first = "דנה"; p.last = "כהן"; p.phone = "0501234567"
-        p.identifier = "123456782"; p.email = "dana@example.com"
+        p.first = "דנה"; p.last = "כהן"; p.phone = MunicipalFixtures.intlPhone
+        p.identifier = MunicipalFixtures.nationalId; p.email = "synthetic@example.com"
         p.municipalSubscriptionKey = key; p.municipalUsername = user; p.municipalPassword = pass
         p.passportMode = passport
         return p
