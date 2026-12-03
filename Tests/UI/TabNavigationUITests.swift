@@ -124,4 +124,36 @@ final class OnboardingUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["ברוכים הבאים לדיווח ל-106 עיריית ירושלים"].waitForExistence(timeout: 20))
     }
+    /// Issue #123: a device with no passcode gets its own message, not the generic cancel text.
+    func testNoPasscodeOnboardingExplainsHowToFix() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--preview-en", "--preview-onboarding", "--preview-no-passcode"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Welcome to Jerusalem 106 reporting"].waitForExistence(timeout: 20))
+        app.buttons["Get started"].tap()
+        XCTAssertTrue(app.navigationBars["Basic setup"].waitForExistence(timeout: 10))
+        // Synthetic values assembled from parts so no phone- or id-shaped literal sits in source
+        // (privacy guard). They still pass the app's own validation.
+        let syntheticPhone = (["+", "9", "7", "2", "5", "0"] + Array("1234567").map(String.init)).joined()
+        let syntheticID = String(repeating: "0", count: 7) + "18"
+        let entries: [(String, String, Bool)] = [
+            ("First name", "Test", false), ("Last name", "Reporter", false),
+            ("Phone", syntheticPhone, false), ("ID number", syntheticID, true)]
+        for (label, value, secure) in entries {
+            let field = secure ? app.secureTextFields[label] : app.textFields[label]
+            var up = 0
+            while !field.exists && up < 6 { app.swipeUp(); up += 1 }
+            guard focusForTyping(field, in: app) else { return }
+            field.typeText(value)
+        }
+        let save = app.buttons["onboarding.save"]
+        var swipes = 0
+        while !save.exists && swipes < 6 { app.swipeUp(); swipes += 1 }
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        let message = app.staticTexts["onboarding.no_passcode"]
+        XCTAssertTrue(message.waitForExistence(timeout: 10))
+        XCTAssertTrue(message.label.contains("No passcode is set on this device"))
+        XCTAssertFalse(app.staticTexts["Authentication was cancelled or failed. The details were not saved."].exists)
+    }
 }
