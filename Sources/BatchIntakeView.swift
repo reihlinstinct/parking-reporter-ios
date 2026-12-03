@@ -96,9 +96,9 @@ struct BatchIntakeView: View {
                         } label: {
                             HStack {
                                 Image(systemName: model.selection.contains(draft.id) ? "checkmark.circle.fill" : "circle")
-                                Text(language.text("רכב \(index + 1)", "Vehicle \(index + 1)"))
+                                Text(Localizer.shared.string("batch.vehicle_n", language, ["n": String(index + 1)]))
                                 Spacer()
-                                Text(language.text("\(draft.photoIDs.count) תמונות", "\(draft.photoIDs.count) photo(s)"))
+                                Text(Localizer.shared.string("batch.photo_count", language, ["n": String(draft.photoIDs.count)]))
                                     .font(.caption).foregroundColor(.secondary)
                             }
                         }
@@ -151,8 +151,7 @@ struct BatchReviewPagerView: View {
                     get: { model.session.review(for: id) },
                     set: { model.update(id, $0) })
                 Form {
-                    Section(header: Text(language.text("רכב \(model.session.currentIndex + 1) מתוך \(model.session.pageCount)",
-                                                       "Vehicle \(model.session.currentIndex + 1) of \(model.session.pageCount)"))) {
+                    Section(header: Text(Localizer.shared.string("batch.vehicle_of", language, ["n": String(model.session.currentIndex + 1), "total": String(model.session.pageCount)]))) {
                         Picker(language.text("קטגוריה", "Category"), selection: binding.category) {
                             ForEach(ReportCategory.allCases) { Text($0.title(language)).tag($0) }
                         }
