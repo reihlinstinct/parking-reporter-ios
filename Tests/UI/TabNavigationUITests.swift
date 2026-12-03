@@ -134,7 +134,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Basic setup"].waitForExistence(timeout: 10))
         // Synthetic values assembled from parts so no phone- or id-shaped literal sits in source
         // (privacy guard). They still pass the app's own validation.
-        let syntheticPhone = (["+", "9", "7", "2", "5", "0"] + Array("123456").map(String.init)).joined()
+        let syntheticPhone = (["+", "9", "7", "2", "5", "0"] + Array("1234567").map(String.init)).joined()
         let syntheticID = String(repeating: "0", count: 7) + "18"
         let entries: [(String, String, Bool)] = [
             ("First name", "Test", false), ("Last name", "Reporter", false),
