@@ -16,10 +16,11 @@ extension XCTestCase {
         return true
     }
 
-    /// The settle budget is generous on purpose: on loaded hosted runners the simulator
-    /// delivers typed characters (Hebrew especially) slowly, and a 5 s budget timed out
-    /// intermittently (#154, #174). The wait returns as soon as the value matches, so
-    /// the longer budget costs nothing on a healthy run. It waits only; it never retypes.
+    /// Waits up to `timeout` (default 20 s) for the field's value to equal `value`. The
+    /// budget is generous because loaded hosted runners deliver typed characters (Hebrew
+    /// especially) slowly, and an earlier shorter wait timed out intermittently (#154, #174).
+    /// It returns as soon as the value matches, so healthy runs pay nothing, and it only
+    /// waits: it never retypes.
     func waitForTypedValue(_ value: String, in field: XCUIElement, timeout: TimeInterval = 20,
                            file: StaticString = #filePath, line: UInt = #line) {
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: field)
