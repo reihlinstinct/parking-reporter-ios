@@ -169,11 +169,11 @@ struct BatchIntakeView: View {
             BatchPhotoPicker { results in picking = false; model.receive(results) }
         }
         .sheet(isPresented: $sending) {
-            NavigationView { BatchSendView(language: language, controller: sendController, autoPrepare: autoOpenSend) }
+            NavigationView { BatchSendView(language: language, controller: sendController, autoPrepare: autoOpenSend) }.environment(\.layoutDirection, language.direction)
         }
         .onAppear { if autoOpenSend { sending = true } }
         .sheet(isPresented: $reviewing) {
-            NavigationView { BatchReviewPagerView(language: language, model: model) }
+            NavigationView { BatchReviewPagerView(language: language, model: model) }.environment(\.layoutDirection, language.direction)
         }
     }
 }
