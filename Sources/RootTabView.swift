@@ -307,6 +307,9 @@ struct SettingsView: View {
                     }
                     Text(language.text("אין שליחת דיווחים בגרסה זו.", "Reports are not submitted in this version."))
                         .font(.footnote).foregroundColor(.secondary)
+                    Text(language.text("נתוני כתובות: © תורמי OpenStreetMap (ODbL) ו-data.gov.il.", "Address data: © OpenStreetMap contributors (ODbL) and data.gov.il."))
+                        .font(.footnote).foregroundColor(.secondary)
+                        .accessibilityIdentifier("settings-licenses-address-data")
                 }
             }.navigationTitle(language.text("הגדרות", "Settings"))
         }.navigationViewStyle(.stack)
