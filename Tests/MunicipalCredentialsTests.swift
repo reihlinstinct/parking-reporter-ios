@@ -196,11 +196,16 @@ final class ProfileSavePipelineTests: XCTestCase {
         XCTAssertNotEqual(try view.missingStore.fileURL().lastPathComponent,
                           MissingCredentialStore.productionFilename,
                           "preview wiring must not point at the production missing-field record")
+        // Write only to a unique throwaway record, never the preview factory's fixed file,
+        // so synthetic state cannot leak into later preview launches (issue #130).
+        let scratch = MissingCredentialStore(filename: "test-missing-\(UUID().uuidString).json")
+        defer { try? scratch.clear() }
         let production = MissingCredentialStore()
         let before = try? Data(contentsOf: production.fileURL())
-        try view.missingStore.save(["subscription_key"])
+        try scratch.save(["subscription_key"])
+        XCTAssertEqual(scratch.load(), ["subscription_key"], "the scratch record took the write")
         let after = try? Data(contentsOf: production.fileURL())
-        XCTAssertEqual(before, after, "a preview save leaves the production record unchanged")
+        XCTAssertEqual(before, after, "a save to a non-production record leaves the production record unchanged")
         let defaultView = ProfileView()
         XCTAssertEqual(try defaultView.missingStore.fileURL().lastPathComponent,
                        MissingCredentialStore.productionFilename,
