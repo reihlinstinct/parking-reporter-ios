@@ -192,20 +192,23 @@ final class ProfileSavePipelineTests: XCTestCase {
         // The --preview-profile wiring uses always-success auth, so its writes must
         // stay isolated from production state; the profile store is isolated and the
         // missing-field record must be too (issue #92 review).
-        let view = ProfileView.preview(language: .english)
-        XCTAssertNotEqual(try view.missingStore.fileURL().lastPathComponent,
+        XCTAssertNotEqual(try ProfileView.preview(language: .english).missingStore.fileURL().lastPathComponent,
                           MissingCredentialStore.productionFilename,
                           "preview wiring must not point at the production missing-field record")
-        // Write only to a unique throwaway record, never the preview factory's fixed file,
-        // so synthetic state cannot leak into later preview launches (issue #130).
-        let scratch = MissingCredentialStore(filename: "test-missing-\(UUID().uuidString).json")
-        defer { try? scratch.clear() }
+        // Save through the preview view's own configured store, but into a unique throwaway
+        // file, so synthetic state cannot leak into later preview launches (issue #130) and a
+        // regression pointing the preview store at the production record would still be caught.
+        let scratchName = "test-missing-\(UUID().uuidString).json"
+        let view = ProfileView.preview(language: .english, missingFilename: scratchName)
+        XCTAssertEqual(try view.missingStore.fileURL().lastPathComponent, scratchName,
+                       "the preview view uses the store it was configured with")
+        defer { try? view.missingStore.clear() }
         let production = MissingCredentialStore()
         let before = try? Data(contentsOf: production.fileURL())
-        try scratch.save(["subscription_key"])
-        XCTAssertEqual(scratch.load(), ["subscription_key"], "the scratch record took the write")
+        try view.missingStore.save(["subscription_key"])
+        XCTAssertEqual(view.missingStore.load(), ["subscription_key"], "the preview store took the write")
         let after = try? Data(contentsOf: production.fileURL())
-        XCTAssertEqual(before, after, "a save to a non-production record leaves the production record unchanged")
+        XCTAssertEqual(before, after, "a preview save leaves the production record unchanged")
         let defaultView = ProfileView()
         XCTAssertEqual(try defaultView.missingStore.fileURL().lastPathComponent,
                        MissingCredentialStore.productionFilename,
