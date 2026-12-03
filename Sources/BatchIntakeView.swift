@@ -9,6 +9,7 @@ final class BatchIntakeModel: ObservableObject {
     @Published private(set) var session = BatchReviewSession(assembly: BatchAssembly())
     @Published var selection: Set<UUID> = []
     @Published private(set) var failedImports = 0
+    @Published private(set) var mergeFailed = false
     private(set) var stored: [UUID: StoredPhotoEvidence] = [:]
 
     init() {}
@@ -45,8 +46,15 @@ final class BatchIntakeModel: ObservableObject {
     /// The explicit merge gesture over the selected drafts.
     func mergeSelected() {
         guard canMerge else { return }
-        _ = try? assembly.merge(Array(selection))
-        selection = []
+        do {
+            _ = try assembly.merge(Array(selection))
+            selection = []
+            mergeFailed = false
+        } catch {
+            // A stale selection (a draft removed meanwhile) is refused by the
+            // assembly. Keep the selection, surface it, never half-merge.
+            mergeFailed = true
+        }
         session.sync(assembly: assembly)
     }
 
@@ -108,6 +116,10 @@ struct BatchIntakeView: View {
                     Button(language.text("בדיקת הרכבים", "Review vehicles")) { reviewing = true }
                         .accessibilityIdentifier("batch-review")
                 }
+            }
+            if model.mergeFailed {
+                Text(language.text("האיחוד נכשל. בחרו שוב.", "Merge failed. Select again."))
+                    .font(.caption).foregroundColor(.orange)
             }
             if model.failedImports > 0 {
                 Text(language.text("חלק מהתמונות לא יובאו.", "Some photos could not be imported."))
