@@ -184,7 +184,7 @@ struct ContentView: View {
             evidenceCleanupWarning
             if !status.isEmpty { Text(status).font(.footnote).foregroundColor(.secondary) }
             Spacer()
-            Text(language.text("ניתוח מקומי בלבד • אין שליחה בגרסת הפיתוח", "Local analysis only • No submission in this preview")).font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)
+            Text(language.text("ניתוח מקומי בלבד • אין שליחה בגרסת הפיתוח", "Local analysis only • No submission in this development version")).font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)
         }.padding(24).background(Color(.systemGroupedBackground))
     }
     private var reviewPage: some View {
@@ -269,7 +269,7 @@ struct ContentView: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 6) {
                     Button {} label: { Label(language.text("שלח", "Send"), systemImage: "paperplane.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 48) }.foregroundColor(.white).background(Color.gray).cornerRadius(14).disabled(true)
-                    Text(language.text("אין שליחת דיווח בגרסה זו", "No report submission in this version")).font(.caption.weight(.medium)).foregroundColor(accent)
+                    Text(language.text("אין שליחת דיווח בגרסת הפיתוח", "No report submission in this development version")).font(.caption.weight(.medium)).foregroundColor(accent)
                     if !missingCredentials.isEmpty {
                         Text(language.text("שליחה לא זמינה: חסרים פרטי גישה ל-API עירוני: ", "Send unavailable: missing municipal API credential(s): ") + missingCredentials.joined(separator: ", "))
                             .font(.caption).foregroundColor(.secondary)

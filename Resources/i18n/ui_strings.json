@@ -37,6 +37,24 @@
       "ru": "Отмена",
       "am": "ሰርዝ"
     },
+    "Local analysis only • No submission in this development version": {
+      "fr": "Analyse locale uniquement • Aucun envoi dans cette version de développement",
+      "ar": "تحليل محلي فقط • لا إرسال في إصدار التطوير هذا",
+      "ru": "Только локальный анализ • Отправка недоступна в этой версии для разработки",
+      "am": "የአካባቢ ትንታኔ ብቻ • በዚህ የልማት ስሪት መላክ የለም"
+    },
+    "No report submission in this development version": {
+      "fr": "Aucun envoi de signalement dans cette version de développement",
+      "ar": "لا يوجد إرسال للبلاغات في إصدار التطوير هذا",
+      "ru": "В этой версии для разработки отправка обращений недоступна",
+      "am": "በዚህ የልማት ስሪት ሪፖርት መላክ የለም"
+    },
+    "Reports are not submitted in this development version.": {
+      "fr": "Les signalements ne sont pas envoyés dans cette version de développement.",
+      "ar": "لا يتم إرسال البلاغات في إصدار التطوير هذا.",
+      "ru": "В этой версии для разработки обращения не отправляются.",
+      "am": "ሪፖርቶች በዚህ የልማት ስሪት አይላኩም።"
+    },
     "Category": {
       "fr": "Catégorie",
       "ar": "الفئة",
@@ -199,12 +217,6 @@
       "ru": "Фамилия",
       "am": "የአባት ስም"
     },
-    "Local analysis only • No submission in this preview": {
-      "fr": "Analyse locale uniquement • Aucun envoi dans cet aperçu",
-      "ar": "تحليل محلي فقط • لا إرسال في هذه المعاينة",
-      "ru": "Только локальный анализ • В этой версии нет отправки",
-      "am": "የአካባቢ ትንተና ብቻ • በዚህ ቅድመ እይታ መላክ የለም"
-    },
     "Location": {
       "fr": "Lieu",
       "ar": "الموقع",
@@ -240,12 +252,6 @@
       "ar": "لم يتم العثور على لوحة. أدخلها يدوياً.",
       "ru": "Номер не найден. Введите вручную.",
       "am": "ታርጋ አልተገኘም። በእጅ ያስገቡ።"
-    },
-    "No report submission in this version": {
-      "fr": "Aucun envoi de signalement dans cette version",
-      "ar": "لا يوجد إرسال للبلاغات في هذا الإصدار",
-      "ru": "В этой версии отправка обращений отключена",
-      "am": "በዚህ ስሪት ሪፖርት መላክ የለም"
     },
     "Not identified yet": {
       "fr": "Pas encore identifié",
@@ -354,12 +360,6 @@
       "ar": "تفاصيل المبلّغ",
       "ru": "Данные заявителя",
       "am": "የሪፖርተር ዝርዝሮች"
-    },
-    "Reports are not submitted in this version.": {
-      "fr": "Les signalements ne sont pas envoyés dans cette version.",
-      "ar": "لا يتم إرسال البلاغات في هذا الإصدار.",
-      "ru": "В этой версии обращения не отправляются.",
-      "am": "በዚህ ስሪት ሪፖርቶች አይላኩም።"
     },
     "Retake photo": {
       "fr": "Reprendre la photo",

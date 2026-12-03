@@ -302,7 +302,7 @@ struct SettingsView: View {
                     NavigationLink(destination: PrivacyView(language: language)) {
                         Label(language.text("פרטיות", "Privacy"), systemImage: "lock.shield")
                     }
-                    Text(language.text("אין שליחת דיווחים בגרסה זו.", "Reports are not submitted in this version."))
+                    Text(language.text("אין שליחת דיווחים בגרסת הפיתוח.", "Reports are not submitted in this development version."))
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }.navigationTitle(language.text("הגדרות", "Settings"))
