@@ -278,5 +278,34 @@ class UnknownStatusTest(unittest.TestCase):
         self.assertFalse(self._run_with(1, 'absent'))
 
 
+class CurrentSetTest(unittest.TestCase):
+    def test_real_macos_shape_path_current_set_bare_key(self):
+        prefs = {'CurrentSet': '/Sets/ABC', 'Sets': {'ABC': {'Network': {}}},
+                 'NetworkServices': {'ETH': {}}}
+        l2tp_macos.add_service(prefs, 'U1', '203.0.113.9', 'user1')
+        self.assertIn('U1', prefs['Sets']['ABC']['Network']['Service'])
+        l2tp_macos.remove_service(prefs, 'U1')
+        self.assertNotIn('U1', prefs['Sets']['ABC']['Network']['Service'])
+        self.assertNotIn('U1', prefs['NetworkServices'])
+
+    def test_missing_current_set_creates_one_linking_existing_services(self):
+        prefs = {'NetworkServices': {'ETH': {}}}
+        l2tp_macos.add_service(prefs, 'U1', '203.0.113.9', 'user1')
+        key = l2tp_macos.CREATED_SET_PREFIX + 'U1'
+        self.assertEqual(prefs['CurrentSet'], '/Sets/' + key)
+        network = prefs['Sets'][key]['Network']
+        self.assertIn('ETH', network['Service'])
+        self.assertEqual(network['Global']['IPv4']['ServiceOrder'][0], 'U1')
+        l2tp_macos.remove_service(prefs, 'U1')
+        self.assertNotIn(key, prefs['Sets'])
+        self.assertNotIn('CurrentSet', prefs)
+
+    def test_distinct_fixed_classes_without_content(self):
+        err = l2tp_macos.TunnelError('invalid credential characters')
+        self.assertEqual(l2tp_macos.safe_failure(err), 'invalid_credential_characters')
+        self.assertEqual(l2tp_macos.safe_failure(l2tp_macos.TunnelError('anything else')),
+                         'stage_validation_failed')
+
+
 if __name__ == '__main__':
     unittest.main()
