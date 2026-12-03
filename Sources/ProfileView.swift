@@ -126,7 +126,7 @@ struct ProfileView: View {
             }
             if !status.isEmpty { Section { Text(status) } }
             Section(header: Text(language.text("רישיונות", "Licenses"))) {
-                Text(language.text("נתוני כתובות: © תורמי OpenStreetMap (ODbL) ו-data.gov.il.", "Address data: © OpenStreetMap contributors (ODbL) and data.gov.il."))
+                Text(language.text("נתוני כתובות: © תורמי OpenStreetMap (ODbL) ו-data.gov.il\u{200F}.", "Address data: © OpenStreetMap contributors (ODbL) and data.gov.il."))
                     .font(.footnote).foregroundColor(.secondary)
                     .accessibilityIdentifier("licenses-address-data")
             }
