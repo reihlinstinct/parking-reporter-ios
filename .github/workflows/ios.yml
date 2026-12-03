@@ -18,6 +18,7 @@ jobs:
       - run: python3 scripts/check_ios_strings.py
       - run: python3 scripts/check_device_docs.py
       - run: python3 -m unittest discover -s scripts -p "test_check_device_docs.py"
+      - run: python3 -m unittest discover -s scripts -p "test_collect_parity_evidence.py"
       - run: cd tools && python3 -m unittest test_l2tp_macos -v
       - run: brew install xcodegen
       - run: xcodegen generate

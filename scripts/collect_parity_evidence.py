@@ -56,22 +56,35 @@ def ci_refs() -> dict:
     """Git provenance, labelled: a pull_request run checks out the synthetic
     merge commit by default, so the workspace SHA can differ from the PR
     head under review. Record head/base from the event payload alongside
-    the workspace SHA; never let one masquerade as the other."""
+    the workspace SHA; never let one masquerade as the other.
+
+    Fail closed: on a pull_request run, a missing or malformed event payload
+    or missing head/base SHAs aborts instead of writing workspace-only
+    provenance that looks like PR evidence (issue #124). Other events
+    (workflow_dispatch, push) have no PR and record the workspace SHA only."""
     refs: dict[str, str] = {"workspace_sha": sh(["git", "rev-parse", "HEAD"])}
+    is_pr = os.environ.get("GITHUB_EVENT_NAME") == "pull_request"
     event_path = os.environ.get("GITHUB_EVENT_PATH")
+    event = None
     if event_path:
         try:
             event = json.loads(Path(event_path).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             event = None
-        pr = event.get("pull_request") if isinstance(event, dict) else None
-        if isinstance(pr, dict):
-            head = (pr.get("head") or {}).get("sha")
-            base = (pr.get("base") or {}).get("sha")
-            if isinstance(head, str) and head:
-                refs["pull_request_head_sha"] = head
-            if isinstance(base, str) and base:
-                refs["pull_request_base_sha"] = base
+    pr = event.get("pull_request") if isinstance(event, dict) else None
+    if isinstance(pr, dict):
+        head = (pr.get("head") or {}).get("sha") if isinstance(pr.get("head"), dict) else None
+        base = (pr.get("base") or {}).get("sha") if isinstance(pr.get("base"), dict) else None
+        if isinstance(head, str) and head:
+            refs["pull_request_head_sha"] = head
+        if isinstance(base, str) and base:
+            refs["pull_request_base_sha"] = base
+    if is_pr:
+        missing = [k for k in ("pull_request_head_sha", "pull_request_base_sha") if k not in refs]
+        if missing:
+            raise SystemExit(
+                f"pull_request run without usable event provenance (missing {missing}); "
+                "refusing to write workspace-only evidence")
     return refs
 
 
