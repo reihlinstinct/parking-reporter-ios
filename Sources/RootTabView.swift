@@ -19,7 +19,9 @@ struct RootTabView: View {
          authentication: DeviceAuthenticating = LocalDeviceAuthentication()) {
         self.arguments = arguments
         _tab = State(initialValue: arguments.contains("--preview-history") ? 1 : arguments.contains("--preview-settings") ? 2 : arguments.contains("--preview-batch") ? 3 : 0)
-        _authGate = StateObject(wrappedValue: AuthenticationGate(provider: authentication))
+        let provider: DeviceAuthenticating = arguments.contains("--preview-no-passcode")
+            ? PreviewNoPasscodeAuthentication() : authentication
+        _authGate = StateObject(wrappedValue: AuthenticationGate(provider: provider))
     }
     var body: some View {
         Group {

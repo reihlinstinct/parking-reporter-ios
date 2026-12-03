@@ -55,6 +55,15 @@ struct PreviewDeviceAuthentication: DeviceAuthenticating {
     }
 }
 
+/// `--preview-no-passcode` launches only: behaves like a device with no passcode, so the
+/// first-run message for that case can be exercised in the simulator.
+struct PreviewNoPasscodeAuthentication: DeviceAuthenticating {
+    var canAuthenticate: Bool { false }
+    func authenticate(reason: String, completion: @escaping (DeviceAuthOutcome) -> Void) {
+        completion(.unavailable)
+    }
+}
+
 /// Actions worth a fresh device-authentication prompt. Language selection and
 /// ordinary navigation are never treated as authentication.
 enum ProtectedAction: String, CaseIterable {
