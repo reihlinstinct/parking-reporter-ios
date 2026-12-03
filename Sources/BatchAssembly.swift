@@ -71,7 +71,8 @@ struct BatchAssembly {
         let selected = drafts.filter { ids.contains($0.id) }
         guard selected.count == ids.count, Set(ids).count == ids.count else { throw AssemblyFailure.unknownDraft }
         let merged = DraftVehicle(photoIDs: selected.flatMap { $0.photoIDs })
-        let position = drafts.firstIndex { ids.contains($0.id) } ?? drafts.count
+        // selected is non-empty and a subset of drafts, so this always exists.
+        guard let position = drafts.firstIndex(where: { ids.contains($0.id) }) else { throw AssemblyFailure.unknownDraft }
         drafts.removeAll { ids.contains($0.id) }
         drafts.insert(merged, at: position)
         return merged

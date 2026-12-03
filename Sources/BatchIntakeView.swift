@@ -105,8 +105,12 @@ struct BatchIntakeView: View {
                         .accessibilityIdentifier("batch-vehicle-\(index)")
                     }
                     .onDelete { offsets in
-                        let ids = offsets.map { model.assembly.drafts[$0].id }
-                        ids.forEach { model.remove($0) }
+                        // Resolve ids from the current drafts first (offsets are positions in
+                        // this same array), then remove by id; out-of-range offsets are ignored.
+                        let current = model.assembly.drafts
+                        offsets.filter { current.indices.contains($0) }
+                            .map { current[$0].id }
+                            .forEach { model.remove($0) }
                     }
                 }
                 Section {
