@@ -697,6 +697,90 @@
       "ar": "يحل الاستيراد محل بلاغ غير محفوظ. لن يتم إرسال أي بلاغ.",
       "ru": "Импорт заменит несохранённый отчёт. Ничего не будет отправлено.",
       "am": "ማስመጣት ያልተቀመጠ ሪፖርት ይተካል። ምንም ሪፖርት አይላክም።"
+    },
+    "Choose photos": {
+      "fr": "Choisir des photos",
+      "ar": "اختيار الصور",
+      "ru": "Выбрать фото",
+      "am": "ፎቶዎችን ምረጥ"
+    },
+    "Description": {
+      "fr": "Description",
+      "ar": "الوصف",
+      "ru": "Описание",
+      "am": "መግለጫ"
+    },
+    "Merge failed. Select again.": {
+      "fr": "La fusion a échoué. Sélectionnez à nouveau.",
+      "ar": "فشل الدمج. حدد مرة أخرى.",
+      "ru": "Не удалось объединить. Выберите снова.",
+      "am": "ማዋሃድ አልተሳካም። እንደገና ምረጥ።"
+    },
+    "Merge into one vehicle": {
+      "fr": "Fusionner en un seul véhicule",
+      "ar": "دمج في مركبة واحدة",
+      "ru": "Объединить в один автомобиль",
+      "am": "ወደ አንድ ተሽከርካሪ አዋህድ"
+    },
+    "Needs details": {
+      "fr": "Détails manquants",
+      "ar": "تفاصيل ناقصة",
+      "ru": "Не хватает данных",
+      "am": "ዝርዝር ይጎድላል"
+    },
+    "Next": {
+      "fr": "Suivant",
+      "ar": "التالي",
+      "ru": "Далее",
+      "am": "ቀጣይ"
+    },
+    "No vehicles to review.": {
+      "fr": "Aucun véhicule à vérifier.",
+      "ar": "لا توجد مركبات للمراجعة.",
+      "ru": "Нет автомобилей для проверки.",
+      "am": "የሚገመገም ተሽከርካሪ የለም።"
+    },
+    "Previous": {
+      "fr": "Précédent",
+      "ar": "السابق",
+      "ru": "Назад",
+      "am": "ቀዳሚ"
+    },
+    "Ready": {
+      "fr": "Prêt",
+      "ar": "جاهز",
+      "ru": "Готово",
+      "am": "ዝግጁ"
+    },
+    "Review vehicles": {
+      "fr": "Vérifier les véhicules",
+      "ar": "مراجعة المركبات",
+      "ru": "Проверить автомобили",
+      "am": "ተሽከርካሪዎችን ገምግም"
+    },
+    "Several": {
+      "fr": "Plusieurs",
+      "ar": "عدة",
+      "ru": "Несколько",
+      "am": "በርካታ"
+    },
+    "Several vehicles": {
+      "fr": "Plusieurs véhicules",
+      "ar": "عدة مركبات",
+      "ru": "Несколько автомобилей",
+      "am": "በርካታ ተሽከርካሪዎች"
+    },
+    "Some photos could not be imported.": {
+      "fr": "Certaines photos n'ont pas pu être importées.",
+      "ar": "تعذر استيراد بعض الصور.",
+      "ru": "Некоторые фото не удалось импортировать.",
+      "am": "አንዳንድ ፎቶዎች ማስገባት አልተቻለም።"
+    },
+    "Vehicles": {
+      "fr": "Véhicules",
+      "ar": "المركبات",
+      "ru": "Автомобили",
+      "am": "ተሽከርካሪዎች"
     }
   }
 }

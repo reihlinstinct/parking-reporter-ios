@@ -1956,6 +1956,30 @@
       "ru": "Парковочная карта для инвалидов, символ инвалидной коляски",
       "am": "የአካል ጉዳተኞች ማቆሚያ ካርድ፣ የዊልቸር ምልክት",
       "fr": "Macaron de stationnement handicapé, fauteuil roulant"
+    },
+    "batch.vehicle_n": {
+      "he": "רכב {n}",
+      "en": "Vehicle {n}",
+      "fr": "Véhicule {n}",
+      "ar": "مركبة {n}",
+      "ru": "Автомобиль {n}",
+      "am": "ተሽከርካሪ {n}"
+    },
+    "batch.vehicle_of": {
+      "he": "רכב {n} מתוך {total}",
+      "en": "Vehicle {n} of {total}",
+      "fr": "Véhicule {n} sur {total}",
+      "ar": "المركبة {n} من {total}",
+      "ru": "Автомобиль {n} из {total}",
+      "am": "ተሽከርካሪ {n} ከ{total}"
+    },
+    "batch.photo_count": {
+      "he": "{n} תמונות",
+      "en": "{n} photo(s)",
+      "fr": "{n} photo(s)",
+      "ar": "{n} صورة",
+      "ru": "Фото: {n}",
+      "am": "{n} ፎቶ"
     }
   }
 }
