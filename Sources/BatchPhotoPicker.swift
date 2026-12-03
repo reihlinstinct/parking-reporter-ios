@@ -9,7 +9,10 @@ import UniformTypeIdentifiers
 /// reported as its own failure and never blocks the others.
 struct BatchPhotoPicker: UIViewControllerRepresentable {
     let receive: ([PhotoImportResult]) -> Void
-    func makeCoordinator() -> Coordinator { Coordinator(receive) }
+    /// One store for the whole pick, shared by the concurrent import closures.
+    /// It is an immutable value; each import writes its own O_EXCL UUID file.
+    var store = PhotoEvidenceStore()
+    func makeCoordinator() -> Coordinator { Coordinator(receive, store: store) }
     func makeUIViewController(context: Context) -> PHPickerViewController {
         var config = PHPickerConfiguration()
         config.filter = .images
@@ -24,7 +27,10 @@ struct BatchPhotoPicker: UIViewControllerRepresentable {
 
     final class Coordinator: NSObject, PHPickerViewControllerDelegate {
         let receive: ([PhotoImportResult]) -> Void
-        init(_ receive: @escaping ([PhotoImportResult]) -> Void) { self.receive = receive }
+        let store: PhotoEvidenceStore
+        init(_ receive: @escaping ([PhotoImportResult]) -> Void, store: PhotoEvidenceStore) {
+            self.receive = receive; self.store = store
+        }
         func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
             guard !results.isEmpty else { DispatchQueue.main.async { self.receive([]) }; return }
             var collected = [PhotoImportResult?](repeating: nil, count: results.count)
@@ -35,7 +41,7 @@ struct BatchPhotoPicker: UIViewControllerRepresentable {
                 result.itemProvider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, error in
                     let outcome: PhotoImportResult
                     if let url = url {
-                        do { outcome = .success(try PhotoEvidenceStore().importFile(url)) }
+                        do { outcome = .success(try self.store.importFile(url)) }
                         catch { outcome = .failure(error) }
                     } else {
                         outcome = .failure(error ?? BatchPickerFailure.unavailable)
