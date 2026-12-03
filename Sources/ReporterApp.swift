@@ -248,6 +248,29 @@ struct ContentView: View {
                             Text(String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), coordinates.latitude, coordinates.longitude)).font(.caption.monospaced()).environment(\.layoutDirection, .leftToRight)
                         }
                     }
+                    let hints = CategorySuggestions.visible(
+                        CategorySuggestions.safely(StubCategorySuggester(), SuggestionInput(topics: catalog?.subjects ?? [], recentCodes: recents.recents())),
+                        topics: catalog?.subjects ?? [], selectedCode: draft.municipalSubjectCode)
+                    if !hints.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(language.text("הצעות", "Suggestions")).font(.caption).foregroundColor(.secondary)
+                            ForEach(hints, id: \.code) { hint in
+                                Button { chooseHint(hint) } label: {
+                                    HStack {
+                                        Text(hintName(hint))
+                                            .font(.subheadline.weight(.medium))
+                                        Spacer()
+                                        if let percent = CategorySuggestions.percent(hint) {
+                                            Text("\(percent)%").font(.caption).foregroundColor(.secondary)
+                                        }
+                                    }.frame(minHeight: 44)
+                                }
+                                .accessibilityIdentifier("suggestion-\(hint.code)")
+                            }
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(Color(.secondarySystemGroupedBackground)).cornerRadius(14)
+                    }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(language.text("נוסח הדיווח", "Report text")).font(.caption).foregroundColor(.secondary)
                         TextEditor(text: Binding(get: { draft.description }, set: { draft.applyUserEdit($0); userEditedDescription = true }))
@@ -307,6 +330,24 @@ struct ContentView: View {
         }
         templateState = result.state
         templateNeedsReview = result.needsReview != nil
+    }
+    private func hintName(_ hint: CategorySuggestion) -> String {
+        catalog?.byCode(hint.code).map { $0.name }.first ?? hint.code
+    }
+    // A hint tap is an explicit user choice through the same typed transition as the picker.
+    private func chooseHint(_ hint: CategorySuggestion) {
+        guard let catalog = catalog else { return }
+        let requires = (try? MunicipalPlatePolicy.required(code: hint.code, topics: catalog.subjects)) ?? false
+        category = .unknown
+        draft.selectSubject(code: hint.code, requiresPlate: requires, screenPlate: plate)
+        let rows = CategoryPickerModel.rows(for: catalog.subjects)
+        subjectLabel = rows[hint.code]?.displayName ?? hintName(hint)
+        subjectPath = rows[hint.code]?.displayPath ?? ""
+        recents.record(hint.code)
+        if !requires { plate = ""; editing = false }
+        else { editing = plate.isEmpty || recognition.needsCorrection }
+        if !userEditedDescription { draft.clearUntouchedDescription() }
+        reapplyTemplate()
     }
     private var categoryValue: String {
         if draft.subjectCode != nil { return subjectLabel.isEmpty ? (draft.subjectCode ?? "") : subjectLabel }
