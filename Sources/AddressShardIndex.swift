@@ -40,7 +40,7 @@ struct AddressShardIndex {
     init(bytes: Data, expectedSHA256: String = AddressShardIndex.pinnedIndexSHA256) throws {
         guard Self.sha256Hex(bytes) == expectedSHA256 else { throw Failure.indexMismatch }
         guard let text = String(data: bytes, encoding: .utf8),
-              let root = try? PyValue.loads(text),
+              let root = try? PythonJson.loads(text),
               root.value("version") == .int(1),
               case .array(let streets)? = root.value("streets"), streets.count <= 10_000,
               case .array(let regions)? = root.value("regions"), !regions.isEmpty, regions.count <= 1024
@@ -104,7 +104,7 @@ struct AddressShardIndex {
         guard let shard = shards.first(where: { $0.id == regionID }),
               bytes.count <= Self.maxRegionBytes,
               Self.sha256Hex(bytes) == shard.sha256 else { throw Failure.regionMismatch }
-        guard let text = String(data: bytes, encoding: .utf8), let root = try? PyValue.loads(text),
+        guard let text = String(data: bytes, encoding: .utf8), let root = try? PythonJson.loads(text),
               case .array(let rows)? = root.value("addresses") else { throw Failure.malformed }
         return rows
     }
