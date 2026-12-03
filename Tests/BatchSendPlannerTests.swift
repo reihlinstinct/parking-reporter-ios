@@ -19,7 +19,7 @@ final class BatchSendPlannerTests: XCTestCase {
     private let bytes: (DraftVehicle) -> (jpeg: [UInt8], sha256: String)? = { _ in ([1, 2], "abc") }
 
     func testPlanKeepsOrderAndBatchJournalNames() throws {
-        var (a, s) = try setup(2)
+        let (a, s0) = try setup(2); var s = s0
         for d in a.drafts { s.update(d.id, ready()) }
         let plan = try BatchSendPlanner.plan(assembly: a, session: s, batchID: batch, photoBytes: bytes)
         XCTAssertEqual(plan.map { $0.journalName }, [BatchNaming.stableId(batchID: batch, vehicleIndex: 0),
@@ -29,7 +29,7 @@ final class BatchSendPlannerTests: XCTestCase {
     }
 
     func testMissingAddressRefusesWholePlan() throws {
-        var (a, s) = try setup(2)
+        let (a, s0) = try setup(2); var s = s0
         s.update(a.drafts[0].id, ready())
         var second = ready(); second.house = "  "
         s.update(a.drafts[1].id, second)
@@ -39,7 +39,7 @@ final class BatchSendPlannerTests: XCTestCase {
     }
 
     func testMissingPhotoRefuses() throws {
-        var (a, s) = try setup(1)
+        let (a, s0) = try setup(1); var s = s0
         s.update(a.drafts[0].id, ready())
         XCTAssertThrowsError(try BatchSendPlanner.plan(assembly: a, session: s, batchID: batch, photoBytes: { _ in nil })) {
             XCTAssertEqual($0 as? BatchSendPlanner.Failure, .photoUnavailable(index: 0))
