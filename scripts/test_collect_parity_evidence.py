@@ -62,6 +62,20 @@ class CiRefsTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             run_refs("pull_request", pr_event(base=None))
 
+    def test_pull_request_malformed_non_empty_values_fail_closed(self):
+        for bad in ("abc123", "a" * 39, "a" * 41, "A" * 40, "g" * 40, " " + "a" * 39,
+                    "a" * 40 + "\n", "not-a-sha"):
+            with self.subTest(head=bad):
+                with self.assertRaises(SystemExit):
+                    run_refs("pull_request", pr_event(head=bad))
+            with self.subTest(base=bad):
+                with self.assertRaises(SystemExit):
+                    run_refs("pull_request", pr_event(base=bad))
+
+    def test_pull_request_accepts_sha256_length_ids(self):
+        refs = run_refs("pull_request", pr_event(head="c" * 64, base="d" * 64))
+        self.assertEqual(refs["pull_request_head_sha"], "c" * 64)
+
     def test_pull_request_wrong_types_fail_closed(self):
         with self.assertRaises(SystemExit):
             run_refs("pull_request",
