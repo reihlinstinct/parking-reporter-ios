@@ -781,6 +781,84 @@
       "ar": "المركبات",
       "ru": "Автомобили",
       "am": "ተሽከርካሪዎች"
+    },
+    "Street": {
+      "fr": "Rue",
+      "ar": "الشارع",
+      "ru": "Улица",
+      "am": "መንገድ"
+    },
+    "House number": {
+      "fr": "Numéro de maison",
+      "ar": "رقم المنزل",
+      "ru": "Номер дома",
+      "am": "የቤት ቁጥር"
+    },
+    "Send reports": {
+      "fr": "Envoyer les signalements",
+      "ar": "إرسال البلاغات",
+      "ru": "Отправить сообщения",
+      "am": "ሪፖርቶችን ላክ"
+    },
+    "Prepare reports to send": {
+      "fr": "Préparer les signalements à envoyer",
+      "ar": "تجهيز البلاغات للإرسال",
+      "ru": "Подготовить сообщения к отправке",
+      "am": "ለመላክ ሪፖርቶችን አዘጋጅ"
+    },
+    "Confirm and send": {
+      "fr": "Confirmer et envoyer",
+      "ar": "تأكيد وإرسال",
+      "ru": "Подтвердить и отправить",
+      "am": "አረጋግጥና ላክ"
+    },
+    "Sent": {
+      "fr": "Envoyé",
+      "ar": "تم الإرسال",
+      "ru": "Отправлено",
+      "am": "ተልኳል"
+    },
+    "Held: not sent, check before trying again": {
+      "fr": "En attente : non envoyé, vérifier avant de réessayer",
+      "ar": "موقوف: لم يُرسل، تحقق قبل المحاولة مرة أخرى",
+      "ru": "Остановлено: не отправлено, проверьте перед повторной попыткой",
+      "am": "ቆሟል፡ አልተላከም፣ ዳግም ከመሞከርዎ በፊት ያረጋግጡ"
+    },
+    "Not sent": {
+      "fr": "Non envoyé",
+      "ar": "لم يُرسل",
+      "ru": "Не отправлено",
+      "am": "አልተላከም"
+    },
+    "These reports will be sent to the municipality. Each one is sent once and is never retried automatically.": {
+      "fr": "Ces signalements seront envoyés à la municipalité. Chacun est envoyé une seule fois, sans nouvel essai automatique.",
+      "ar": "سيتم إرسال هذه البلاغات إلى البلدية. يُرسل كل بلاغ مرة واحدة ولا تتم إعادة المحاولة تلقائيًا.",
+      "ru": "Эти сообщения будут отправлены в муниципалитет. Каждое отправляется один раз, без автоматических повторов.",
+      "am": "እነዚህ ሪፖርቶች ወደ ማዘጋጃ ቤት ይላካሉ። እያንዳንዳቸው አንድ ጊዜ ብቻ ይላካሉ፣ በራስ-ሰር ዳግም አይሞከሩም።"
+    },
+    "Could not prepare the reports. Nothing was sent.": {
+      "fr": "Préparation impossible. Rien n'a été envoyé.",
+      "ar": "تعذّر تجهيز البلاغات. لم يُرسل شيء.",
+      "ru": "Не удалось подготовить сообщения. Ничего не отправлено.",
+      "am": "ሪፖርቶችን ማዘጋጀት አልተቻለም። ምንም አልተላከም።"
+    },
+    "Every vehicle needs a category, description, street and house number.": {
+      "fr": "Chaque véhicule nécessite une catégorie, une description, une rue et un numéro.",
+      "ar": "كل مركبة تحتاج إلى فئة ووصف وشارع ورقم منزل.",
+      "ru": "Для каждого авто нужны категория, описание, улица и номер дома.",
+      "am": "እያንዳንዱ ተሽከርካሪ ምድብ፣ መግለጫ፣ መንገድ እና የቤት ቁጥር ያስፈልገዋል።"
+    },
+    "Licenses": {
+      "fr": "Licences",
+      "ar": "التراخيص",
+      "ru": "Лицензии",
+      "am": "ፈቃዶች"
+    },
+    "Address data: © OpenStreetMap contributors (ODbL) and data.gov.il.": {
+      "fr": "Données d'adresses : © contributeurs OpenStreetMap (ODbL) et data.gov.il.",
+      "ar": "بيانات العناوين: © مساهمو OpenStreetMap (ODbL) وdata.gov.il.",
+      "ru": "Данные адресов: © участники OpenStreetMap (ODbL) и data.gov.il.",
+      "am": "የአድራሻ ውሂብ፡ © OpenStreetMap አበርካቾች (ODbL) እና data.gov.il።"
     }
   }
 }

@@ -24,6 +24,20 @@ final class BatchIntakeModel: ObservableObject {
         receive((0..<count).map { _ in Result { try store.importBytes(bytes) } })
     }
 
+    /// UI-test seed (`--preview-batch-ready` only): every draft gets a complete
+    /// synthetic review so the send screen can be exercised on the mock path.
+    func seedReadyReviews() {
+        for draft in assembly.drafts {
+            var review = VehicleReview()
+            review.category = .sidewalkParking
+            review.plate = "1234567"
+            review.descriptionText = "Synthetic preview description"
+            review.street = "Preview Street"
+            review.house = "5"
+            session.update(draft.id, review)
+        }
+    }
+
     /// Each successfully imported photo becomes its own draft vehicle.
     /// Failures are counted, never hidden, and never stop the rest.
     func receive(_ results: [PhotoImportResult]) {
@@ -74,11 +88,25 @@ struct BatchIntakeView: View {
     @StateObject private var model: BatchIntakeModel
     @State private var picking = false
     @State private var reviewing = false
+    @State private var sending = false
+    @StateObject private var sendController: BatchSendController
 
     init(language: ReviewLanguage, arguments: [String] = []) {
         self.language = language
-        _model = StateObject(wrappedValue: arguments.contains("--preview-batch")
-            ? BatchIntakeModel(syntheticPhotos: 3) : BatchIntakeModel())
+        let preview = arguments.contains("--preview-batch")
+        let model = preview ? BatchIntakeModel(syntheticPhotos: 3) : BatchIntakeModel()
+        if preview && arguments.contains("--preview-batch-ready") { model.seedReadyReviews() }
+        _model = StateObject(wrappedValue: model)
+        // Preview: stub submitter (second vehicle held), synthetic staging, no network.
+        // Production: the stored-credential client, built only when staging succeeds.
+        _sendController = StateObject(wrappedValue: preview
+            ? BatchSendController(
+                coordinator: LiveSendCoordinator(submitter: BatchSubmitter { vehicle in
+                    if vehicle.journalName.hasSuffix("-1") { throw MunicipalError.reviewNeeded("preview") }
+                    return .submitted(.object([]))
+                }),
+                stage: model.previewStaging())
+            : BatchSendController(coordinator: LiveSendCoordinator.deferredLive(), stage: model.liveStaging()))
     }
 
     var body: some View {
@@ -119,6 +147,9 @@ struct BatchIntakeView: View {
                         .accessibilityIdentifier("batch-merge")
                     Button(language.text("בדיקת הרכבים", "Review vehicles")) { reviewing = true }
                         .accessibilityIdentifier("batch-review")
+                    Button(language.text("שליחת הדיווחים", "Send reports")) { sending = true }
+                        .disabled(!model.session.allReadyToSend)
+                        .accessibilityIdentifier("batch-send")
                 }
             }
             if model.mergeFailed {
@@ -133,6 +164,9 @@ struct BatchIntakeView: View {
         .navigationTitle(language.text("דיווח על כמה רכבים", "Several vehicles"))
         .sheet(isPresented: $picking) {
             BatchPhotoPicker { results in picking = false; model.receive(results) }
+        }
+        .sheet(isPresented: $sending) {
+            NavigationView { BatchSendView(language: language, controller: sendController) }
         }
         .sheet(isPresented: $reviewing) {
             NavigationView { BatchReviewPagerView(language: language, model: model) }
@@ -158,8 +192,12 @@ struct BatchReviewPagerView: View {
                         TextField(language.text("מספר רכב", "Plate"), text: binding.plate)
                             .accessibilityIdentifier("batch-plate")
                         TextField(language.text("תיאור", "Description"), text: binding.descriptionText)
+                        TextField(language.text("רחוב", "Street"), text: binding.street)
+                            .accessibilityIdentifier("batch-street")
+                        TextField(language.text("מספר בית", "House number"), text: binding.house)
+                            .accessibilityIdentifier("batch-house")
                     }
-                    Text(binding.wrappedValue.isReady
+                    Text(binding.wrappedValue.isReadyToSend
                          ? language.text("מוכן", "Ready")
                          : language.text("חסרים פרטים", "Needs details"))
                         .font(.caption)

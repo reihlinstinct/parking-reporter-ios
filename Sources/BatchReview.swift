@@ -97,6 +97,9 @@ struct BatchReviewSession: Equatable {
 
     /// Every vehicle must be individually ready before the batch can send;
     /// the send path still re-validates per report on its own.
+    var allReadyToSend: Bool {
+        !order.isEmpty && order.allSatisfy { review(for: $0).isReadyToSend }
+    }
     var allReady: Bool {
         !order.isEmpty && order.allSatisfy { review(for: $0).isReady }
     }
