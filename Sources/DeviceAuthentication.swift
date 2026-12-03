@@ -6,6 +6,7 @@ import LocalAuthentication
 enum DeviceAuthOutcome: Equatable {
     case success
     case cancelled
+    /// Exactly "no device passcode is set"; never any other failure (issue #123).
     case unavailable
     case failed
 }
@@ -21,14 +22,24 @@ protocol DeviceAuthenticating {
 }
 
 final class LocalDeviceAuthentication: DeviceAuthenticating {
+    /// `.unavailable` means exactly "no device passcode is set" (issue #123): onboarding and
+    /// the profile note show passcode guidance for it, so no other failure may map to it.
+    private static func isPasscodeNotSet(_ error: NSError?) -> Bool {
+        guard let error = error else { return false }
+        return error.domain == LAError.errorDomain && error.code == LAError.Code.passcodeNotSet.rawValue
+    }
+    /// False only when the policy cannot run because no passcode is set. Any other
+    /// evaluation problem still reaches the prompt, which reports it as `.failed`.
     var canAuthenticate: Bool {
-        LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
+        var error: NSError?
+        if LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) { return true }
+        return !Self.isPasscodeNotSet(error)
     }
     func authenticate(reason: String, completion: @escaping (DeviceAuthOutcome) -> Void) {
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-            completion(.unavailable)
+            completion(Self.isPasscodeNotSet(error) ? .unavailable : .failed)
             return
         }
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { granted, evalError in
@@ -37,7 +48,7 @@ final class LocalDeviceAuthentication: DeviceAuthenticating {
             switch laError.code {
             case .userCancel, .systemCancel, .appCancel:
                 completion(.cancelled)
-            case .passcodeNotSet, .biometryNotEnrolled, .biometryNotAvailable, .notInteractive:
+            case .passcodeNotSet:
                 completion(.unavailable)
             default:
                 completion(.failed)
