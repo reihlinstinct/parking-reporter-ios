@@ -16,10 +16,15 @@ extension XCTestCase {
         return true
     }
 
-    func waitForTypedValue(_ value: String, in field: XCUIElement,
+    /// Waits up to `timeout` (default 20 s) for the field's value to equal `value`. The
+    /// budget is generous because loaded hosted runners deliver typed characters (Hebrew
+    /// especially) slowly, and an earlier shorter wait timed out intermittently (#154, #174).
+    /// It returns as soon as the value matches, so healthy runs pay nothing, and it only
+    /// waits: it never retypes.
+    func waitForTypedValue(_ value: String, in field: XCUIElement, timeout: TimeInterval = 20,
                            file: StaticString = #filePath, line: UInt = #line) {
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: field)
-        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 5), .completed,
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: timeout), .completed,
                        "Typed value did not settle to the full expected text", file: file, line: line)
         XCTAssertEqual(field.value as? String, value, file: file, line: line)
     }

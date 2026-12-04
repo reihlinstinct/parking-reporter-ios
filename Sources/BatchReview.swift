@@ -1,0 +1,89 @@
+import Foundation
+
+/// Per-vehicle review paging (feature 1 of 5, slice 3).
+/// Design: docs/MULTI_SUBMISSION_2026_12.md, "Review". This slice is the
+/// review-session model only: one review per draft vehicle, paged, edits
+/// held per vehicle. The SwiftUI screen reuses OutgoingPhotoReviewView per
+/// page in the UI slice; nothing visual lives here.
+
+/// Editable review state for one draft vehicle. Mirrors the single-report
+/// review fields; edits never leak across vehicles.
+struct VehicleReview: Equatable {
+    var plate: String = ""
+    var category: ReportCategory = .unknown
+    var descriptionText: String = ""
+
+    /// A vehicle can enter the send path only once its category is chosen
+    /// and, for categories that need one (sidewalk parking), a plate is set.
+    /// Matches the single-report rules; a batch never relaxes them.
+    var isReady: Bool {
+        guard category != .unknown else { return false }
+        if category.requiresPlate {
+            return !plate.trimmingCharacters(in: .whitespaces).isEmpty
+        }
+        return true
+    }
+}
+
+/// Paged review over the drafts of a `BatchAssembly`. The page order is the
+/// assembly's draft order, which is also the send order, so the user reviews
+/// vehicles in exactly the sequence they will be submitted.
+struct BatchReviewSession: Equatable {
+    private(set) var order: [UUID]
+    private var reviews: [UUID: VehicleReview]
+    private(set) var currentIndex: Int
+
+    init(assembly: BatchAssembly) {
+        order = assembly.drafts.map { $0.id }
+        var initial: [UUID: VehicleReview] = [:]
+        for id in order { initial[id] = VehicleReview() }
+        reviews = initial
+        currentIndex = 0
+    }
+
+    var pageCount: Int { order.count }
+    var currentDraftID: UUID? { order.indices.contains(currentIndex) ? order[currentIndex] : nil }
+
+    /// The review for a draft; a draft missing from the session reads as a
+    /// blank review rather than trapping (the UI slice syncs on appear).
+    func review(for draftID: UUID) -> VehicleReview {
+        reviews[draftID] ?? VehicleReview()
+    }
+
+    mutating func update(_ draftID: UUID, _ review: VehicleReview) {
+        guard order.contains(draftID) else { return }
+        reviews[draftID] = review
+    }
+
+    mutating func next() { goTo(currentIndex + 1) }
+    mutating func previous() { goTo(currentIndex - 1) }
+    mutating func goTo(_ index: Int) {
+        guard !order.isEmpty else { currentIndex = 0; return }
+        currentIndex = min(max(index, 0), order.count - 1)
+    }
+
+    /// Reconciles the session with the assembly after intake, merge, or
+    /// removal. A merged draft carries a fresh id (see BatchAssembly), so it
+    /// appears here as a blank review and the user re-reviews it; stale
+    /// per-vehicle state never survives a merge. Removed drafts are dropped.
+    /// The current page stays on the same draft when it still exists.
+    mutating func sync(assembly: BatchAssembly) {
+        let current = currentDraftID
+        let live = assembly.drafts.map { $0.id }
+        let liveSet = Set(live)
+        order = live
+        reviews = reviews.filter { liveSet.contains($0.key) }
+        for id in live where reviews[id] == nil { reviews[id] = VehicleReview() }
+        if let current = current, let index = order.firstIndex(of: current) {
+            currentIndex = index
+        } else {
+            goTo(currentIndex)
+        }
+    }
+
+    /// Every vehicle must be individually ready before the batch can send;
+    /// the send path still re-validates per report on its own.
+    var allReady: Bool {
+        !order.isEmpty && order.allSatisfy { review(for: $0).isReady }
+    }
+}

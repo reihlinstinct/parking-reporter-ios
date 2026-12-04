@@ -18,8 +18,10 @@ struct RootTabView: View {
     init(arguments: [String] = ProcessInfo.processInfo.arguments,
          authentication: DeviceAuthenticating = LocalDeviceAuthentication()) {
         self.arguments = arguments
-        _tab = State(initialValue: arguments.contains("--preview-history") ? 1 : arguments.contains("--preview-settings") ? 2 : 0)
-        _authGate = StateObject(wrappedValue: AuthenticationGate(provider: authentication))
+        _tab = State(initialValue: arguments.contains("--preview-history") ? 1 : arguments.contains("--preview-settings") ? 2 : arguments.contains("--preview-batch") ? 3 : 0)
+        let provider: DeviceAuthenticating = arguments.contains("--preview-no-passcode")
+            ? PreviewNoPasscodeAuthentication() : authentication
+        _authGate = StateObject(wrappedValue: AuthenticationGate(provider: provider))
     }
     var body: some View {
         Group {
@@ -114,6 +116,9 @@ struct RootTabView: View {
             SettingsView(language: language, settings: settings, gate: authGate)
                 .id(settingsResetNonce)
                 .tabItem { Label(language.text("הגדרות", "Settings"), systemImage: "gearshape") }.tag(2)
+            // Separate entry point for multi-vehicle intake (feature 1). Offline; no send path.
+            NavigationView { BatchIntakeView(language: language, arguments: arguments) }
+                .tabItem { Label(language.text("כמה רכבים", "Several"), systemImage: "car.2.fill") }.tag(3)
         }.onAppear(perform: deliverDeferred)
     }
 }
