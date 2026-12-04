@@ -30,6 +30,21 @@ final class MunicipalCredentialsModelTests: XCTestCase {
         XCTAssertTrue(full.contains("municipalSubscriptionKey") && full.contains("municipalUsername") && full.contains("municipalPassword"))
     }
 
+    func testNewlineOnlyCredentialsCountAsMissing() {
+        var malformed = ReporterProfile()
+        malformed.municipalSubscriptionKey = "\n"
+        malformed.municipalUsername = " \r\n "
+        malformed.municipalPassword = "\n\n"
+        XCTAssertEqual(malformed.missingMunicipalFields(), ["subscription_key", "api_username", "api_password"])
+        XCTAssertFalse(malformed.hasMunicipalCredentials())
+        // A real value with a trailing newline is still present (only blank-after-trim is missing).
+        var present = ReporterProfile()
+        present.municipalSubscriptionKey = "SYNTH-KEY-A\n"
+        present.municipalUsername = "SYNTH-USER-A"
+        present.municipalPassword = "SYNTH-PASS-A"
+        XCTAssertTrue(present.hasMunicipalCredentials())
+    }
+
     func testMissingFieldIdentifiersAreFixedAndOrdered() {
         XCTAssertEqual(ReporterProfile().missingMunicipalFields(), ["subscription_key", "api_username", "api_password"])
         var partial = ReporterProfile()

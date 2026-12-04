@@ -16,11 +16,13 @@ enum MunicipalFieldID: String, CaseIterable {
 
 extension ReporterProfile {
     /// IDs of unset municipal credential fields, in a fixed order (never the values).
+    /// A value of only spaces or newlines counts as unset (#167), so a malformed stored
+    /// profile cannot reach the client factory as "present".
     func missingMunicipalFields() -> [String] {
         var missing: [String] = []
-        if municipalSubscriptionKey.trimmingCharacters(in: .whitespaces).isEmpty { missing.append(MunicipalFieldID.subscriptionKey.rawValue) }
-        if municipalUsername.trimmingCharacters(in: .whitespaces).isEmpty { missing.append(MunicipalFieldID.apiUsername.rawValue) }
-        if municipalPassword.trimmingCharacters(in: .whitespaces).isEmpty { missing.append(MunicipalFieldID.apiPassword.rawValue) }
+        if municipalSubscriptionKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { missing.append(MunicipalFieldID.subscriptionKey.rawValue) }
+        if municipalUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { missing.append(MunicipalFieldID.apiUsername.rawValue) }
+        if municipalPassword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { missing.append(MunicipalFieldID.apiPassword.rawValue) }
         return missing
     }
     func hasMunicipalCredentials() -> Bool { missingMunicipalFields().isEmpty }
