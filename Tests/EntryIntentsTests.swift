@@ -72,6 +72,30 @@ final class EntryIntentsTests: XCTestCase {
         XCTAssertNil(SharedInbox.read(filename: poisoned, container: container))
     }
 
+    func testPendingInventoryListsOldestStagedFirstWithStableTieBreak() throws {
+        let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: container) }
+        let bytes = Data([0xFF, 0xD8, 0xFF, 0xD9])
+        let names = try (0..<3).map { _ in try SharedInbox.stage(original: bytes, container: container) }
+        let inbox = try XCTUnwrap(SharedInbox.directory(container: container))
+        let base = Date().addingTimeInterval(-3600)
+        // Give the three files distinct ages in an order unrelated to their random names.
+        let ages = [names[0]: base.addingTimeInterval(300), names[1]: base, names[2]: base.addingTimeInterval(120)]
+        for (name, date) in ages {
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: inbox.appendingPathComponent(name).path)
+        }
+        XCTAssertEqual(SharedInbox.pending(container: container), [names[1], names[2], names[0]])
+        // Equal dates fall back to name order.
+        for name in names {
+            try FileManager.default.setAttributes([.modificationDate: base], ofItemAtPath: inbox.appendingPathComponent(name).path)
+        }
+        XCTAssertEqual(SharedInbox.pending(container: container), names.sorted())
+        // The foreground offer takes the first entry: discarding it advances to the next oldest.
+        let first = try XCTUnwrap(SharedInbox.pending(container: container).first)
+        SharedInbox.discard(first, container: container)
+        XCTAssertEqual(SharedInbox.pending(container: container), names.sorted().filter { $0 != first })
+    }
+
     func testExactDeepLinksOpenNewReport() {
         XCTAssertEqual(EntryIntents.parse("il.sidewalks.reporter://report/new"), .newReport)
         XCTAssertEqual(EntryIntents.parse("il.sidewalks.reporter://report/new/"), .newReport)

@@ -114,17 +114,21 @@ enum SharedInbox {
         return values.isRegularFile == true && values.isSymbolicLink != true
     }
 
-    /// Inventory only. Opening the app does not consume evidence or reset a draft.
+    /// Inventory only, oldest staged first. Opening the app does not consume evidence or reset a draft.
     static func pending(container: URL? = FileManager.default
         .containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")) -> [String] {
         guard let inbox = directory(container: container) else { return [] }
         sweepStale(container: container)
         let files = (try? FileManager.default.contentsOfDirectory(at: inbox,
-            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])) ?? []
-        return files.filter {
-            let values = try? $0.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-            return isValidFilename($0.lastPathComponent) && values?.isRegularFile == true && values?.isSymbolicLink != true
-        }.map { $0.lastPathComponent }.sorted()
+            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey])) ?? []
+        // Names are random, so name order says nothing. The oldest staged share comes first (the
+        // one that has waited longest); equal or unreadable dates fall back to name for a stable order.
+        let entries = files.compactMap { (file: URL) -> (name: String, modified: Date)? in
+            let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey])
+            guard isValidFilename(file.lastPathComponent), values?.isRegularFile == true, values?.isSymbolicLink != true else { return nil }
+            return (name: file.lastPathComponent, modified: values?.contentModificationDate ?? Date.distantFuture)
+        }
+        return entries.sorted { $0.modified != $1.modified ? $0.modified < $1.modified : $0.name < $1.name }.map { $0.name }
     }
 
     /// Read without consuming. Remove only after the app owns a protected exact copy.
