@@ -25,6 +25,10 @@ struct BatchSendView: View {
                     }
                     .disabled(controller.preparing)
                     .accessibilityIdentifier("send-prepare")
+                    Text(language.text("ההכנה מורידה מ-GitHub קובצי כתובות ציבוריים של האזור. GitHub רואה את כתובת ה-IP שלך ואת הקבצים המבוקשים, שמשקפים את הרחוב שהקלדת. דבר לא נשלח לעירייה לפני אישור.",
+                                       "Preparing downloads public address files for your area from GitHub. GitHub can see your IP address and which files you request, which reflects the street you typed. Nothing goes to the municipality before you confirm."))
+                        .font(.caption).foregroundColor(.secondary)
+                        .accessibilityIdentifier("send-prepare-privacy")
                 }
                 if let failure = controller.failure {
                     Text(failure == .notReady
@@ -49,6 +53,7 @@ struct BatchSendView: View {
                     Button(language.text("אישור ושליחה", "Confirm and send")) {
                         Task { await controller.confirm() }
                     }
+                    .disabled(controller.confirming)
                     .accessibilityIdentifier("send-confirm")
                     Button(language.text("ביטול", "Cancel"), role: .cancel) { controller.cancel() }
                         .accessibilityIdentifier("send-cancel")
