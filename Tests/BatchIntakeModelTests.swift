@@ -35,4 +35,28 @@ final class BatchIntakeModelTests: XCTestCase {
         model.next(); model.previous()
         XCTAssertNil(model.session.currentDraftID)
     }
+
+    func testSeedMakesTheOpenReportVehicleOneWithItsReview() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("seed-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let bytes = try XCTUnwrap(ReviewPreview.image().jpegData(compressionQuality: 0.9))
+        let photo = try PhotoEvidenceStore(directory: dir).importBytes(bytes)
+        var review = VehicleReview()
+        review.category = .sidewalkParking
+        review.plate = "1234567"
+        review.descriptionText = "Synthetic text"
+        let model = BatchIntakeModel()
+        model.seed(photo: photo, review: review)
+        XCTAssertEqual(model.assembly.drafts.count, 1)
+        let id = try XCTUnwrap(model.assembly.drafts.first?.id)
+        XCTAssertEqual(model.session.review(for: id), review, "vehicle 1 carries the open report's review")
+        XCTAssertNotNil(model.stored[photo.evidence.id])
+    }
+
+    func testSeedWithoutAStoredPhotoAddsNothing() {
+        let model = BatchIntakeModel()
+        model.seed(photo: nil, review: VehicleReview())
+        XCTAssertTrue(model.assembly.drafts.isEmpty)
+        XCTAssertEqual(model.failedImports, 0)
+    }
 }

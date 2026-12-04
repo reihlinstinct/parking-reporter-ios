@@ -65,6 +65,8 @@ struct ContentView: View {
     @State private var missingCredentials: [String] = []
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
     @State private var privacy = false
+    /// "Add another report" sheet; `--preview-batch` opens it at launch for UI tests and screens.
+    @State private var addAnother = ProcessInfo.processInfo.arguments.contains("--preview-batch")
     @State private var entryHint = EntryCategoryHint()
     private let accent = AppTheme.accent
     enum PickerKind { case camera, library }
@@ -131,6 +133,13 @@ struct ContentView: View {
                 Button(language.text("דילוג על מיקום מהתמונה", "Skip photo location"), role: .cancel) { confirmedPhotoCoordinates = nil }
             } message: {
                 Text(language.text("זהו המיקום שבתמונה, לא מיקומכם הנוכחי. אפשר לדלג ולהזין את מיקום הדיווח בעצמכם.", "Location comes from the photo, not your current position. You can skip it and enter the report location yourself."))
+            }
+            .sheet(isPresented: $addAnother) {
+                NavigationView {
+                    BatchIntakeView(language: language, arguments: ProcessInfo.processInfo.arguments,
+                                    seed: { $0.seed(photo: storedOriginal, review: openReportAsVehicle) },
+                                    onClose: { addAnother = false })
+                }.environment(\.layoutDirection, language.direction)
             }
             .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
             .sheet(isPresented: $topicPicker) {
@@ -261,6 +270,9 @@ struct ContentView: View {
                         }
                     }
                     Text(language.text("בדקו את סוג הדיווח, המיקום ומועד הצילום. נתוני התמונה הם הצעה, לא הוכחה לעבירה.", "Check the category, location and photo time. Photo metadata is a suggestion, not proof of an offence.")).font(.caption).foregroundColor(.secondary)
+                    Button { addAnother = true } label: {
+                        Label(language.text("דיווח נוסף", "Add another report"), systemImage: "plus.circle")
+                    }.frame(minHeight: 44).accessibilityIdentifier("add-another-report")
                     Button(language.text("צילום מחדש", "Retake photo")) { review = false }.frame(minHeight: 44)
                     Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
                 }.padding(16)
@@ -307,6 +319,14 @@ struct ContentView: View {
         }
         templateState = result.state
         templateNeedsReview = result.needsReview != nil
+    }
+    /// The report on screen, as vehicle 1 of a batch.
+    private var openReportAsVehicle: VehicleReview {
+        var review = VehicleReview()
+        review.category = category
+        review.plate = plate
+        review.descriptionText = draft.description
+        return review
     }
     private var categoryValue: String {
         if draft.subjectCode != nil { return subjectLabel.isEmpty ? (draft.subjectCode ?? "") : subjectLabel }
