@@ -153,11 +153,21 @@ final class FullReportAcceptanceTests: XCTestCase {
         let detail = sentReportDetail(record: record, identifier: entries[0].identifier,
                                       stateWrittenAtMs: entries[0].stateWrittenAtMs,
                                       decodeDraft: decodeDraft, categoryLabel: categoryLabel)
+        // Independently computed expected date (#156): derived from the journal
+        // timestamp with its own fixed calendar, not by feeding detail.sentOn back in.
+        let writtenMs = try XCTUnwrap(entries[0].stateWrittenAtMs)
+        var jerusalem = Calendar(identifier: .gregorian)
+        jerusalem.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Jerusalem"))
+        let parts = jerusalem.dateComponents([.day, .month, .year],
+                                             from: Date(timeIntervalSince1970: TimeInterval(writtenMs) / 1000))
+        let day = try XCTUnwrap(parts.day)
+        let month = try XCTUnwrap(parts.month)
+        let year = try XCTUnwrap(parts.year)
+        let expectedSentOn = String(format: "%02d/%02d/%04d", day, month, year)
         XCTAssertEqual(detail, SentReportDetail(stableId: stableId, identifier: "2000-0000000",
-                                                sentOn: detail.sentOn,
+                                                sentOn: expectedSentOn,
                                                 category: "רכב חונה על המדרכה",
                                                 address: "הפלמח 900"))
-        XCTAssertNotNil(detail.sentOn)
     }
 
     // MARK: - Failure before durable intent sends nothing
