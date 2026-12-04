@@ -12,6 +12,8 @@ final class TabNavigationUITests: XCTestCase {
             let app = launch(["--preview-\(code)", "--preview-history-detail"])
             XCTAssertTrue(app.staticTexts["synthetic-receipt"].waitForExistence(timeout: 20))
             XCTAssertTrue(app.staticTexts[label].exists)
+            // Fixed fixture time 1_780_351_200_000 ms is 2026-06-02 01:00 in Asia/Jerusalem, shown as dd/MM/yyyy in both languages.
+            XCTAssertTrue(app.staticTexts["02/06/2026"].exists)
             let attachment = XCTAttachment(screenshot: app.screenshot())
             attachment.name = "synthetic-history-detail-\(code)"
             attachment.lifetime = .keepAlways
