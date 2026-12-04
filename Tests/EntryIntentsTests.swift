@@ -96,6 +96,18 @@ final class EntryIntentsTests: XCTestCase {
         XCTAssertEqual(SharedInbox.pending(container: container), names.sorted().filter { $0 != first })
     }
 
+    func testInventoryOrderPutsUndatedEntriesAfterDatedOnesInNameOrder() {
+        let base = Date(timeIntervalSince1970: 1_000_000)
+        let entries: [(name: String, modified: Date?)] = [
+            ("shared-c", nil), ("shared-b", base.addingTimeInterval(60)), ("shared-a", nil),
+            ("shared-e", base), ("shared-d", base)
+        ]
+        // Dated oldest first with name tie-break, then the undated ones by name.
+        XCTAssertEqual(SharedInbox.inventoryOrder(entries), ["shared-d", "shared-e", "shared-b", "shared-a", "shared-c"])
+        XCTAssertEqual(SharedInbox.inventoryOrder([("shared-b", nil), ("shared-a", nil)]), ["shared-a", "shared-b"])
+        XCTAssertEqual(SharedInbox.inventoryOrder([]), [])
+    }
+
     func testExactDeepLinksOpenNewReport() {
         XCTAssertEqual(EntryIntents.parse("il.sidewalks.reporter://report/new"), .newReport)
         XCTAssertEqual(EntryIntents.parse("il.sidewalks.reporter://report/new/"), .newReport)

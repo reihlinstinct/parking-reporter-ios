@@ -121,14 +121,28 @@ enum SharedInbox {
         sweepStale(container: container)
         let files = (try? FileManager.default.contentsOfDirectory(at: inbox,
             includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey])) ?? []
-        // Names are random, so name order says nothing. The oldest staged share comes first (the
-        // one that has waited longest); equal or unreadable dates fall back to name for a stable order.
-        let entries = files.compactMap { (file: URL) -> (name: String, modified: Date)? in
+        // Names are random, so name order says nothing. Dated files come oldest first (the share that
+        // has waited longest). A file whose date cannot be read is treated as having no date, and
+        // falls back to name order, after the dated ones, so the result is stable and never favours it.
+        let entries = files.compactMap { (file: URL) -> (name: String, modified: Date?)? in
             let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey])
             guard isValidFilename(file.lastPathComponent), values?.isRegularFile == true, values?.isSymbolicLink != true else { return nil }
-            return (name: file.lastPathComponent, modified: values?.contentModificationDate ?? Date.distantFuture)
+            return (name: file.lastPathComponent, modified: values?.contentModificationDate)
         }
-        return entries.sorted { $0.modified != $1.modified ? $0.modified < $1.modified : $0.name < $1.name }.map { $0.name }
+        return inventoryOrder(entries)
+    }
+
+    /// Inventory order: dated entries oldest first, ties by name; entries with no readable date
+    /// come after the dated ones, in name order. Pure, so the unreadable-date case is testable.
+    static func inventoryOrder(_ entries: [(name: String, modified: Date?)]) -> [String] {
+        entries.sorted { a, b in
+            switch (a.modified, b.modified) {
+            case let (x?, y?): return x != y ? x < y : a.name < b.name
+            case (nil, nil): return a.name < b.name
+            case (_?, nil): return true
+            case (nil, _?): return false
+            }
+        }.map { $0.name }
     }
 
     /// Read without consuming. Remove only after the app owns a protected exact copy.
