@@ -38,7 +38,7 @@ The runtimes the matrix actually used are printed at the top of each job log.
 | Photo picker (PHPicker) | iOS 14 | none needed |
 | On-device text recognition (Vision) | iOS 13 | none needed |
 | Bottom sheet detents | iOS 16 | full-height sheet |
-| Siri and Shortcuts voice report (App Intents) | iOS 16 | Shortcuts action through a plain intent, or no voice entry |
+| Siri and Shortcuts new-report entry (donated App Intent, `Sources/ShortcutsEntry.swift`) | iOS 18 | iOS 15 through 17: the system "Open URL" Shortcuts action pointed at the documented custom-scheme new-report link (`docs/ENTRY_POINTS.md`) |
 | `NavigationStack` and `NavigationSplitView` | iOS 16 | not used |
 | SwiftUI Charts (statistics) | iOS 16 | plain list of numbers |
 | Live Activities | iOS 16.1 | not used |
