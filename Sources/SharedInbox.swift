@@ -107,6 +107,13 @@ enum SharedInbox {
         return name
     }
 
+    /// Only a plain regular file is ever read: a symlink or other non-regular
+    /// entry in the inbox is refused, as `pending` already does.
+    static func isPlainRegularFile(_ file: URL) -> Bool {
+        guard let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]) else { return false }
+        return values.isRegularFile == true && values.isSymbolicLink != true
+    }
+
     /// Inventory only. Opening the app does not consume evidence or reset a draft.
     static func pending(container: URL? = FileManager.default
         .containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")) -> [String] {
@@ -124,7 +131,9 @@ enum SharedInbox {
     static func read(filename: String, container: URL? = FileManager.default
         .containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")) -> Data? {
         guard isValidFilename(filename), let inbox = directory(container: container) else { return nil }
-        return boundedData(fromFile: inbox.appendingPathComponent(filename))
+        let file = inbox.appendingPathComponent(filename)
+        guard isPlainRegularFile(file) else { return nil }
+        return boundedData(fromFile: file)
     }
 
     /// Load and remove a staged photo. Only strict filenames resolve, always inside the inbox.
@@ -135,7 +144,7 @@ enum SharedInbox {
         guard isValidFilename(filename), let inbox = directory(container: container) else { return nil }
         sweepStale(container: container)
         let file = inbox.appendingPathComponent(filename)
-        guard let data = boundedData(fromFile: file), !data.isEmpty, data.count <= maximumBytes else {
+        guard isPlainRegularFile(file), let data = boundedData(fromFile: file), !data.isEmpty, data.count <= maximumBytes else {
             try? FileManager.default.removeItem(at: file)
             return nil
         }

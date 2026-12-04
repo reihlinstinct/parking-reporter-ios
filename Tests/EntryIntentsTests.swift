@@ -41,6 +41,21 @@ final class EntryIntentsTests: XCTestCase {
         XCTAssertEqual(SharedInbox.pending(container: container), [])
     }
 
+    func testInboxReadAndLoadRefuseSymlinkAndRemoveIt() throws {
+        let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: container) }
+        let real = try SharedInbox.stage(original: Data([0xFF, 0xD8, 0xFF, 0xD9]), container: container)
+        let inbox = try XCTUnwrap(SharedInbox.directory(container: container))
+        let link = "shared-" + String(repeating: "b", count: 32) + ".original"
+        XCTAssertTrue(SharedInbox.isValidFilename(link))
+        try FileManager.default.createSymbolicLink(at: inbox.appendingPathComponent(link),
+                                                   withDestinationURL: inbox.appendingPathComponent(real))
+        XCTAssertNil(SharedInbox.read(filename: link, container: container))
+        XCTAssertNil(SharedInbox.load(filename: link, container: container))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: inbox.appendingPathComponent(link).path))
+        XCTAssertEqual(SharedInbox.read(filename: real, container: container), Data([0xFF, 0xD8, 0xFF, 0xD9]))
+    }
+
     func testExactDeepLinksOpenNewReport() {
         XCTAssertEqual(EntryIntents.parse("il.sidewalks.reporter://report/new"), .newReport)
         XCTAssertEqual(EntryIntents.parse("il.sidewalks.reporter://report/new/"), .newReport)
