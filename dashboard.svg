@@ -3,20 +3,20 @@
 <rect width="900" height="650" rx="12" fill="#ffffff"/>
 <g font-family="Arial, sans-serif">
 <text x="28" y="38" font-size="24" fill="#251f21" font-weight="600">Repository dashboard / IOS</text>
-<text x="28" y="64" font-size="14" fill="#585254" font-weight="400">Main 2b63d764ba | Snapshot 2026-12-04 15:43:24Z</text>
+<text x="28" y="64" font-size="14" fill="#585254" font-weight="400">Main 3a3dd38509 | Snapshot 2026-12-04 16:04:58Z</text>
 <path d="M28 82H872" stroke="#eae9ea"/>
 <text x="28" y="112" font-size="18" fill="#251f21" font-weight="600">Source size</text>
 <text x="28" y="145" font-size="22" fill="#251f21" font-weight="600">6,684 production code lines</text>
-<text x="28" y="170" font-size="14" fill="#585254" font-weight="400">5,987 test lines</text>
+<text x="28" y="170" font-size="14" fill="#585254" font-weight="400">6,000 test lines</text>
 <text x="28" y="194" font-size="13" fill="#585254" font-weight="400">cloc 2.08: excludes blank lines and comment-only lines.</text>
 <text x="28" y="214" font-size="13" fill="#585254" font-weight="400">Sources Swift only; excludes data, tools and extensions.</text>
 <text x="28" y="250" font-size="18" fill="#251f21" font-weight="600">Source trend</text>
 <path d="M70 275V375H825" stroke="#eae9ea" fill="none"/>
-<polyline fill="none" stroke="#251f21" stroke-width="3" points="70.0,334.9 138.6,328.7 207.3,328.7 275.9,328.7 344.5,328.7 413.2,328.7 481.8,328.7 550.5,328.7 619.1,328.4 687.7,328.4 756.4,322.2 825.0,322.2"/>
-<circle cx="825.0" cy="322.2" r="4" fill="#251f21"/>
-<polyline fill="none" stroke="#73a89a" stroke-width="3" points="70.0,339.8 138.6,334.6 207.3,333.0 275.9,333.0 344.5,333.0 413.2,333.0 481.8,333.0 550.5,333.0 619.1,332.5 687.7,332.5 756.4,327.8 825.0,327.8"/>
-<circle cx="825.0" cy="327.8" r="4" fill="#73a89a"/>
-<text x="28" y="283" font-size="11" fill="#585254" font-weight="400">12,671</text>
+<polyline fill="none" stroke="#251f21" stroke-width="3" points="70.0,335.0 138.6,328.7 207.3,328.7 275.9,328.7 344.5,328.7 413.2,328.7 481.8,328.7 550.5,328.7 619.1,328.5 687.7,328.5 756.4,322.3 825.0,322.3"/>
+<circle cx="825.0" cy="322.3" r="4" fill="#251f21"/>
+<polyline fill="none" stroke="#73a89a" stroke-width="3" points="70.0,339.8 138.6,334.7 207.3,333.1 275.9,333.1 344.5,333.1 413.2,333.1 481.8,333.1 550.5,333.1 619.1,332.6 687.7,332.6 756.4,327.9 825.0,327.7"/>
+<circle cx="825.0" cy="327.7" r="4" fill="#73a89a"/>
+<text x="28" y="283" font-size="11" fill="#585254" font-weight="400">12,684</text>
 <text x="49" y="379" font-size="11" fill="#585254" font-weight="400">0</text>
 <text x="70" y="398" font-size="12" fill="#585254" font-weight="400">2026-11-23</text>
 <text x="730" y="398" font-size="12" fill="#585254" font-weight="400">2026-12-04</text>
