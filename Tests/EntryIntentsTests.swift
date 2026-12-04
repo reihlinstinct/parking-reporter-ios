@@ -108,6 +108,38 @@ final class EntryIntentsTests: XCTestCase {
         XCTAssertEqual(SharedInbox.inventoryOrder([]), [])
     }
 
+    func testStagedOriginalIsDiscardedOnlyAfterCurrentPreviewValidatedImport() {
+        // The one case that takes ownership of the bytes.
+        XCTAssertTrue(SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: true, previewValidated: true))
+        // Stale result: a newer import or reset superseded it.
+        XCTAssertFalse(SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: false, previewValidated: true))
+        XCTAssertFalse(SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: false, previewValidated: false))
+        // Preview failure on a current import.
+        XCTAssertFalse(SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: true, previewValidated: false))
+        // Read or import failure.
+        XCTAssertFalse(SharedInbox.shouldDiscardStagedOriginal(importSucceeded: false, generationCurrent: true, previewValidated: true))
+        XCTAssertFalse(SharedInbox.shouldDiscardStagedOriginal(importSucceeded: false, generationCurrent: false, previewValidated: false))
+    }
+
+    func testRetainedStagedOriginalStaysReadableAndOfferedAgain() throws {
+        let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: container) }
+        let bytes = Data([0xFF, 0xD8, 0xFF, 0xD9])
+        let name = try SharedInbox.stage(original: bytes, container: container)
+        // A stale or preview-failed import reads the original but must not consume it.
+        XCTAssertEqual(SharedInbox.read(filename: name, container: container), bytes)
+        if SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: false, previewValidated: true) {
+            SharedInbox.discard(name, container: container)
+        }
+        XCTAssertEqual(SharedInbox.pending(container: container), [name])
+        XCTAssertEqual(SharedInbox.read(filename: name, container: container), bytes)
+        // The validated current import is the only path that removes it.
+        if SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: true, previewValidated: true) {
+            SharedInbox.discard(name, container: container)
+        }
+        XCTAssertEqual(SharedInbox.pending(container: container), [])
+    }
+
     func testExactDeepLinksOpenNewReport() {
         XCTAssertEqual(EntryIntents.parse("il.sidewalks.reporter://report/new"), .newReport)
         XCTAssertEqual(EntryIntents.parse("il.sidewalks.reporter://report/new/"), .newReport)

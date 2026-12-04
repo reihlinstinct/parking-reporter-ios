@@ -449,7 +449,11 @@ struct ContentView: View {
                 storedOriginal = photo; previewEvidence = nil; image = preview
                 // Only a current-generation, preview-validated protected copy takes ownership.
                 // Stale results and preview failures retain the staged original for another try.
-                if let name = sharedName {
+                // The revision guard above returned for a stale result, and the preview
+                // already validated, so all three conditions hold on this path.
+                if let name = sharedName,
+                   SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: revision == token,
+                                                           previewValidated: true) {
                     DispatchQueue.global(qos: .utility).async {
                         SharedInbox.discard(name, container: sharedContainer)
                     }
