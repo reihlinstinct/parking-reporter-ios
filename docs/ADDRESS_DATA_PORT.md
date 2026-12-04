@@ -13,7 +13,7 @@ no live filing, no production credentials, synthetic test data only.
 | `municipal/AddressShardIndex.kt` | `Sources/AddressShardIndex.swift` | Pinned shard index; all aliases present so partial downloads cannot hide ambiguity; bbox candidates with the 0.003-degree halo; null-bbox outside-coverage shard competes with near-edge points. |
 | `municipal/AddressFileCache.kt` | `Sources/AddressFileCache.swift` | Bounded (4 MB), SHA-256-verified, atomic-replacement cache; corrupt or partial files never count as offline hits. |
 | `municipal/OnlineStreetDirectory.kt` | `Sources/AddressRepository.swift` | Index + on-demand region shards, whole-file import as the optional advanced path, refresh/clear. The fetcher is injected; the live fetcher GETs only `https://raw.githubusercontent.com/reihlinstinct/parking-reporter-app/main/tools/address-lookup/data/v1/<region-id>.json`, follows no redirects, bounds the body. |
-| `assets/address-index.json` | `Resources/address-index.json` | Byte-identical copy; verified against the same pin `3d56c938...f5dd8` at load. |
+| `assets/address-index.json` | `Resources/address/address-index.json` | Byte-identical copy; verified against the same pin `3d56c938...f5dd8` at load. |
 
 ## Privacy contract (unchanged from Android)
 
