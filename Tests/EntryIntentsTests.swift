@@ -56,6 +56,22 @@ final class EntryIntentsTests: XCTestCase {
         XCTAssertEqual(SharedInbox.read(filename: real, container: container), Data([0xFF, 0xD8, 0xFF, 0xD9]))
     }
 
+    func testDiscardRemovesPoisonedFileAndIgnoresInvalidNames() throws {
+        let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: container) }
+        let poisoned = try SharedInbox.stage(original: Data("not an image".utf8), container: container)
+        let other = try SharedInbox.stage(original: Data([0xFF, 0xD8, 0xFF, 0xD9]), container: container)
+        let outside = container.appendingPathComponent("outside.txt")
+        try Data("keep".utf8).write(to: outside)
+        SharedInbox.discard("../outside.txt", container: container)
+        SharedInbox.discard("outside.txt", container: container)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path))
+        XCTAssertEqual(Set(SharedInbox.pending(container: container)), Set([poisoned, other]))
+        SharedInbox.discard(poisoned, container: container)
+        XCTAssertEqual(SharedInbox.pending(container: container), [other])
+        XCTAssertNil(SharedInbox.read(filename: poisoned, container: container))
+    }
+
     func testExactDeepLinksOpenNewReport() {
         XCTAssertEqual(EntryIntents.parse("il.sidewalks.reporter://report/new"), .newReport)
         XCTAssertEqual(EntryIntents.parse("il.sidewalks.reporter://report/new/"), .newReport)
