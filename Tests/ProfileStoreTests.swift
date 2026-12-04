@@ -6,8 +6,14 @@ final class ProfileStoreTests: XCTestCase {
     func testSaveLoadDeleteWithIsolatedStore() throws {
         // Isolated names: this app-hosted test must never touch a developer's real profile.
         let id = UUID().uuidString
-        let store = ProfileStore(service: "org.sidewalks.ParkingReporter.tests.roundtrip.\(id)",
-                                 account: "roundtrip-\(id)", filename: "roundtrip-\(id).bin")
+        let service = "org.sidewalks.ParkingReporter.tests.roundtrip.\(id)"
+        let account = "roundtrip-\(id)"
+        let filename = "roundtrip-\(id).bin"
+        // The injected namespace must differ from every production identifier (#35).
+        XCTAssertNotEqual(service, ProfileStore.productionService)
+        XCTAssertNotEqual(account, ProfileStore.productionAccount)
+        XCTAssertNotEqual(filename, ProfileStore.productionFilename)
+        let store = ProfileStore(service: service, account: account, filename: filename)
         try store.delete()
         defer { try? store.delete() }
         let profile = ReporterProfile(first: "Synthetic", last: "Only", phone: "000", identifier: "000", email: "test@example.invalid")
