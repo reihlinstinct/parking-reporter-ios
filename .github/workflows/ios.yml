@@ -99,18 +99,6 @@ jobs:
           xcrun simctl ui "$DEVICE" appearance light
           xcrun simctl shutdown "$DEVICE"
           xcrun simctl delete "$DEVICE"
-      - name: Record runner and outcome (tells queue-wait cancels from running-job cancels)
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: |
-          {
-            echo "### iOS preview runner note"
-            echo "- runner: ${RUNNER_NAME:-unknown} (${RUNNER_OS:-unknown}, ${ImageVersion:-unknown image})"
-            echo "- job status at this step: ${JOB_STATUS}"
-            echo "- time (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo "- A cancelled job that shows 0 steps never got a runner (macOS capacity). A job with this note started and ran; a cancel here is a timeout or a manual cancel."
-          } >> "$GITHUB_STEP_SUMMARY"
       - name: Export synthetic UI test attachments
         if: always()
         run: |
@@ -127,6 +115,18 @@ jobs:
             build/screens/
             build/parity-evidence.json
           retention-days: 7
+      - name: Record runner and outcome (tells queue-wait cancels from running-job cancels)
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### iOS preview runner note"
+            echo "- runner: ${RUNNER_NAME:-unknown} (${RUNNER_OS:-unknown}, ${ImageVersion:-unknown image})"
+            echo "- job status after all earlier steps: ${JOB_STATUS}"
+            echo "- time (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "- A cancelled job that shows 0 steps never got a runner (macOS capacity). A job with this note started and ran; a cancel here is a timeout or a manual cancel."
+          } >> "$GITHUB_STEP_SUMMARY"
   tink-interop:
     if: github.event.repository.private == false
     runs-on: macos-15
