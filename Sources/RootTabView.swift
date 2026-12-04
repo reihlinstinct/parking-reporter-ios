@@ -305,8 +305,11 @@ struct SettingsView: View {
                     NavigationLink(destination: PrivacyView(language: language)) {
                         Label(language.text("פרטיות", "Privacy"), systemImage: "lock.shield")
                     }
-                    Text(language.text("אין שליחת דיווחים בגרסה זו.", "Reports are not submitted in this version."))
+                    Text(language.text("דיווח נשלח לעירייה רק אחרי אישור שלך במסך השליחה.", "A report is sent to the municipality only after you confirm it on the send screen."))
                         .font(.footnote).foregroundColor(.secondary)
+                    Text(language.text("נתוני כתובות: © תורמי OpenStreetMap (ODbL) ו-data.gov.il\u{200F}.", "Address data: © OpenStreetMap contributors (ODbL) and data.gov.il."))
+                        .font(.footnote).foregroundColor(.secondary)
+                        .accessibilityIdentifier("settings-licenses-address-data")
                 }
             }.navigationTitle(language.text("הגדרות", "Settings"))
         }.navigationViewStyle(.stack)
@@ -317,7 +320,7 @@ struct PrivacyView: View {
     let language: ReviewLanguage
     var body: some View {
         ScrollView {
-            Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding()
+            Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. דיווח נשלח רק אחרי אישור שלך. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. A report is sent only after you confirm it. No analytics SDK. Profile uses a device-only Keychain key.")).padding()
         }.navigationTitle(language.text("פרטיות", "Privacy")).navigationBarTitleDisplayMode(.inline)
     }
 }

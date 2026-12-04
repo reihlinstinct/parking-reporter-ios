@@ -74,3 +74,23 @@ final class LiveSendCoordinator: ObservableObject {
         return outcomes
     }
 }
+
+extension LiveSendCoordinator {
+    /// Production coordinator. Credentials, client and journal are resolved
+    /// per vehicle only when the user's confirm runs; building this object
+    /// performs no network call and reads no credential.
+    static func deferredLive() -> LiveSendCoordinator {
+        LiveSendCoordinator(submitter: BatchSubmitter { vehicle in
+            let profile = try ProfileStore().load()
+            let client = try LiveSubmitFactory.makeClient(profile: profile)
+            let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                      appropriateFor: nil, create: true)
+            let dir = support.appendingPathComponent("submissions", isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let store = try FileSubmissionStateStore.forReport(submissionsDir: dir, stableId: vehicle.journalName)
+            return try await SubmissionStateMachine(client: client).submit(
+                store: store, contact: vehicle.contact, report: vehicle.report,
+                jpeg: vehicle.jpeg, photoSha256: vehicle.photoSha256)
+        })
+    }
+}
