@@ -170,6 +170,15 @@ enum SharedInbox {
         return data
     }
 
+    /// Whether the staged original may be removed after a share import. Only a CURRENT-generation
+    /// import whose protected copy also passed preview validation takes ownership of the bytes.
+    /// A read or import failure, a stale result (a newer import or reset superseded it) and a
+    /// preview failure all keep the staged original, so the person can try again.
+    static func shouldDiscardStagedOriginal(importSucceeded: Bool, generationCurrent: Bool,
+                                            previewValidated: Bool) -> Bool {
+        importSucceeded && generationCurrent && previewValidated
+    }
+
     /// Remove a staged file by its strict name (a failed share hands nothing
     /// to the app, so its staged bytes are discarded, never left to rot).
     static func discard(_ name: String, container: URL? = FileManager.default
