@@ -435,14 +435,15 @@ struct ContentView: View {
             catch {
                 discardImport(photo)
                 DispatchQueue.main.async {
-                    guard revision == token else { return }
+                    guard ImportCompletion.classify(generationCurrent: revision == token, previewValidated: false).showsPreviewFailure else { return }
                     busy = false; status = language.text("לא ניתן לקרוא את התמונה. נסו תמונה אחרת.", "Could not read the photo. Try another photo.")
                 }
                 return
             }
             let preparedJPEG = try? OutgoingEvidencePreparer.prepare(photo.evidence)
             DispatchQueue.main.async {
-                guard revision == token else { discardImport(photo); return }
+                let completion = ImportCompletion.classify(generationCurrent: revision == token, previewValidated: true)
+                guard completion.replacesScreenState else { if completion.discardsImportedPhoto { discardImport(photo) }; return }
                 preparedOutgoing = preparedJPEG; reviewedOutgoingSHA256 = nil
                 outgoingPreparationFailed = preparedJPEG == nil
                 let previous = storedOriginal
@@ -451,9 +452,7 @@ struct ContentView: View {
                 // Stale results and preview failures retain the staged original for another try.
                 // The revision guard above returned for a stale result, and the preview
                 // already validated, so all three conditions hold on this path.
-                if let name = sharedName,
-                   SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: revision == token,
-                                                           previewValidated: true) {
+                if let name = sharedName, completion.discardsStagedOriginal {
                     DispatchQueue.global(qos: .utility).async {
                         SharedInbox.discard(name, container: sharedContainer)
                     }

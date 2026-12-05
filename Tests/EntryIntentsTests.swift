@@ -46,6 +46,41 @@ final class EntryIntentsTests: XCTestCase {
         XCTAssertNil(hint.category)
     }
 
+    func testImportCompletionStalePathDiscardsPhotoAndNeverTouchesScreenOrStagedOriginal() {
+        for validated in [true, false] {
+            let completion = ImportCompletion.classify(generationCurrent: false, previewValidated: validated)
+            XCTAssertEqual(completion, .stale)
+            XCTAssertTrue(completion.discardsImportedPhoto)
+            XCTAssertFalse(completion.replacesScreenState)
+            XCTAssertFalse(completion.showsPreviewFailure)
+            XCTAssertFalse(completion.discardsStagedOriginal)
+        }
+    }
+
+    func testImportCompletionPreviewFailureShowsErrorAndKeepsStagedOriginal() {
+        let completion = ImportCompletion.classify(generationCurrent: true, previewValidated: false)
+        XCTAssertEqual(completion, .previewFailed)
+        XCTAssertTrue(completion.showsPreviewFailure)
+        XCTAssertFalse(completion.replacesScreenState)
+        XCTAssertFalse(completion.discardsStagedOriginal)
+        // The worker already discarded the unreferenced photo; the callback must not do it twice.
+        XCTAssertFalse(completion.discardsImportedPhoto)
+    }
+
+    func testImportCompletionAcceptedIsTheOnlyPathThatReplacesScreenAndDiscardsStagedOriginal() {
+        let completion = ImportCompletion.classify(generationCurrent: true, previewValidated: true)
+        XCTAssertEqual(completion, .accepted)
+        XCTAssertTrue(completion.replacesScreenState)
+        XCTAssertTrue(completion.discardsStagedOriginal)
+        XCTAssertFalse(completion.discardsImportedPhoto)
+        XCTAssertFalse(completion.showsPreviewFailure)
+        // Agrees with the merged staged-original predicate on every input.
+        for current in [true, false] { for validated in [true, false] {
+            XCTAssertEqual(ImportCompletion.classify(generationCurrent: current, previewValidated: validated).discardsStagedOriginal,
+                           SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: current, previewValidated: validated))
+        } }
+    }
+
     func testManualHandoffInventoryDoesNotConsumeOriginalOrResetAnything() throws {
         let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: container) }
