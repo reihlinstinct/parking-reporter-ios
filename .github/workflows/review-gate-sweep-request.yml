@@ -1,0 +1,23 @@
+name: Review gate sweep request
+
+# Unprivileged PR-event ping for the Review gate. GitHub policy blocks
+# pull_request_target on public repos (startup_failure, 2026-12-03), so this
+# workflow runs on the PR event with no token permissions and no secrets, and
+# its completion wakes the privileged Review gate through workflow_run. The
+# gate then runs default-branch code and sweeps all open PRs. A PR may rewrite
+# this file in its own run; with permissions: {} and no secrets that changes
+# nothing beyond a no-op ping.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - run: 'true'
