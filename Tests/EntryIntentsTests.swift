@@ -29,6 +29,23 @@ final class EntryIntentsTests: XCTestCase {
         hint.replace(with: .newReport)
         XCTAssertNil(hint.consume())
     }
+    func testCategoryHintIsClearedByAnyLaterEntryAndNeverReusedByTheNextImport() {
+        var hint = EntryCategoryHint()
+        // A shared-photo entry after a category entry drops the old hint.
+        hint.replace(with: .newReportInCategory("broken_sign"))
+        hint.replace(with: .sharedPhoto("shared-" + String(repeating: "a", count: 32) + ".original"))
+        XCTAssertNil(hint.category)
+        // An unknown category code never leaves a stale earlier hint behind.
+        hint.replace(with: .newReportInCategory("faded_crosswalk"))
+        hint.replace(with: .newReportInCategory("not_a_category"))
+        XCTAssertNil(hint.consume())
+        // Two imports in a row with one entry: only the first takes the hint, the second starts unknown.
+        hint.replace(with: .newReportInCategory("sidewalk_parking"))
+        XCTAssertEqual(hint.consume(), .sidewalkParking)
+        XCTAssertNil(hint.consume())
+        XCTAssertNil(hint.category)
+    }
+
     func testManualHandoffInventoryDoesNotConsumeOriginalOrResetAnything() throws {
         let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: container) }
