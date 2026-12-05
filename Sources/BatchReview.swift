@@ -12,6 +12,10 @@ struct VehicleReview: Equatable {
     var plate: String = ""
     var category: ReportCategory = .unknown
     var descriptionText: String = ""
+    /// Explicit address for the live send path (slice 5d). Never guessed
+    /// from GPS; the pinned directory must resolve it exactly.
+    var street: String = ""
+    var house: String = ""
 
     /// A vehicle can enter the send path only once its category is chosen
     /// and, for categories that need one (sidewalk parking), a plate is set.
@@ -22,6 +26,16 @@ struct VehicleReview: Equatable {
             return !plate.trimmingCharacters(in: .whitespaces).isEmpty
         }
         return true
+    }
+}
+
+extension VehicleReview {
+    /// Stricter than `isReady`: the live send also needs a description and an
+    /// explicit street and house. `isReady` stays as the review-screen rule.
+    var isReadyToSend: Bool {
+        func filled(_ t: String) -> Bool { !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return isReady && category.municipalSubjectCode != nil
+            && filled(descriptionText) && filled(street) && filled(house)
     }
 }
 
