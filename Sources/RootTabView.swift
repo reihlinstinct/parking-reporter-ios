@@ -226,7 +226,7 @@ struct SentReportDetailView: View {
         NavigationView {
             VStack(alignment: .leading, spacing: 12) {
                 row("reports.detail.case", detail.identifier, "detail-case")
-                row("reports.detail.sent", detail.sentOn, "detail-sent")
+                row("reports.detail.sent", detail.journalUpdatedOn, "detail-sent")
                 row("reports.detail.category", detail.category, "detail-category")
                 row("reports.detail.address", detail.address, "detail-address")
                 Spacer()

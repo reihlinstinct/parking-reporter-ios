@@ -160,7 +160,7 @@ final class FullReportAcceptanceTests: XCTestCase {
                                       stateWrittenAtMs: entries[0].stateWrittenAtMs,
                                       decodeDraft: decodeDraft, categoryLabel: categoryLabel)
         // Independently computed expected date (#156): derived from the journal
-        // timestamp with its own fixed calendar, not by feeding detail.sentOn back in.
+        // timestamp with its own fixed calendar, not by feeding detail.journalUpdatedOn back in.
         let writtenMs = try XCTUnwrap(entries[0].stateWrittenAtMs)
         var jerusalem = Calendar(identifier: .gregorian)
         jerusalem.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Jerusalem"))
@@ -169,9 +169,9 @@ final class FullReportAcceptanceTests: XCTestCase {
         let day = try XCTUnwrap(parts.day)
         let month = try XCTUnwrap(parts.month)
         let year = try XCTUnwrap(parts.year)
-        let expectedSentOn = String(format: "%02d/%02d/%04d", day, month, year)
+        let expectedJournalUpdatedOn = String(format: "%02d/%02d/%04d", day, month, year)
         XCTAssertEqual(detail, SentReportDetail(stableId: stableId, identifier: "2000-0000000",
-                                                sentOn: expectedSentOn,
+                                                journalUpdatedOn: expectedJournalUpdatedOn,
                                                 category: "רכב חונה על המדרכה",
                                                 address: "הפלמח 900"))
     }
