@@ -148,7 +148,7 @@ enum ImportCompletionRunner {
     static func run(_ completion: ImportCompletion,
                     discardImportedPhoto: () -> Void,
                     showPreviewFailure: () -> Void,
-                    discardStagedOriginal: () -> Void,
+                    discardStagedOriginal: @escaping () -> Void,
                     accepted: (_ discardStaged: () -> Void) -> Void) {
         switch completion {
         case .stale:
