@@ -81,6 +81,40 @@ final class EntryIntentsTests: XCTestCase {
         } }
     }
 
+    /// Drives each completion through the runner the view now uses and records which effects fire.
+    private func effects(_ completion: ImportCompletion) -> [String] {
+        var log: [String] = []
+        ImportCompletionRunner.run(completion,
+                                   discardImportedPhoto: { log.append("discardPhoto") },
+                                   showPreviewFailure: { log.append("previewFailure") },
+                                   discardStagedOriginal: { log.append("discardStaged") },
+                                   accepted: { discardStaged in
+            log.append("screenStateStart"); discardStaged(); log.append("screenStateEnd")
+        })
+        return log
+    }
+
+    func testRunnerStaleDiscardsOnlyThePhotoAndKeepsStagedOriginal() {
+        XCTAssertEqual(effects(.stale), ["discardPhoto"])
+    }
+
+    func testRunnerPreviewFailureOnlyShowsFailureAndKeepsStagedOriginal() {
+        XCTAssertEqual(effects(.previewFailed), ["previewFailure"])
+    }
+
+    func testRunnerAcceptedDiscardsStagedOriginalAtItsPositionInTheAcceptSequence() {
+        XCTAssertEqual(effects(.accepted), ["screenStateStart", "discardStaged", "screenStateEnd"])
+    }
+
+    func testRunnerAcceptedWithoutCallingDiscardStagedNeverDiscards() {
+        var log: [String] = []
+        ImportCompletionRunner.run(.accepted, discardImportedPhoto: { log.append("discardPhoto") },
+                                   showPreviewFailure: { log.append("previewFailure") },
+                                   discardStagedOriginal: { log.append("discardStaged") },
+                                   accepted: { _ in log.append("screenState") })
+        XCTAssertEqual(log, ["screenState"])
+    }
+
     func testManualHandoffInventoryDoesNotConsumeOriginalOrResetAnything() throws {
         let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: container) }

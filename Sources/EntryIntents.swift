@@ -140,3 +140,25 @@ enum ImportCompletion: Equatable {
     var replacesScreenState: Bool { self == .accepted }
     var discardsStagedOriginal: Bool { self == .accepted }
 }
+
+/// Runs the side effects of a finished import in the same shape the view used inline, so tests
+/// can assert which effects fire for each path. `accepted` receives `discardStaged`, which the
+/// view calls at its original spot in the accept sequence; it only discards on the accepted path.
+enum ImportCompletionRunner {
+    static func run(_ completion: ImportCompletion,
+                    discardImportedPhoto: () -> Void,
+                    showPreviewFailure: () -> Void,
+                    discardStagedOriginal: () -> Void,
+                    accepted: (_ discardStaged: () -> Void) -> Void) {
+        switch completion {
+        case .stale:
+            if completion.discardsImportedPhoto { discardImportedPhoto() }
+        case .previewFailed:
+            if completion.showsPreviewFailure { showPreviewFailure() }
+        case .accepted:
+            if completion.replacesScreenState {
+                accepted { if completion.discardsStagedOriginal { discardStagedOriginal() } }
+            }
+        }
+    }
+}
