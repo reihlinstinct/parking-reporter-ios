@@ -69,14 +69,21 @@ final class LiveSendCoordinatorTests: XCTestCase {
         private let lock = NSLock()
         private var continuation: CheckedContinuation<Void, Never>?
         private var entered = false
+        private var released = false
         var hasEntered: Bool { lock.lock(); defer { lock.unlock() }; return entered }
+        /// Holds until `release()`. A release that happened first (a timed-out test cleaning up)
+        /// makes this return immediately, so an in-flight confirm can never hang.
         func hold() async {
             await withCheckedContinuation { (next: CheckedContinuation<Void, Never>) in
-                lock.lock(); continuation = next; entered = true; lock.unlock()
+                lock.lock()
+                entered = true
+                if released { lock.unlock(); next.resume(); return }
+                continuation = next
+                lock.unlock()
             }
         }
         func release() {
-            lock.lock(); let next = continuation; continuation = nil; lock.unlock()
+            lock.lock(); released = true; let next = continuation; continuation = nil; lock.unlock()
             next?.resume()
         }
     }
@@ -89,16 +96,26 @@ final class LiveSendCoordinatorTests: XCTestCase {
         })
     }
 
-    private func waitUntilSending(_ gate: Gate) async {
-        for _ in 0..<2000 where !gate.hasEntered { await Task.yield() }
-        XCTAssertTrue(gate.hasEntered, "submit never started")
+    /// Waits (bounded, real time) until the stub submit is held. On timeout it fails and releases the
+    /// gate so the in-flight confirm can finish, and the caller stops instead of asserting against a
+    /// batch that was never held.
+    private func waitUntilSending(_ gate: Gate, inFlight: Task<[BatchOutcome], Error>) async -> Bool {
+        let deadline = Date().addingTimeInterval(10)
+        while !gate.hasEntered && Date() < deadline { try? await Task.sleep(nanoseconds: 2_000_000) }
+        guard gate.hasEntered else {
+            XCTFail("submit never started")
+            gate.release()
+            _ = try? await inFlight.value
+            return false
+        }
+        return true
     }
 
     func testConfirmWhileSendingRefusesAndNeverSendsTwice() async throws {
         let c = Counter(); let gate = Gate(); let co = gatedCoordinator(c, gate)
         try co.prepare([vehicle("a")])
         let first = Task { try await co.confirm() }
-        await waitUntilSending(gate)
+        guard await waitUntilSending(gate, inFlight: first) else { return }
         XCTAssertEqual(co.phase, .sending)
         // Re-entrant confirm and prepare are both refused while the first send is in flight.
         do { _ = try await co.confirm(); XCTFail("re-entrant confirm sent") }
@@ -117,7 +134,7 @@ final class LiveSendCoordinatorTests: XCTestCase {
         let c = Counter(); let gate = Gate(); let co = gatedCoordinator(c, gate)
         try co.prepare([vehicle("a")])
         let first = Task { try await co.confirm() }
-        await waitUntilSending(gate)
+        guard await waitUntilSending(gate, inFlight: first) else { return }
         first.cancel()
         gate.release()
         let outcomes = try await first.value
