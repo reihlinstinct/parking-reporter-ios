@@ -3,6 +3,17 @@ import XCTest
 /// Regression for #166: proves the manual-entry button is reachable with the keyboard up
 /// and attaches EN/HE screenshots to the xcresult.
 final class AddressEditorKeyboardCaptureUITests: XCTestCase {
+    /// A tap on a loaded runner can land before the field takes keyboard focus, and typeText then
+    /// fails with "no keyboard focus" (flake class #174). Wait for focus and re-tap, a few times;
+    /// a field that never takes focus still fails the test at typeText.
+    private func focus(_ field: XCUIElement) {
+        for _ in 0..<3 {
+            field.tap()
+            let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+            if XCTWaiter().wait(for: [focused], timeout: 5) == .completed { return }
+        }
+    }
+
     private func run(_ lang: String, done: String) throws {
         let app = XCUIApplication()
         app.launchArguments = ["--preview-\(lang)"]
@@ -11,9 +22,9 @@ final class AddressEditorKeyboardCaptureUITests: XCTestCase {
         app.buttons["open-address-editor"].tap()
         let street = app.textFields["address-street"]
         XCTAssertTrue(street.waitForExistence(timeout: 10))
-        street.tap(); street.typeText("אלסוואנה")
+        focus(street); street.typeText("אלסוואנה")
         let house = app.textFields["address-house"]
-        house.tap(); house.typeText("1")
+        focus(house); house.typeText("1")
         app.buttons["find-address"].tap()
         XCTAssertTrue(app.staticTexts["lookup-unsupported"].waitForExistence(timeout: 10))
         // Bring the keyboard up again on a field, then require the button to be reachable.
