@@ -1,0 +1,82 @@
+import importlib.util
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+P = Path(__file__).resolve().parent / 'check_staged_original_calls.py'
+spec = importlib.util.spec_from_file_location('check_staged_original_calls', P)
+g = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = g
+spec.loader.exec_module(g)
+
+GOOD = '''
+struct V {
+    private func accept(_ r: Int) {}
+    private func acceptImported(_ result: Int, sharedName: String? = nil) {
+        DispatchQueue.global().async {
+            DispatchQueue.main.async {
+                ImportCompletionRunner.run(ImportCompletion.classify(generationCurrent: a, previewValidated: false),
+                                           discardImportedPhoto: {}, showPreviewFailure: { busy = false },
+                                           discardStagedOriginal: {}, accepted: { _ in })
+            }
+            DispatchQueue.main.async {
+                ImportCompletionRunner.run(ImportCompletion.classify(generationCurrent: a, previewValidated: true),
+                                           discardImportedPhoto: { discardImport(photo) }, showPreviewFailure: {},
+                                           discardStagedOriginal: {
+                    guard let name = sharedName else { return }
+                    DispatchQueue.global().async { SharedInbox.discard(name, container: c) }
+                }, accepted: { discardStaged in discardStaged() })
+            }
+        }
+    }
+    private func other() {}
+}
+'''
+
+
+def tree(app_text, extra=None):
+    root = Path(tempfile.mkdtemp())
+    (root / 'Sources').mkdir()
+    (root / 'Sources/ReporterApp.swift').write_text(app_text)
+    for name, text in (extra or {}).items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text)
+    return root
+
+
+class AuditTests(unittest.TestCase):
+    def test_good_tree_passes(self):
+        self.assertEqual(g.audit(tree(GOOD)), [])
+
+    def test_discard_moved_into_the_failure_path_fails(self):
+        bad = GOOD.replace('discardStagedOriginal: {}, accepted: { _ in })',
+                           'discardStagedOriginal: { SharedInbox.discard(n, container: c) }, accepted: { _ in })')
+        self.assertTrue(g.audit(tree(bad)))
+
+    def test_discard_called_outside_the_closure_fails(self):
+        bad = GOOD.replace('private func other() {}', 'private func other() { SharedInbox.discard(n, container: c) }')
+        self.assertTrue(any('rule 1' in p for p in g.audit(tree(bad))))
+
+    def test_second_call_in_another_file_fails(self):
+        extra = {'Sources/Other.swift': 'func f() { SharedInbox.discard(n, container: c) }'}
+        self.assertTrue(any('rule 1' in p for p in g.audit(tree(GOOD, extra))))
+
+    def test_call_before_validation_in_accept_fails(self):
+        bad = GOOD.replace('DispatchQueue.global().async {\n            DispatchQueue.main.async {\n                ImportCompletionRunner.run(ImportCompletion.classify(generationCurrent: a, previewValidated: false)',
+                           'SharedInbox.discard(n, container: c)\n        DispatchQueue.global().async {\n            DispatchQueue.main.async {\n                ImportCompletionRunner.run(ImportCompletion.classify(generationCurrent: a, previewValidated: false)')
+        self.assertTrue(g.audit(tree(bad)))
+
+    def test_commented_call_is_ignored(self):
+        text = GOOD.replace('private func other() {}', '// SharedInbox.discard(x, container: c)\n    private func other() {}')
+        self.assertEqual(g.audit(tree(text)), [])
+
+    def test_missing_function_fails(self):
+        self.assertTrue(g.audit(tree('struct V {}')))
+
+    def test_real_repository_passes(self):
+        self.assertEqual(g.audit(Path(__file__).resolve().parents[1]), [])
+
+
+if __name__ == '__main__':
+    unittest.main()

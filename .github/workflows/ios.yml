@@ -22,6 +22,8 @@ jobs:
       - run: python3 -m unittest discover -s scripts -p "test_check_device_docs.py"
       - run: python3 -m unittest discover -s scripts -p "test_collect_parity_evidence.py"
       - run: python3 -m unittest discover -s scripts -p "test_check_mock_suite_ran.py"
+      - run: python3 scripts/check_staged_original_calls.py
+      - run: python3 -m unittest discover -s scripts -p "test_check_staged_original_calls.py"
       - run: cd tools && python3 -m unittest test_l2tp_macos -v
       - run: brew install xcodegen
       - run: xcodegen generate
