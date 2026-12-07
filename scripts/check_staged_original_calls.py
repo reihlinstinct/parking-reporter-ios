@@ -30,28 +30,45 @@ def code_files(root):
 
 
 def strip_comments_and_strings(text):
-    """Remove // and (nested) /* */ comments and string literal contents, keeping line breaks.
+    """Remove // and (nested) /* */ comments and string literal text, keeping line breaks.
 
     A call token or a brace inside a comment or a string must not count as code. Handles
-    "..." with escapes, triple-quoted strings and raw strings (any number of # around the quotes, single or
-    triple-quoted). String interpolation is not parsed: its contents are dropped with the string.
+    "..." with escapes, triple-quoted strings and raw strings (any number of # around the quotes,
+    single or triple-quoted). Swift runs string interpolation, so the contents of \\( ... ) (and
+    \\#( ... ) in a raw string) are kept as code, recursively, inside the stripped string.
     """
+    out, _ = _scan(text, 0, False)
+    return out
+
+
+def _interpolation(text, i, hashes, out):
+    """If an interpolation opens at i, scan its code, append it and return the index after it."""
+    opener = '\\' + hashes + '('
+    if text[i:i + len(opener)] != opener:
+        return None
+    inner, j = _scan(text, i + len(opener), True)
+    out.append(' (' + inner + ') ')
+    return j
+
+
+def _scan(text, i, in_interp):
     out = []
-    i, n = 0, len(text)
+    n = len(text)
+    depth = 0
     while i < n:
         two = text[i:i + 2]
         if two == '//':
             while i < n and text[i] != '\n':
                 i += 1
         elif two == '/*':
-            depth = 1
+            depth_c = 1
             i += 2
-            while i < n and depth:
+            while i < n and depth_c:
                 if text[i:i + 2] == '/*':
-                    depth += 1
+                    depth_c += 1
                     i += 2
                 elif text[i:i + 2] == '*/':
-                    depth -= 1
+                    depth_c -= 1
                     i += 2
                 else:
                     if text[i] == '\n':
@@ -65,6 +82,10 @@ def strip_comments_and_strings(text):
             out.append('""')
             i = m.end()
             while i < n and text[i:i + len(end_token)] != end_token:
+                j = _interpolation(text, i, hashes, out)
+                if j is not None:
+                    i = j
+                    continue
                 if text[i] == '\n':
                     if not triple:
                         break
@@ -75,6 +96,10 @@ def strip_comments_and_strings(text):
             out.append('""')
             i += 3
             while i < n and text[i:i + 3] != '"""':
+                j = _interpolation(text, i, '', out)
+                if j is not None:
+                    i = j
+                    continue
                 if text[i] == '\\':
                     i += 1
                 if i < n and text[i] == '\n':
@@ -85,14 +110,25 @@ def strip_comments_and_strings(text):
             out.append('""')
             i += 1
             while i < n and text[i] != '"' and text[i] != '\n':
+                j = _interpolation(text, i, '', out)
+                if j is not None:
+                    i = j
+                    continue
                 if text[i] == '\\':
                     i += 1
                 i += 1
             i += 1
         else:
+            if in_interp:
+                if text[i] == '(':
+                    depth += 1
+                elif text[i] == ')':
+                    if depth == 0:
+                        return ''.join(out), i + 1
+                    depth -= 1
             out.append(text[i])
             i += 1
-    return ''.join(out)
+    return ''.join(out), i
 
 
 def paren_end(text, open_index):

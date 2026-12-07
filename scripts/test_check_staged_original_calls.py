@@ -135,6 +135,30 @@ class AuditTests(unittest.TestCase):
     def test_missing_function_fails(self):
         self.assertTrue(g.audit(tree('struct V {}')))
 
+    def test_discard_inside_ordinary_interpolation_outside_the_closure_fails(self):
+        call = 'SharedInbox.discard(n, container: c)'
+        text = GOOD.replace('private func other() {}', 'private func other() { let s = "x\\(' + call + ')y" }')
+        self.assertTrue(any('rule 1' in p for p in g.audit(tree(text))))
+
+    def test_discard_inside_raw_interpolation_outside_the_closure_fails(self):
+        call = 'SharedInbox.discard(n, container: c)'
+        text = GOOD.replace('private func other() {}', 'private func other() { let s = #"x\\#(' + call + ')y"# }')
+        self.assertTrue(any('rule 1' in p for p in g.audit(tree(text))))
+
+    def test_discard_inside_triple_quoted_interpolation_fails(self):
+        call = 'SharedInbox.discard(n, container: c)'
+        text = GOOD.replace('private func other() {}', 'private func other() { let s = """\n\\(' + call + ')\n""" }')
+        self.assertTrue(any('rule 1' in p for p in g.audit(tree(text))))
+
+    def test_nested_string_with_parens_inside_interpolation_is_balanced(self):
+        text = GOOD.replace('private func other() {}', 'private func other() { let s = "a\\(f(")"))b" }')
+        self.assertEqual(g.audit(tree(text)), [])
+
+    def test_plain_backslash_hash_text_in_raw_string_is_not_interpolation(self):
+        call = 'SharedInbox.discard(n, container: c)'
+        text = GOOD.replace('private func other() {}', 'private func other() { let s = #"x\\(' + call + ')y"# }')
+        self.assertEqual(g.audit(tree(text)), [])
+
     def test_real_repository_passes(self):
         self.assertEqual(g.audit(Path(__file__).resolve().parents[1]), [])
 
