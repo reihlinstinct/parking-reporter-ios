@@ -41,6 +41,27 @@ struct AddressEditorView: View {
 
     var body: some View {
         NavigationView {
+            VStack(spacing: 0) {
+            // Pinned outside the scrolling Form on purpose (#166): with the keyboard up the Form
+            // scrolls to the focused field, and rows scrolled out of view are not reachable.
+            // This banner never scrolls, so the way forward stays visible and tappable.
+            if model.lookupUnsupported && !model.hasConfirmedCoordinates {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(language.text("אין עדיין נתוני כתובות לרחוב הזה. אפשר להקליד את המיקום ידנית.", "There is no address data for this street yet. You can type the location by hand."))
+                        .font(.caption).foregroundColor(.orange)
+                        .accessibilityIdentifier("lookup-unsupported")
+                    if let typeByHand = typeByHand {
+                        Button { typeByHand() } label: {
+                            Text(language.text("הקלדת המיקום ידנית", "Type the location by hand")).frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("type-location-by-hand")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(Color(.secondarySystemGroupedBackground))
+            }
             Form {
                 if model.hasConfirmedCoordinates {
                     Section {
@@ -84,19 +105,6 @@ struct AddressEditorView: View {
                         }
                         if photoLatitude != nil && photoLongitude != nil {
                             Text(language.text("לתמונה יש מיקום משלה; הוא לא יוחלף.", "The photo has its own location; it will not be replaced.")).font(.caption).foregroundColor(.secondary)
-                        }
-                    }
-                    if model.lookupUnsupported {
-                        Section {
-                            Text(language.text("אין עדיין נתוני כתובות לרחוב הזה. אפשר להקליד את המיקום ידנית.", "There is no address data for this street yet. You can type the location by hand."))
-                                .font(.caption).foregroundColor(.orange)
-                                .accessibilityIdentifier("lookup-unsupported")
-                            if let typeByHand = typeByHand {
-                                Button { typeByHand() } label: {
-                                    Text(language.text("הקלדת המיקום ידנית", "Type the location by hand")).frame(minHeight: 44)
-                                }
-                                .accessibilityIdentifier("type-location-by-hand")
-                            }
                         }
                     }
                     Section {
@@ -163,6 +171,7 @@ struct AddressEditorView: View {
                         }
                     }
                 }
+            }
             }
             .navigationTitle(language.text("מיקום", "Location"))
             .navigationBarTitleDisplayMode(.inline)
