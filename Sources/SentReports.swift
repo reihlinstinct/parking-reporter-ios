@@ -161,7 +161,7 @@ struct SentReportDetail: Equatable, Identifiable {
     var id: String { stableId }
     let identifier: String
     /// Local journal-write date, not the municipal acceptance time.
-    let sentOn: String?
+    let journalUpdatedOn: String?
     let category: String?
     let address: String?
 }
@@ -191,5 +191,5 @@ func sentReportDetail(
     }
     var address: String?
     if let text = draft?.address, !text.isEmpty { address = text }
-    return SentReportDetail(stableId: record.stableId, identifier: identifier, sentOn: date, category: category, address: address)
+    return SentReportDetail(stableId: record.stableId, identifier: identifier, journalUpdatedOn: date, category: category, address: address)
 }

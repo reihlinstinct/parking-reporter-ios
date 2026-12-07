@@ -72,7 +72,7 @@ final class SentReportsTests: XCTestCase {
             decodeDraft: decodeLedgerDraft,
             categoryLabel: { ReportCategory(rawValue: $0)?.title(.english) })
         XCTAssertEqual(detail.identifier, "2000-0000001")
-        XCTAssertEqual(detail.sentOn, "02/06/2026")
+        XCTAssertEqual(detail.journalUpdatedOn, "02/06/2026")
         XCTAssertEqual(detail.category, "Vehicle on sidewalk")
         XCTAssertEqual(detail.address, "הפלמח 900")
     }
@@ -87,7 +87,7 @@ final class SentReportsTests: XCTestCase {
         let first = detail("report-a")
         let second = detail("report-b")
         XCTAssertEqual(first.identifier, second.identifier)
-        XCTAssertEqual(first.sentOn, second.sentOn)
+        XCTAssertEqual(first.journalUpdatedOn, second.journalUpdatedOn)
         XCTAssertEqual(first.category, second.category)
         XCTAssertEqual(first.address, second.address)
         XCTAssertNotEqual(first.id, second.id)
@@ -108,7 +108,7 @@ final class SentReportsTests: XCTestCase {
             record: record, identifier: "web-2", stateWrittenAtMs: nil,
             decodeDraft: decodeLedgerDraft, categoryLabel: { _ in "unused" })
         XCTAssertEqual(detail.identifier, "web-2")
-        XCTAssertNil(detail.sentOn)
+        XCTAssertNil(detail.journalUpdatedOn)
         XCTAssertNil(detail.category)
         XCTAssertNil(detail.address)
         // Unknown category code: row hidden, not a crash or a raw code.
@@ -118,7 +118,7 @@ final class SentReportsTests: XCTestCase {
             record: unknown, identifier: "web-2", stateWrittenAtMs: 0,
             decodeDraft: decodeLedgerDraft, categoryLabel: { ReportCategory(rawValue: $0)?.title(.english) })
         XCTAssertNil(detail2.category)
-        XCTAssertNil(detail2.sentOn) // 0 ms means unknown
+        XCTAssertNil(detail2.journalUpdatedOn) // 0 ms means unknown
         XCTAssertEqual(detail2.address, "x")
     }
 
