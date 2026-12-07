@@ -3,20 +3,20 @@
 <rect width="900" height="650" rx="12" fill="#ffffff"/>
 <g font-family="Arial, sans-serif">
 <text x="28" y="38" font-size="24" fill="#251f21" font-weight="600">Repository dashboard / IOS</text>
-<text x="28" y="64" font-size="14" fill="#585254" font-weight="400">Main 3e0149e86b | Snapshot 2026-12-07 12:12:33Z</text>
+<text x="28" y="64" font-size="14" fill="#585254" font-weight="400">Main 91a6d1aec1 | Snapshot 2026-12-07 13:24:13Z</text>
 <path d="M28 82H872" stroke="#eae9ea"/>
 <text x="28" y="112" font-size="18" fill="#251f21" font-weight="600">Source size</text>
 <text x="28" y="145" font-size="22" fill="#251f21" font-weight="600">8,280 production code lines</text>
-<text x="28" y="170" font-size="14" fill="#585254" font-weight="400">7,341 test lines</text>
+<text x="28" y="170" font-size="14" fill="#585254" font-weight="400">7,377 test lines</text>
 <text x="28" y="194" font-size="13" fill="#585254" font-weight="400">cloc 2.08: excludes blank lines and comment-only lines.</text>
 <text x="28" y="214" font-size="13" fill="#585254" font-weight="400">Sources Swift only; excludes data, tools and extensions.</text>
 <text x="28" y="250" font-size="18" fill="#251f21" font-weight="600">Source trend</text>
 <path d="M70 275V375H825" stroke="#eae9ea" fill="none"/>
-<polyline fill="none" stroke="#251f21" stroke-width="3" points="70.0,342.5 123.9,337.4 177.9,337.4 231.8,337.4 285.7,337.4 339.6,337.4 393.6,337.4 447.5,337.4 501.4,337.2 555.4,337.2 609.3,332.2 663.2,332.1 717.1,332.0 771.1,331.8 825.0,322.0"/>
-<circle cx="825.0" cy="322.0" r="4" fill="#251f21"/>
-<polyline fill="none" stroke="#73a89a" stroke-width="3" points="70.0,346.4 123.9,342.3 177.9,340.9 231.8,340.9 285.7,340.9 339.6,340.9 393.6,340.9 447.5,340.9 501.4,340.6 555.4,340.6 609.3,336.7 663.2,336.2 717.1,335.6 771.1,334.9 825.0,328.0"/>
-<circle cx="825.0" cy="328.0" r="4" fill="#73a89a"/>
-<text x="28" y="283" font-size="11" fill="#585254" font-weight="400">15,621</text>
+<polyline fill="none" stroke="#251f21" stroke-width="3" points="70.0,342.6 123.9,337.5 177.9,337.5 231.8,337.5 285.7,337.5 339.6,337.5 393.6,337.5 447.5,337.5 501.4,337.3 555.4,337.3 609.3,332.3 663.2,332.2 717.1,332.1 771.1,331.9 825.0,322.1"/>
+<circle cx="825.0" cy="322.1" r="4" fill="#251f21"/>
+<polyline fill="none" stroke="#73a89a" stroke-width="3" points="70.0,346.5 123.9,342.3 177.9,341.0 231.8,341.0 285.7,341.0 339.6,341.0 393.6,341.0 447.5,341.0 501.4,340.6 555.4,340.6 609.3,336.8 663.2,336.2 717.1,335.6 771.1,335.0 825.0,327.9"/>
+<circle cx="825.0" cy="327.9" r="4" fill="#73a89a"/>
+<text x="28" y="283" font-size="11" fill="#585254" font-weight="400">15,657</text>
 <text x="49" y="379" font-size="11" fill="#585254" font-weight="400">0</text>
 <text x="70" y="398" font-size="12" fill="#585254" font-weight="400">2026-11-23</text>
 <text x="730" y="398" font-size="12" fill="#585254" font-weight="400">2026-12-07</text>
@@ -29,10 +29,10 @@
 <text x="28" y="536" font-size="13" fill="#585254" font-weight="400">No verified line-coverage report available.</text>
 <text x="28" y="558" font-size="13" fill="#585254" font-weight="400">Not 0%. Test counts do not measure coverage.</text>
 <text x="560" y="472" font-size="18" fill="#251f21" font-weight="600">Issues / excludes pull requests</text>
-<text x="560" y="510" font-size="24" fill="#251f21" font-weight="600">68 open</text>
-<text x="720" y="510" font-size="24" fill="#251f21" font-weight="600">42 closed</text>
+<text x="560" y="510" font-size="24" fill="#251f21" font-weight="600">67 open</text>
+<text x="720" y="510" font-size="24" fill="#251f21" font-weight="600">43 closed</text>
 <rect x="560" y="526" width="300" height="12" rx="4" fill="#eae9ea"/>
-<rect x="560" y="526" width="114.5" height="12" rx="4" fill="#73a89a"/>
+<rect x="560" y="526" width="117.3" height="12" rx="4" fill="#73a89a"/>
 <text x="560" y="564" font-size="13" fill="#585254" font-weight="400">Current state, not a release-readiness score.</text>
 <text x="28" y="638" font-size="12" fill="#585254" font-weight="400">Automatic snapshots from main and existing reports. No app tests or live reports are started.</text>
 </g></svg>
