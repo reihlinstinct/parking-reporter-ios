@@ -121,3 +121,44 @@ struct EntryCategoryHint {
         return category
     }
 }
+
+/// How a finished photo import resolves, decided from facts only so the stale and preview-failed
+/// paths can be tested without the view. Stale: a newer import or reset superseded this one, so
+/// the new unreferenced photo is discarded and the screen is left alone. Preview failed (current
+/// generation): the screen shows the failure; the staged original is kept so the person can retry.
+/// (The unreferenced photo is already discarded on the worker thread before that callback.)
+/// Accepted: the only case that replaces the screen state and removes the staged original.
+enum ImportCompletion: Equatable {
+    case stale, previewFailed, accepted
+
+    static func classify(generationCurrent: Bool, previewValidated: Bool) -> ImportCompletion {
+        guard generationCurrent else { return .stale }
+        return previewValidated ? .accepted : .previewFailed
+    }
+    var discardsImportedPhoto: Bool { self == .stale }
+    var showsPreviewFailure: Bool { self == .previewFailed }
+    var replacesScreenState: Bool { self == .accepted }
+    var discardsStagedOriginal: Bool { self == .accepted }
+}
+
+/// Runs the side effects of a finished import in the same shape the view used inline, so tests
+/// can assert which effects fire for each path. `accepted` receives `discardStaged`, which the
+/// view calls at its original spot in the accept sequence; it only discards on the accepted path.
+enum ImportCompletionRunner {
+    static func run(_ completion: ImportCompletion,
+                    discardImportedPhoto: () -> Void,
+                    showPreviewFailure: () -> Void,
+                    discardStagedOriginal: @escaping () -> Void,
+                    accepted: (_ discardStaged: () -> Void) -> Void) {
+        switch completion {
+        case .stale:
+            if completion.discardsImportedPhoto { discardImportedPhoto() }
+        case .previewFailed:
+            if completion.showsPreviewFailure { showPreviewFailure() }
+        case .accepted:
+            if completion.replacesScreenState {
+                accepted { if completion.discardsStagedOriginal { discardStagedOriginal() } }
+            }
+        }
+    }
+}

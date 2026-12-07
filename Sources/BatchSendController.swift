@@ -28,6 +28,7 @@ final class BatchSendController: ObservableObject {
     @Published private(set) var failure: PrepareFailure?
     @Published private(set) var summaries: [Summary] = []
     @Published private(set) var preparing = false
+    @Published private(set) var confirming = false
     let coordinator: LiveSendCoordinator
     private let stage: () async throws -> Staged
 
@@ -52,7 +53,12 @@ final class BatchSendController: ObservableObject {
         }
     }
 
-    func confirm() async { _ = try? await coordinator.confirm() }
+    func confirm() async {
+        guard !confirming else { return }
+        confirming = true
+        defer { confirming = false }
+        _ = try? await coordinator.confirm()
+    }
     func cancel() { coordinator.discard(); summaries = [] }
 }
 

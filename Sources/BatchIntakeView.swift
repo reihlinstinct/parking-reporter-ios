@@ -106,7 +106,12 @@ struct BatchIntakeView: View {
          seed: ((BatchIntakeModel) -> Void)? = nil, onClose: (() -> Void)? = nil) {
         self.language = language
         self.onClose = onClose
+        // The preview/stub submitter exists only in debug builds; a release binary ignores the flag.
+        #if DEBUG
         let preview = arguments.contains("--preview-batch")
+        #else
+        let preview = false
+        #endif
         // Screenshot-only state: opens the send sheet and stages it (stub submitter, no network).
         autoOpenSend = preview && arguments.contains("--preview-batch-send")
         let model = preview ? BatchIntakeModel(syntheticPhotos: 3) : BatchIntakeModel()

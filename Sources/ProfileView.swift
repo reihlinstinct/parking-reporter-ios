@@ -41,12 +41,14 @@ struct ProfileView: View {
     /// The --preview-profile wiring: always-success preview authentication must never
     /// reach production state, so BOTH the encrypted profile store and the plaintext
     /// missing-field record are isolated (issue #85 preview, issue #92 review).
-    static func preview(language: ReviewLanguage) -> ProfileView {
+    static let previewMissingFilename = "preview-missing-municipal-fields.json"
+    /// `missingFilename` lets a test route the preview's own store to a unique throwaway file.
+    static func preview(language: ReviewLanguage, missingFilename: String = ProfileView.previewMissingFilename) -> ProfileView {
         ProfileView(language: language,
                     store: ProfileStore(service: ProfileStore.productionService + ".preview",
                                         account: "preview",
                                         filename: "preview-reporter-profile.bin"),
-                    missingStore: MissingCredentialStore(filename: "preview-missing-municipal-fields.json"),
+                    missingStore: MissingCredentialStore(filename: missingFilename),
                     gate: AuthenticationGate(provider: PreviewDeviceAuthentication()))
     }
 
