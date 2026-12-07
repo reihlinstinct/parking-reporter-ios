@@ -71,6 +71,31 @@ class AuditTests(unittest.TestCase):
         text = GOOD.replace('private func other() {}', '// SharedInbox.discard(x, container: c)\n    private func other() {}')
         self.assertEqual(g.audit(tree(text)), [])
 
+    def test_block_commented_call_is_ignored(self):
+        text = GOOD.replace('private func other() {}', '/* SharedInbox.discard(x, container: c) */\n    private func other() {}')
+        self.assertEqual(g.audit(tree(text)), [])
+
+    def test_multiline_and_nested_block_comment_call_is_ignored(self):
+        text = GOOD.replace('private func other() {}', '/* outer /* inner */\n SharedInbox.discard(x, container: c)\n */\n    private func other() {}')
+        self.assertEqual(g.audit(tree(text)), [])
+
+    def test_block_comment_cannot_stand_in_for_the_real_call(self):
+        bad = GOOD.replace('DispatchQueue.global().async { SharedInbox.discard(name, container: c) }',
+                           '/* SharedInbox.discard(name, container: c) */')
+        self.assertTrue(g.audit(tree(bad)))
+
+    def test_call_text_inside_a_string_is_not_a_call(self):
+        text = GOOD.replace('private func other() {}', 'private func other() { let s = "SharedInbox.discard(x, container: c)" }')
+        self.assertEqual(g.audit(tree(text)), [])
+
+    def test_brace_inside_a_string_does_not_break_closure_matching(self):
+        text = GOOD.replace('guard let name = sharedName else { return }', 'guard let name = sharedName else { return }\n                    let note = "} {"')
+        self.assertEqual(g.audit(tree(text)), [])
+
+    def test_triple_quoted_string_is_ignored(self):
+        text = GOOD.replace('private func other() {}', 'private func other() { let s = """\n SharedInbox.discard(x, container: c)\n """ }')
+        self.assertEqual(g.audit(tree(text)), [])
+
     def test_missing_function_fails(self):
         self.assertTrue(g.audit(tree('struct V {}')))
 

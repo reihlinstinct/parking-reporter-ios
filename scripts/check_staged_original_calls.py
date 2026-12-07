@@ -28,8 +28,56 @@ def code_files(root):
             yield from sorted(base.rglob('*.swift'))
 
 
-def strip_line_comments(text):
-    return re.sub(r'//[^\n]*', '', text)
+def strip_comments_and_strings(text):
+    """Remove // and (nested) /* */ comments and string literal contents, keeping line breaks.
+
+    A call token or a brace inside a comment or a string must not count as code. Handles
+    "..." with escapes and triple-quoted strings. Raw strings (#"..."#) are not handled, and
+    none exist in the audited files.
+    """
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        two = text[i:i + 2]
+        if two == '//':
+            while i < n and text[i] != '\n':
+                i += 1
+        elif two == '/*':
+            depth = 1
+            i += 2
+            while i < n and depth:
+                if text[i:i + 2] == '/*':
+                    depth += 1
+                    i += 2
+                elif text[i:i + 2] == '*/':
+                    depth -= 1
+                    i += 2
+                else:
+                    if text[i] == '\n':
+                        out.append('\n')
+                    i += 1
+        elif text[i:i + 3] == '"""':
+            out.append('""')
+            i += 3
+            while i < n and text[i:i + 3] != '"""':
+                if text[i] == '\\':
+                    i += 1
+                if i < n and text[i] == '\n':
+                    out.append('\n')
+                i += 1
+            i += 3
+        elif text[i] == '"':
+            out.append('""')
+            i += 1
+            while i < n and text[i] != '"' and text[i] != '\n':
+                if text[i] == '\\':
+                    i += 1
+                i += 1
+            i += 1
+        else:
+            out.append(text[i])
+            i += 1
+    return ''.join(out)
 
 
 def run_calls(body):
@@ -58,13 +106,13 @@ def audit(root):
     problems = []
     total = 0
     for path in code_files(root):
-        total += strip_line_comments(path.read_text(errors='ignore')).count(CALL)
+        total += strip_comments_and_strings(path.read_text(errors='ignore')).count(CALL)
     if total != 1:
         problems.append('rule 1: expected exactly one %s call, found %d' % (CALL, total))
     app_path = root / APP
     if not app_path.is_file():
         return problems + ['rule 2: %s is missing' % APP]
-    text = strip_line_comments(app_path.read_text(errors='ignore'))
+    text = strip_comments_and_strings(app_path.read_text(errors='ignore'))
     func = re.search(r'func acceptImported\(', text)
     if not func:
         return problems + ['rule 2: acceptImported not found']
