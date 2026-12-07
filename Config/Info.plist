@@ -35,6 +35,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo for local review. Nothing is submitted.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>One current-location read, only when you tap the button, to fill the report coordinates. Nothing is submitted.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock to view or change reporter details. Nothing is submitted.</string>
 	<key>UIApplicationSceneManifest</key>

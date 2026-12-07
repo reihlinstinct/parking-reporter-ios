@@ -307,6 +307,9 @@ struct SettingsView: View {
                     NavigationLink(destination: PrivacyView(language: language)) {
                         Label(language.text("פרטיות", "Privacy"), systemImage: "lock.shield")
                     }
+                    NavigationLink(destination: LicensesView(language: language)) {
+                        Label(language.text("רישיונות", "Licenses"), systemImage: "doc.text")
+                    }
                     Text(language.text("אין שליחת דיווחים בגרסה זו.", "Reports are not submitted in this version."))
                         .font(.footnote).foregroundColor(.secondary)
                 }
