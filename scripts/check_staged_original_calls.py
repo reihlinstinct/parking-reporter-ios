@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 CALL = 'SharedInbox.discard('
+RAW_START = re.compile(r'(#+)("""|")')
 APP = 'Sources/ReporterApp.swift'
 
 
@@ -32,8 +33,8 @@ def strip_comments_and_strings(text):
     """Remove // and (nested) /* */ comments and string literal contents, keeping line breaks.
 
     A call token or a brace inside a comment or a string must not count as code. Handles
-    "..." with escapes and triple-quoted strings. Raw strings (#"..."#) are not handled, and
-    none exist in the audited files.
+    "..." with escapes, triple-quoted strings and raw strings (any number of # around the quotes, single or
+    triple-quoted). String interpolation is not parsed: its contents are dropped with the string.
     """
     out = []
     i, n = 0, len(text)
@@ -56,6 +57,20 @@ def strip_comments_and_strings(text):
                     if text[i] == '\n':
                         out.append('\n')
                     i += 1
+        elif text[i] == '#' and RAW_START.match(text, i):
+            m = RAW_START.match(text, i)
+            hashes = m.group(1)
+            triple = m.group(2) == '"""'
+            end_token = ('"""' if triple else '"') + hashes
+            out.append('""')
+            i = m.end()
+            while i < n and text[i:i + len(end_token)] != end_token:
+                if text[i] == '\n':
+                    if not triple:
+                        break
+                    out.append('\n')
+                i += 1
+            i += len(end_token)
         elif text[i:i + 3] == '"""':
             out.append('""')
             i += 3
@@ -80,13 +95,31 @@ def strip_comments_and_strings(text):
     return ''.join(out)
 
 
+def paren_end(text, open_index):
+    depth = 0
+    for index in range(open_index, len(text)):
+        if text[index] == '(':
+            depth += 1
+        elif text[index] == ')':
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
+
+
 def run_calls(body):
-    """(start, previewValidated flag) for each ImportCompletionRunner.run( call in `body`."""
+    """(start, end, previewValidated flag) for each ImportCompletionRunner.run( call in `body`.
+
+    The flag is read from the call's own argument list (matching parenthesis). An unbalanced call
+    has end -1 and no flag, which the audit reports as a violation (fail closed)."""
     out = []
     for match in re.finditer(r'ImportCompletionRunner\.run\(', body):
-        window = body[match.start():match.start() + 600]
-        flag = re.search(r'previewValidated:\s*(true|false)', window)
-        out.append((match.start(), flag.group(1) if flag else None))
+        end = paren_end(body, match.end() - 1)
+        flag = None
+        if end != -1:
+            found = re.search(r'previewValidated:\s*(true|false)', body[match.start():end])
+            flag = found.group(1) if found else None
+        out.append((match.start(), end, flag))
     return out
 
 
@@ -120,13 +153,13 @@ def audit(root):
     body_end = func.end() + nxt.start() if nxt else len(text)
     body = text[func.start():body_end]
     calls = run_calls(body)
-    valid = [start for start, flag in calls if flag == 'true']
-    failed = [start for start, flag in calls if flag == 'false']
+    valid = [(start, end) for start, end, flag in calls if flag == 'true']
+    failed = [(start, end) for start, end, flag in calls if flag == 'false']
     if len(valid) != 1:
         problems.append('rule 2: expected one previewValidated: true run call in acceptImported, found %d' % len(valid))
     else:
-        start = valid[0]
-        marker = body.find('discardStagedOriginal:', start)
+        start, call_end = valid[0]
+        marker = body.find('discardStagedOriginal:', start, call_end)
         brace = body.find('{', marker) if marker != -1 else -1
         end = closure_end(body, brace) if brace != -1 else -1
         if marker == -1 or end == -1:
@@ -139,9 +172,8 @@ def audit(root):
                 problems.append('rule 2: SharedInbox.discard appears outside the validated closure in acceptImported')
     if len(failed) < 1:
         problems.append('rule 3: no previewValidated: false run call found in acceptImported')
-    for start in failed:
-        window = body[start:start + 900]
-        empty = re.search(r'discardStagedOriginal:\s*\{\s*\}', window)
+    for start, call_end in failed:
+        empty = re.search(r'discardStagedOriginal:\s*\{\s*\}', body[start:call_end])
         if not empty:
             problems.append('rule 3: the preview-failure run call must pass an empty discardStagedOriginal')
     return problems
