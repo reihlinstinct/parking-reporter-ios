@@ -58,4 +58,25 @@ final class AddressShardIndexTests: XCTestCase {
             XCTFail("tampered region must refuse")
         } catch { XCTAssertEqual(error as? AddressShardIndex.Failure, .regionMismatch) }
     }
+
+    /// #172: the bundled index carries known upstream data-quality findings. The index is pinned by
+    /// hash, so fixing the data means regenerating it with a new pin; until then this records the
+    /// accepted findings exactly, so a regenerated index that adds a new anomaly fails here.
+    func testBundledIndexKnownDataQualityFindingsAreExactlyTheAcceptedOnes() throws {
+        let index = try AddressShardIndex.bundled()
+        var codes: [String] = []
+        var missingCodes = 0
+        var formulaLikeNames = 0
+        for row in index.streetRows {
+            if let code = row.value("StreetCode")?.stringValue, !code.isEmpty { codes.append(code) } else { missingCodes += 1 }
+            for key in ["StreetName", "StreetArabicName"] {
+                if let name = row.value(key)?.stringValue, name.hasPrefix("=") || name.hasPrefix("@") { formulaLikeNames += 1 }
+            }
+        }
+        let duplicateCodes = Dictionary(grouping: codes, by: { $0 }).filter { $0.value.count > 1 }.count
+        XCTAssertEqual(index.streetRows.count, 3690)
+        XCTAssertEqual(missingCodes, 2, "streets without a code (accepted, #172)")
+        XCTAssertEqual(duplicateCodes, 6, "street codes used twice (accepted, #172)")
+        XCTAssertEqual(formulaLikeNames, 1, "one spreadsheet-formula name (accepted, #172)")
+    }
 }
