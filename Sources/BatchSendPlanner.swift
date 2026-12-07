@@ -24,7 +24,7 @@ enum BatchSendPlanner {
         var inputs: [LiveSubmitFactory.VehicleInput] = []
         for (index, draft) in assembly.drafts.enumerated() {
             let review = session.review(for: draft.id)
-            guard review.isReadyToSend, let code = review.category.municipalSubjectCode else {
+            guard review.isReadyToSend, let code = review.municipalSubjectCode else {
                 throw Failure.vehicleNotReady(index: index)
             }
             guard let photo = photoBytes(draft), !photo.jpeg.isEmpty else {

@@ -43,7 +43,7 @@ struct BatchSendView: View {
                     ForEach(controller.summaries) { item in
                         VStack(alignment: .leading) {
                             Text(Localizer.shared.string("batch.vehicle_n", language, ["n": String(item.id + 1)])).font(.headline)
-                            Text(item.category.title(language))
+                            Text(item.subjectLabel.isEmpty ? item.category.title(language) : item.subjectLabel)
                             Text(item.address).font(.caption)
                             Text(item.description).font(.caption).foregroundColor(.secondary)
                         }

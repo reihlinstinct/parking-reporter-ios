@@ -53,6 +53,24 @@ final class BatchIntakeModelTests: XCTestCase {
         XCTAssertNotNil(model.stored[photo.evidence.id])
     }
 
+    func testSeedCarriesAMunicipalTopicChosenInThePicker() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("seed-topic-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let bytes = try XCTUnwrap(ReviewPreview.image().jpegData(compressionQuality: 0.9))
+        let photo = try PhotoEvidenceStore(directory: dir).importBytes(bytes)
+        var review = VehicleReview()
+        review.category = .unknown
+        review.subjectCode = "synthetic-topic"; review.subjectRequiresPlate = false; review.subjectLabel = "Synthetic topic"
+        review.descriptionText = "Synthetic text"
+        let model = BatchIntakeModel()
+        model.seed(photo: photo, review: review)
+        let id = try XCTUnwrap(model.assembly.drafts.first?.id)
+        let carried = model.session.review(for: id)
+        XCTAssertEqual(carried.municipalSubjectCode, "synthetic-topic")
+        XCTAssertTrue(carried.isReady, "the topic survives the bridge, so only the address is missing")
+        XCTAssertFalse(carried.isReadyToSend)
+    }
+
     func testSeedWithoutAStoredPhotoAddsNothing() {
         let model = BatchIntakeModel()
         model.seed(photo: nil, review: VehicleReview())

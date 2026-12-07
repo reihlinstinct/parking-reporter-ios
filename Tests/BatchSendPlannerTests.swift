@@ -38,6 +38,40 @@ final class BatchSendPlannerTests: XCTestCase {
         }
     }
 
+    func testCarriedTopicWinsAndMakesAVehicleSendReady() throws {
+        let (a, s0) = try setup(1); var s = s0
+        var r = ready()
+        r.category = .unknown; r.plate = ""
+        r.subjectCode = "synthetic-topic"; r.subjectRequiresPlate = false; r.subjectLabel = "Synthetic topic"
+        XCTAssertTrue(r.isReadyToSend)
+        s.update(a.drafts[0].id, r)
+        let plan = try BatchSendPlanner.plan(assembly: a, session: s, batchID: batch, photoBytes: bytes)
+        XCTAssertEqual(plan[0].subjectCode, "synthetic-topic")
+    }
+
+    func testCarriedTopicThatNeedsAPlateIsNotReadyWithoutOne() {
+        var r = ready()
+        r.category = .unknown; r.plate = ""
+        r.subjectCode = "synthetic-topic"; r.subjectRequiresPlate = true
+        XCTAssertFalse(r.isReady)
+        r.plate = "1234567"
+        XCTAssertTrue(r.isReadyToSend)
+        r.subjectRequiresPlate = nil
+        r.plate = ""
+        XCTAssertFalse(r.isReady, "an unknown plate rule fails closed")
+    }
+
+    func testPickingACategoryReplacesTheCarriedTopic() {
+        var r = ready()
+        r.category = .unknown
+        r.subjectCode = "synthetic-topic"; r.subjectRequiresPlate = false; r.subjectLabel = "Synthetic topic"
+        r.category = .sidewalkParking
+        XCTAssertNil(r.subjectCode)
+        XCTAssertNil(r.subjectRequiresPlate)
+        XCTAssertEqual(r.subjectLabel, "")
+        XCTAssertEqual(r.municipalSubjectCode, ReportCategory.sidewalkParking.municipalSubjectCode)
+    }
+
     func testMissingPhotoRefuses() throws {
         let (a, s0) = try setup(1); var s = s0
         s.update(a.drafts[0].id, ready())

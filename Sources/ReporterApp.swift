@@ -417,6 +417,12 @@ struct ContentView: View {
         review.category = category
         review.plate = plate
         review.descriptionText = draft.description
+        // A topic chosen in the topic picker leaves `category` unknown; carry it as the topic.
+        if let code = draft.subjectCode {
+            review.subjectCode = code
+            review.subjectRequiresPlate = draft.subjectRequiresPlate
+            review.subjectLabel = subjectLabel.isEmpty ? code : subjectLabel
+        }
         return review
     }
     private var categoryValue: String {

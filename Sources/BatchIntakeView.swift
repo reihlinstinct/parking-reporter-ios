@@ -215,6 +215,9 @@ struct BatchReviewPagerView: View {
                     set: { model.update(id, $0) })
                 Form {
                     Section(header: Text(Localizer.shared.string("batch.vehicle_of", language, ["n": String(model.session.currentIndex + 1), "total": String(model.session.pageCount)]))) {
+                        if binding.wrappedValue.subjectCode != nil {
+                            Text(binding.wrappedValue.subjectLabel).accessibilityIdentifier("batch-topic")
+                        }
                         Picker(language.text("קטגוריה", "Category"), selection: binding.category) {
                             ForEach(ReportCategory.allCases) { Text($0.title(language)).tag($0) }
                         }
