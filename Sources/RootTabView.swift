@@ -19,7 +19,9 @@ struct RootTabView: View {
          authentication: DeviceAuthenticating = LocalDeviceAuthentication()) {
         self.arguments = arguments
         _tab = State(initialValue: arguments.contains("--preview-history") ? 1 : arguments.contains("--preview-settings") ? 2 : arguments.contains("--preview-batch") ? 3 : 0)
-        _authGate = StateObject(wrappedValue: AuthenticationGate(provider: authentication))
+        let provider: DeviceAuthenticating = arguments.contains("--preview-no-passcode")
+            ? PreviewNoPasscodeAuthentication() : authentication
+        _authGate = StateObject(wrappedValue: AuthenticationGate(provider: provider))
     }
     var body: some View {
         Group {
@@ -224,7 +226,7 @@ struct SentReportDetailView: View {
         NavigationView {
             VStack(alignment: .leading, spacing: 12) {
                 row("reports.detail.case", detail.identifier, "detail-case")
-                row("reports.detail.sent", detail.sentOn, "detail-sent")
+                row("reports.detail.sent", detail.journalUpdatedOn, "detail-sent")
                 row("reports.detail.category", detail.category, "detail-category")
                 row("reports.detail.address", detail.address, "detail-address")
                 Spacer()
@@ -304,6 +306,9 @@ struct SettingsView: View {
                 Section(header: Text(language.text("מידע", "About"))) {
                     NavigationLink(destination: PrivacyView(language: language)) {
                         Label(language.text("פרטיות", "Privacy"), systemImage: "lock.shield")
+                    }
+                    NavigationLink(destination: LicensesView(language: language)) {
+                        Label(language.text("רישיונות", "Licenses"), systemImage: "doc.text")
                     }
                     Text(language.text("דיווח נשלח לעירייה רק אחרי אישור שלך במסך השליחה.", "A report is sent to the municipality only after you confirm it on the send screen."))
                         .font(.footnote).foregroundColor(.secondary)

@@ -31,6 +31,12 @@ final class FullReportAcceptanceTests: XCTestCase {
 
     /// A store whose Nth durable write fails: the submission must abort
     /// before any network effect.
+    ///
+    /// Serial single-call use only (#157): `writeCalls` and `persisted` are
+    /// unsynchronized, so `@unchecked Sendable` is valid for one awaited
+    /// submission per instance. Add locking and a concurrent regression before
+    /// sharing it across tasks. `withSubmissionLock` is a no-op here and is not
+    /// evidence of the production lock behavior.
     private final class FaultyStore: SubmissionStateStore, @unchecked Sendable {
         private var writeCalls = 0
         let failOnWrite: Int
@@ -153,11 +159,21 @@ final class FullReportAcceptanceTests: XCTestCase {
         let detail = sentReportDetail(record: record, identifier: entries[0].identifier,
                                       stateWrittenAtMs: entries[0].stateWrittenAtMs,
                                       decodeDraft: decodeDraft, categoryLabel: categoryLabel)
+        // Independently computed expected date (#156): derived from the journal
+        // timestamp with its own fixed calendar, not by feeding detail.journalUpdatedOn back in.
+        let writtenMs = try XCTUnwrap(entries[0].stateWrittenAtMs)
+        var jerusalem = Calendar(identifier: .gregorian)
+        jerusalem.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Jerusalem"))
+        let parts = jerusalem.dateComponents([.day, .month, .year],
+                                             from: Date(timeIntervalSince1970: TimeInterval(writtenMs) / 1000))
+        let day = try XCTUnwrap(parts.day)
+        let month = try XCTUnwrap(parts.month)
+        let year = try XCTUnwrap(parts.year)
+        let expectedJournalUpdatedOn = String(format: "%02d/%02d/%04d", day, month, year)
         XCTAssertEqual(detail, SentReportDetail(stableId: stableId, identifier: "2000-0000000",
-                                                sentOn: detail.sentOn,
+                                                journalUpdatedOn: expectedJournalUpdatedOn,
                                                 category: "רכב חונה על המדרכה",
                                                 address: "הפלמח 900"))
-        XCTAssertNotNil(detail.sentOn)
     }
 
     // MARK: - Failure before durable intent sends nothing

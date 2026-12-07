@@ -369,7 +369,8 @@ enum BoundedTransport {
         }
     }
 
-    private final class Delegate: NSObject, URLSessionDataDelegate {
+    /// Internal (not private) only so a unit test can call the redirect refusal directly.
+    final class Delegate: NSObject, URLSessionDataDelegate {
         private let maxBytes: Int
         private var buffer = Data()
         private var response: HTTPURLResponse?

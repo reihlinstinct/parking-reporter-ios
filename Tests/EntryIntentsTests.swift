@@ -29,6 +29,92 @@ final class EntryIntentsTests: XCTestCase {
         hint.replace(with: .newReport)
         XCTAssertNil(hint.consume())
     }
+    func testCategoryHintIsClearedByAnyLaterEntryAndNeverReusedByTheNextImport() {
+        var hint = EntryCategoryHint()
+        // A shared-photo entry after a category entry drops the old hint.
+        hint.replace(with: .newReportInCategory("broken_sign"))
+        hint.replace(with: .sharedPhoto("shared-" + String(repeating: "a", count: 32) + ".original"))
+        XCTAssertNil(hint.category)
+        // An unknown category code never leaves a stale earlier hint behind.
+        hint.replace(with: .newReportInCategory("faded_crosswalk"))
+        hint.replace(with: .newReportInCategory("not_a_category"))
+        XCTAssertNil(hint.consume())
+        // Two imports in a row with one entry: only the first takes the hint, the second starts unknown.
+        hint.replace(with: .newReportInCategory("sidewalk_parking"))
+        XCTAssertEqual(hint.consume(), .sidewalkParking)
+        XCTAssertNil(hint.consume())
+        XCTAssertNil(hint.category)
+    }
+
+    func testImportCompletionStalePathDiscardsPhotoAndNeverTouchesScreenOrStagedOriginal() {
+        for validated in [true, false] {
+            let completion = ImportCompletion.classify(generationCurrent: false, previewValidated: validated)
+            XCTAssertEqual(completion, .stale)
+            XCTAssertTrue(completion.discardsImportedPhoto)
+            XCTAssertFalse(completion.replacesScreenState)
+            XCTAssertFalse(completion.showsPreviewFailure)
+            XCTAssertFalse(completion.discardsStagedOriginal)
+        }
+    }
+
+    func testImportCompletionPreviewFailureShowsErrorAndKeepsStagedOriginal() {
+        let completion = ImportCompletion.classify(generationCurrent: true, previewValidated: false)
+        XCTAssertEqual(completion, .previewFailed)
+        XCTAssertTrue(completion.showsPreviewFailure)
+        XCTAssertFalse(completion.replacesScreenState)
+        XCTAssertFalse(completion.discardsStagedOriginal)
+        // The worker already discarded the unreferenced photo; the callback must not do it twice.
+        XCTAssertFalse(completion.discardsImportedPhoto)
+    }
+
+    func testImportCompletionAcceptedIsTheOnlyPathThatReplacesScreenAndDiscardsStagedOriginal() {
+        let completion = ImportCompletion.classify(generationCurrent: true, previewValidated: true)
+        XCTAssertEqual(completion, .accepted)
+        XCTAssertTrue(completion.replacesScreenState)
+        XCTAssertTrue(completion.discardsStagedOriginal)
+        XCTAssertFalse(completion.discardsImportedPhoto)
+        XCTAssertFalse(completion.showsPreviewFailure)
+        // Agrees with the merged staged-original predicate on every input.
+        for current in [true, false] { for validated in [true, false] {
+            XCTAssertEqual(ImportCompletion.classify(generationCurrent: current, previewValidated: validated).discardsStagedOriginal,
+                           SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: current, previewValidated: validated))
+        } }
+    }
+
+    /// Drives each completion through the runner the view now uses and records which effects fire.
+    private func effects(_ completion: ImportCompletion) -> [String] {
+        var log: [String] = []
+        ImportCompletionRunner.run(completion,
+                                   discardImportedPhoto: { log.append("discardPhoto") },
+                                   showPreviewFailure: { log.append("previewFailure") },
+                                   discardStagedOriginal: { log.append("discardStaged") },
+                                   accepted: { discardStaged in
+            log.append("screenStateStart"); discardStaged(); log.append("screenStateEnd")
+        })
+        return log
+    }
+
+    func testRunnerStaleDiscardsOnlyThePhotoAndKeepsStagedOriginal() {
+        XCTAssertEqual(effects(.stale), ["discardPhoto"])
+    }
+
+    func testRunnerPreviewFailureOnlyShowsFailureAndKeepsStagedOriginal() {
+        XCTAssertEqual(effects(.previewFailed), ["previewFailure"])
+    }
+
+    func testRunnerAcceptedDiscardsStagedOriginalAtItsPositionInTheAcceptSequence() {
+        XCTAssertEqual(effects(.accepted), ["screenStateStart", "discardStaged", "screenStateEnd"])
+    }
+
+    func testRunnerAcceptedWithoutCallingDiscardStagedNeverDiscards() {
+        var log: [String] = []
+        ImportCompletionRunner.run(.accepted, discardImportedPhoto: { log.append("discardPhoto") },
+                                   showPreviewFailure: { log.append("previewFailure") },
+                                   discardStagedOriginal: { log.append("discardStaged") },
+                                   accepted: { _ in log.append("screenState") })
+        XCTAssertEqual(log, ["screenState"])
+    }
+
     func testManualHandoffInventoryDoesNotConsumeOriginalOrResetAnything() throws {
         let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: container) }
@@ -38,6 +124,105 @@ final class EntryIntentsTests: XCTestCase {
         XCTAssertEqual(SharedInbox.read(filename: name, container: container), bytes)
         XCTAssertEqual(SharedInbox.pending(container: container), [name])
         XCTAssertEqual(SharedInbox.load(filename: name, container: container), bytes)
+        XCTAssertEqual(SharedInbox.pending(container: container), [])
+    }
+
+    func testInboxReadAndLoadRefuseSymlinkAndRemoveIt() throws {
+        let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: container) }
+        let real = try SharedInbox.stage(original: Data([0xFF, 0xD8, 0xFF, 0xD9]), container: container)
+        let inbox = try XCTUnwrap(SharedInbox.directory(container: container))
+        let link = "shared-" + String(repeating: "b", count: 32) + ".original"
+        XCTAssertTrue(SharedInbox.isValidFilename(link))
+        try FileManager.default.createSymbolicLink(at: inbox.appendingPathComponent(link),
+                                                   withDestinationURL: inbox.appendingPathComponent(real))
+        XCTAssertNil(SharedInbox.read(filename: link, container: container))
+        XCTAssertNil(SharedInbox.load(filename: link, container: container))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: inbox.appendingPathComponent(link).path))
+        XCTAssertEqual(SharedInbox.read(filename: real, container: container), Data([0xFF, 0xD8, 0xFF, 0xD9]))
+    }
+
+    func testDiscardRemovesPoisonedFileAndIgnoresInvalidNames() throws {
+        let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: container) }
+        let poisoned = try SharedInbox.stage(original: Data("not an image".utf8), container: container)
+        let other = try SharedInbox.stage(original: Data([0xFF, 0xD8, 0xFF, 0xD9]), container: container)
+        let outside = container.appendingPathComponent("outside.txt")
+        try Data("keep".utf8).write(to: outside)
+        SharedInbox.discard("../outside.txt", container: container)
+        SharedInbox.discard("outside.txt", container: container)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path))
+        XCTAssertEqual(Set(SharedInbox.pending(container: container)), Set([poisoned, other]))
+        SharedInbox.discard(poisoned, container: container)
+        XCTAssertEqual(SharedInbox.pending(container: container), [other])
+        XCTAssertNil(SharedInbox.read(filename: poisoned, container: container))
+    }
+
+    func testPendingInventoryListsOldestStagedFirstWithStableTieBreak() throws {
+        let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: container) }
+        let bytes = Data([0xFF, 0xD8, 0xFF, 0xD9])
+        let names = try (0..<3).map { _ in try SharedInbox.stage(original: bytes, container: container) }
+        let inbox = try XCTUnwrap(SharedInbox.directory(container: container))
+        let base = Date().addingTimeInterval(-3600)
+        // Give the three files distinct ages in an order unrelated to their random names.
+        let ages = [names[0]: base.addingTimeInterval(300), names[1]: base, names[2]: base.addingTimeInterval(120)]
+        for (name, date) in ages {
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: inbox.appendingPathComponent(name).path)
+        }
+        XCTAssertEqual(SharedInbox.pending(container: container), [names[1], names[2], names[0]])
+        // Equal dates fall back to name order.
+        for name in names {
+            try FileManager.default.setAttributes([.modificationDate: base], ofItemAtPath: inbox.appendingPathComponent(name).path)
+        }
+        XCTAssertEqual(SharedInbox.pending(container: container), names.sorted())
+        // The foreground offer takes the first entry: discarding it advances to the next oldest.
+        let first = try XCTUnwrap(SharedInbox.pending(container: container).first)
+        SharedInbox.discard(first, container: container)
+        XCTAssertEqual(SharedInbox.pending(container: container), names.sorted().filter { $0 != first })
+    }
+
+    func testInventoryOrderPutsUndatedEntriesAfterDatedOnesInNameOrder() {
+        let base = Date(timeIntervalSince1970: 1_000_000)
+        let entries: [(name: String, modified: Date?)] = [
+            ("shared-c", nil), ("shared-b", base.addingTimeInterval(60)), ("shared-a", nil),
+            ("shared-e", base), ("shared-d", base)
+        ]
+        // Dated oldest first with name tie-break, then the undated ones by name.
+        XCTAssertEqual(SharedInbox.inventoryOrder(entries), ["shared-d", "shared-e", "shared-b", "shared-a", "shared-c"])
+        XCTAssertEqual(SharedInbox.inventoryOrder([("shared-b", nil), ("shared-a", nil)]), ["shared-a", "shared-b"])
+        XCTAssertEqual(SharedInbox.inventoryOrder([]), [])
+    }
+
+    func testStagedOriginalIsDiscardedOnlyAfterCurrentPreviewValidatedImport() {
+        // The one case that takes ownership of the bytes.
+        XCTAssertTrue(SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: true, previewValidated: true))
+        // Stale result: a newer import or reset superseded it.
+        XCTAssertFalse(SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: false, previewValidated: true))
+        XCTAssertFalse(SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: false, previewValidated: false))
+        // Preview failure on a current import.
+        XCTAssertFalse(SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: true, previewValidated: false))
+        // Read or import failure.
+        XCTAssertFalse(SharedInbox.shouldDiscardStagedOriginal(importSucceeded: false, generationCurrent: true, previewValidated: true))
+        XCTAssertFalse(SharedInbox.shouldDiscardStagedOriginal(importSucceeded: false, generationCurrent: false, previewValidated: false))
+    }
+
+    func testRetainedStagedOriginalStaysReadableAndOfferedAgain() throws {
+        let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: container) }
+        let bytes = Data([0xFF, 0xD8, 0xFF, 0xD9])
+        let name = try SharedInbox.stage(original: bytes, container: container)
+        // A stale or preview-failed import reads the original but must not consume it.
+        XCTAssertEqual(SharedInbox.read(filename: name, container: container), bytes)
+        if SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: false, previewValidated: true) {
+            SharedInbox.discard(name, container: container)
+        }
+        XCTAssertEqual(SharedInbox.pending(container: container), [name])
+        XCTAssertEqual(SharedInbox.read(filename: name, container: container), bytes)
+        // The validated current import is the only path that removes it.
+        if SharedInbox.shouldDiscardStagedOriginal(importSucceeded: true, generationCurrent: true, previewValidated: true) {
+            SharedInbox.discard(name, container: container)
+        }
         XCTAssertEqual(SharedInbox.pending(container: container), [])
     }
 

@@ -41,7 +41,13 @@ struct CategoryReviewDraft: Equatable, Codable {
         return DetectedPlate(number: plate, kind: plateKind ?? .regular)
     }
     var location = ""
+    // Confirmed report coordinates from the address editor; distinct from the photo's own GPS.
+    var confirmedLatitude: Double?
+    var confirmedLongitude: Double?
     var confirmedTime = ""
+    /// The user is typing the location themselves: earlier confirmed lookup coordinates no longer
+    /// describe that text, so they are dropped. Typed text is never a confirmed point.
+    mutating func beginManualLocation() { confirmedLatitude = nil; confirmedLongitude = nil }
     var description = ""
     /// The language the description text is actually written in (ReviewLanguage raw value).
     /// Stamped only when the whole text is engine-generated from the bundled templates; a

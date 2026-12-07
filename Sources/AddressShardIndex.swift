@@ -12,6 +12,8 @@ struct AddressShardIndex {
         let id: String
         let sha256: String
         let codes: Set<String>
+        /// WGS84 [minLon, minLat, maxLon, maxLat]; nil for the pinned outside-coverage shard.
+        var bbox: [Double]? = nil
     }
 
     /// sha256 of the bundled index bytes; a changed index is a code change.
@@ -25,6 +27,10 @@ struct AddressShardIndex {
     let streetRows: [PyValue]
     let shards: [Shard]
     private let indexSHA256: String
+    /// Raw version-1 street rows (Foundation values), for StreetDirectory row loading.
+    let streets: [Any]
+    /// Index-only, bounded: street suggestions need no point download.
+    private let suggestionDirectory: StreetDirectory
 
     /// The index bundled with the app (Resources/address/address-index.json),
     /// verified against the pin. Refuses if it is missing or altered.
@@ -45,17 +51,39 @@ struct AddressShardIndex {
               case .array(let streets)? = root.value("streets"), streets.count <= 10_000,
               case .array(let regions)? = root.value("regions"), !regions.isEmpty, regions.count <= 1024
         else { throw Failure.malformed }
+        guard let anyRoot = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any],
+              let anyStreets = anyRoot["streets"] as? [Any],
+              let anyRegions = anyRoot["regions"] as? [[String: Any]],
+              anyRegions.count == regions.count else { throw Failure.malformed }
         var parsed: [Shard] = []
-        for region in regions {
+        for (position, region) in regions.enumerated() {
             guard let id = region.value("id")?.stringValue, Self.isID(id),
                   let hash = region.value("sha256")?.stringValue, Self.isHash(hash),
                   case .array(let codes)? = region.value("streetCodes") else { throw Failure.malformed }
-            parsed.append(Shard(id: id, sha256: hash, codes: Set(codes.compactMap { $0.stringValue })))
+            var bbox: [Double]? = nil
+            if let rawBox = anyRegions[position]["bbox"], !(rawBox is NSNull) {
+                guard let numbers = rawBox as? [NSNumber] else { throw Failure.malformed }
+                let box = numbers.map { $0.doubleValue }
+                guard box.count == 4, box.allSatisfy({ $0.isFinite }),
+                      box[0] <= box[2], box[1] <= box[3] else { throw Failure.malformed }
+                bbox = box
+            }
+            parsed.append(Shard(id: id, sha256: hash, codes: Set(codes.compactMap { $0.stringValue }), bbox: bbox))
         }
         guard Set(parsed.map { $0.id }).count == parsed.count else { throw Failure.malformed }
         streetRows = streets
         shards = parsed
         indexSHA256 = Self.sha256Hex(bytes)
+        self.streets = anyStreets
+        do { suggestionDirectory = try StreetDirectory.loadRows(streetRows: anyStreets, addressRows: []) }
+        catch { throw Failure.malformed }
+    }
+
+    /// Parses index JSON whose exact bytes the caller has already pinned (AddressRepository
+    /// verifies its own pin before calling). Same structural validation as `init(bytes:)`.
+    init(json: String) throws {
+        let data = Data(json.utf8)
+        try self.init(bytes: data, expectedSHA256: Self.sha256Hex(data))
     }
 
     static func sha256Hex(_ data: Data) -> String {
@@ -123,4 +151,91 @@ struct AddressShardIndex {
     }
 
     private static func rowKey(_ row: PyValue) -> String { String(describing: row) }
+
+    /// Regions contributing the named streets, with the 121 error contract: an ambiguous or
+    /// unknown name is invalid input, an indexed street with no region is no coverage.
+    /// Selection itself is `regionIDs(forStreets:)`, so the pinned-index supplement applies.
+    func forStreets(_ names: [String]) throws -> Set<String> {
+        do { return Set(try regionIDs(forStreets: names)) }
+        catch Failure.unknownStreet { throw AddressError.invalidInput("Street has no unique address-data match") }
+        catch Failure.noRegion { throw AddressError.noCoverage }
+    }
+
+    /// Submission needs every contributing street shard, not just prior GPS candidates.
+    func loadForStreets(_ names: [String], document: (String) throws -> [String: Any]) throws -> StreetDirectory {
+        var rows: [Any] = []
+        var seen = Set<String>()
+        for id in try forStreets(names).sorted() {
+            for row in (try document(id)["addresses"] as? [Any]) ?? [] {
+                let key = Self.anyRowKey(row)
+                if seen.insert(key).inserted { rows.append(row) }
+            }
+        }
+        return try StreetDirectory.loadRows(streetRows: streets, addressRows: rows)
+    }
+
+    /// Only candidates, never a claim of point-in-polygon membership. Full geometry is in each shard.
+    func candidates(latitude: Double, longitude: Double) throws -> Set<String> {
+        guard latitude.isFinite, (-90.0...90.0).contains(latitude),
+              longitude.isFinite, (-180.0...180.0).contains(longitude) else {
+            throw AddressError.invalidInput("Invalid WGS84 coordinate.")
+        }
+        // Conservative halo exceeds the resolver's 150 m neighbor radius throughout Jerusalem.
+        return Set(shards.filter { shard in
+            shard.bbox.map { b in
+                longitude >= b[0] - 0.003 && longitude <= b[2] + 0.003 &&
+                    latitude >= b[1] - 0.003 && latitude <= b[3] + 0.003
+            } ?? false
+        }.map { $0.id })
+    }
+
+    func suggestStreets(_ query: String, limit: Int = 5) -> [String] {
+        suggestionDirectory.suggestStreets(query, limit: limit)
+    }
+
+    /// Production GPS orchestration: outside rows may disambiguate, never establish coverage.
+    func loadForLocation(latitude: Double, longitude: Double,
+                         document: (String) throws -> [String: Any]) throws -> StreetDirectory {
+        let ids = try candidates(latitude: latitude, longitude: longitude)
+        guard !ids.isEmpty else {
+            throw AddressError.invalidInput("Location has no address-data region")
+        }
+        var documents: [String: [String: Any]] = [:]
+        for id in ids { documents[id] = try document(id) }
+        let regions: [AddressPolygons.Region] = try documents.map { id, root in
+            guard let polygonRows = root["polygons"] as? [[[[NSNumber]]]] else {
+                throw AddressError.invalidInput("Malformed region polygons.")
+            }
+            let polygons: [[[AddressPolygons.Point]]] = try polygonRows.map { polygon in
+                try polygon.map { ring in
+                    try ring.map { point in
+                        guard point.count == 2 else { throw AddressError.invalidInput("Malformed region point.") }
+                        return AddressPolygons.Point(longitude: point[0].doubleValue, latitude: point[1].doubleValue)
+                    }
+                }
+            }
+            return AddressPolygons.Region(id: id, polygons: polygons)
+        }
+        guard try !AddressPolygons.select(regions, latitude: latitude, longitude: longitude).isEmpty else {
+            throw AddressError.noCoverage
+        }
+        // Null-bbox rows are the pinned outside-coverage shard, not a polygon. Its points must
+        // compete with near-edge points to avoid false uniqueness.
+        var rows: [Any] = []
+        var seen = Set<String>()
+        let sources = try documents.values.map { $0 } + shards.filter { $0.bbox == nil }.map { try document($0.id) }
+        for doc in sources {
+            for row in (doc["addresses"] as? [Any]) ?? [] {
+                let key = Self.anyRowKey(row)
+                if seen.insert(key).inserted { rows.append(row) }
+            }
+        }
+        return try StreetDirectory.loadRows(streetRows: streets, addressRows: rows)
+    }
+
+    /// Stable identity of one address row for cross-shard dedup (Android List.distinct()).
+    private static func anyRowKey(_ row: Any) -> String {
+        guard let entry = row as? [Any] else { return String(describing: row) }
+        return entry.map { String(describing: $0) }.joined(separator: "\u{1F}")
+    }
 }

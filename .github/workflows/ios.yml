@@ -9,7 +9,9 @@ jobs:
   preview:
     if: github.event.repository.private == false
     runs-on: macos-15
-    timeout-minutes: 25
+    # Build+test takes about 17 min on a loaded runner and the screen capture follows it;
+    # 25 min cancelled the capture step (#196). Same ceiling as ios-compat.yml.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
@@ -18,6 +20,8 @@ jobs:
       - run: python3 scripts/check_ios_strings.py
       - run: python3 scripts/check_device_docs.py
       - run: python3 -m unittest discover -s scripts -p "test_check_device_docs.py"
+      - run: python3 -m unittest discover -s scripts -p "test_collect_parity_evidence.py"
+      - run: python3 -m unittest discover -s scripts -p "test_check_mock_suite_ran.py"
       - run: cd tools && python3 -m unittest test_l2tp_macos -v
       - run: brew install xcodegen
       - run: xcodegen generate
@@ -38,6 +42,11 @@ jobs:
         run: |
           DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; d=json.load(sys.stdin); print(next(x["udid"] for v in d["devices"].values() for x in v if x["name"].startswith("iPhone")))')
           SIMCTL_CHILD_MOCK_MUNICIPAL_BASE_URL="$MOCK_MUNICIPAL_BASE_URL" xcodebuild -project ParkingReporter.xcodeproj -scheme ParkingReporter -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build -resultBundlePath build/TestResults.xcresult CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
+      - name: Fail if the shared mock suite skipped instead of running (#136)
+        run: |
+          xcrun xcresulttool get test-results tests --path build/TestResults.xcresult > /tmp/test-results.json || echo "::warning::xcresulttool could not export the results, mock-suite check skipped"
+          [ -s /tmp/test-results.json ] || exit 0
+          python3 scripts/check_mock_suite_ran.py /tmp/test-results.json || [ $? -eq 2 ]
       - name: Collect machine-readable parity evidence (#102)
         if: always()
         run: python3 scripts/collect_parity_evidence.py build/parity-evidence.json
@@ -112,6 +121,18 @@ jobs:
             build/screens/
             build/parity-evidence.json
           retention-days: 7
+      - name: Record runner and outcome (tells queue-wait cancels from running-job cancels)
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### iOS preview runner note"
+            echo "- runner: ${RUNNER_NAME:-unknown} (${RUNNER_OS:-unknown}, ${ImageVersion:-unknown image})"
+            echo "- job status after all earlier steps: ${JOB_STATUS}"
+            echo "- time (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "- A cancelled job that shows 0 steps never got a runner (macOS capacity). A job with this note started and ran; a cancel here is a timeout or a manual cancel."
+          } >> "$GITHUB_STEP_SUMMARY"
   tink-interop:
     if: github.event.repository.private == false
     runs-on: macos-15

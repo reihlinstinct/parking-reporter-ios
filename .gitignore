@@ -10,3 +10,5 @@ interop/generated/
 
 interop/classpath.txt
 __pycache__/
+*.pyc
+.pytest_cache/
