@@ -415,12 +415,6 @@
       "ru": "Номер не найден. Введите вручную.",
       "am": "ታርጋ አልተገኘም። በእጅ ያስገቡ።"
     },
-    "No report submission in this version": {
-      "fr": "Aucun envoi de signalement dans cette version",
-      "ar": "لا يوجد إرسال للبلاغات في هذا الإصدار",
-      "ru": "В этой версии отправка обращений отключена",
-      "am": "በዚህ ስሪት ሪፖርት መላክ የለም"
-    },
     "Not identified yet": {
       "fr": "Pas encore identifié",
       "ar": "لم يُحدَّد بعد",
@@ -475,12 +469,6 @@
       "ru": "Сфотографируйте проблему",
       "am": "ችግሩን ፎቶ ያንሱ"
     },
-    "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.": {
-      "fr": "Les photos et la reconnaissance de texte restent sur cet appareil. Rien n'est envoyé. Aucun SDK d'analyse. Le profil utilise une clé du trousseau propre à l'appareil.",
-      "ar": "تبقى الصور والتعرف على النص على هذا الجهاز. لا يتم إرسال شيء. لا توجد حزمة تحليلات. يستخدم الملف الشخصي مفتاحاً في سلسلة المفاتيح خاصاً بالجهاز.",
-      "ru": "Фото и распознавание текста остаются на этом устройстве. Ничего не отправляется. Нет SDK аналитики. Профиль использует ключ связки ключей только этого устройства.",
-      "am": "ፎቶዎች እና የጽሑፍ ማወቂያ በዚህ መሣሪያ ላይ ይቆያሉ። ምንም አይላክም። የትንታኔ SDK የለም። መገለጫው ለመሣሪያው ብቻ የሆነ የቁልፍ ሰንሰለት ቁልፍ ይጠቀማል።"
-    },
     "Plate": {
       "fr": "Plaque",
       "ar": "اللوحة",
@@ -528,12 +516,6 @@
       "ar": "تفاصيل المبلّغ",
       "ru": "Данные заявителя",
       "am": "የሪፖርተር ዝርዝሮች"
-    },
-    "Reports are not submitted in this version.": {
-      "fr": "Les signalements ne sont pas envoyés dans cette version.",
-      "ar": "لا يتم إرسال البلاغات في هذا الإصدار.",
-      "ru": "В этой версии обращения не отправляются.",
-      "am": "በዚህ ስሪት ሪፖርቶች አይላኩም።"
     },
     "Retake photo": {
       "fr": "Reprendre la photo",
@@ -973,6 +955,108 @@
       "ar": "المركبات",
       "ru": "Автомобили",
       "am": "ተሽከርካሪዎች"
+    },
+    "Street": {
+      "fr": "Rue",
+      "ar": "الشارع",
+      "ru": "Улица",
+      "am": "መንገድ"
+    },
+    "House number": {
+      "fr": "Numéro de maison",
+      "ar": "رقم المنزل",
+      "ru": "Номер дома",
+      "am": "የቤት ቁጥር"
+    },
+    "Send reports": {
+      "fr": "Envoyer les signalements",
+      "ar": "إرسال البلاغات",
+      "ru": "Отправить сообщения",
+      "am": "ሪፖርቶችን ላክ"
+    },
+    "Prepare reports to send": {
+      "fr": "Préparer les signalements à envoyer",
+      "ar": "تجهيز البلاغات للإرسال",
+      "ru": "Подготовить сообщения к отправке",
+      "am": "ለመላክ ሪፖርቶችን አዘጋጅ"
+    },
+    "Confirm and send": {
+      "fr": "Confirmer et envoyer",
+      "ar": "تأكيد وإرسال",
+      "ru": "Подтвердить и отправить",
+      "am": "አረጋግጥና ላክ"
+    },
+    "Sent": {
+      "fr": "Envoyé",
+      "ar": "تم الإرسال",
+      "ru": "Отправлено",
+      "am": "ተልኳል"
+    },
+    "Held: not sent, check before trying again": {
+      "fr": "En attente : non envoyé, vérifier avant de réessayer",
+      "ar": "موقوف: لم يُرسل، تحقق قبل المحاولة مرة أخرى",
+      "ru": "Остановлено: не отправлено, проверьте перед повторной попыткой",
+      "am": "ቆሟል፡ አልተላከም፣ ዳግም ከመሞከርዎ በፊት ያረጋግጡ"
+    },
+    "Not sent": {
+      "fr": "Non envoyé",
+      "ar": "لم يُرسل",
+      "ru": "Не отправлено",
+      "am": "አልተላከም"
+    },
+    "These reports will be sent to the municipality. Each one is sent once and is never retried automatically.": {
+      "fr": "Ces signalements seront envoyés à la municipalité. Chacun est envoyé une seule fois, sans nouvel essai automatique.",
+      "ar": "سيتم إرسال هذه البلاغات إلى البلدية. يُرسل كل بلاغ مرة واحدة ولا تتم إعادة المحاولة تلقائيًا.",
+      "ru": "Эти сообщения будут отправлены в муниципалитет. Каждое отправляется один раз, без автоматических повторов.",
+      "am": "እነዚህ ሪፖርቶች ወደ ማዘጋጃ ቤት ይላካሉ። እያንዳንዳቸው አንድ ጊዜ ብቻ ይላካሉ፣ በራስ-ሰር ዳግም አይሞከሩም።"
+    },
+    "Could not prepare the reports. Nothing was sent.": {
+      "fr": "Préparation impossible. Rien n'a été envoyé.",
+      "ar": "تعذّر تجهيز البلاغات. لم يُرسل شيء.",
+      "ru": "Не удалось подготовить сообщения. Ничего не отправлено.",
+      "am": "ሪፖርቶችን ማዘጋጀት አልተቻለም። ምንም አልተላከም።"
+    },
+    "Every vehicle needs a category, description, street and house number.": {
+      "fr": "Chaque véhicule nécessite une catégorie, une description, une rue et un numéro.",
+      "ar": "كل مركبة تحتاج إلى فئة ووصف وشارع ورقم منزل.",
+      "ru": "Для каждого авто нужны категория, описание, улица и номер дома.",
+      "am": "እያንዳንዱ ተሽከርካሪ ምድብ፣ መግለጫ፣ መንገድ እና የቤት ቁጥር ያስፈልገዋል።"
+    },
+    "Licenses": {
+      "fr": "Licences",
+      "ar": "التراخيص",
+      "ru": "Лицензии",
+      "am": "ፈቃዶች"
+    },
+    "Address data: © OpenStreetMap contributors (ODbL) and data.gov.il.": {
+      "fr": "Données d'adresses : © contributeurs OpenStreetMap (ODbL) et data.gov.il.",
+      "ar": "بيانات العناوين: © مساهمو OpenStreetMap (ODbL) وdata.gov.il.",
+      "ru": "Данные адресов: © участники OpenStreetMap (ODbL) и data.gov.il.",
+      "am": "የአድራሻ ውሂብ፡ © OpenStreetMap አበርካቾች (ODbL) እና data.gov.il።"
+    },
+    "A report is sent only after you confirm it": {
+      "fr": "Un signalement n'est envoyé qu'après votre confirmation",
+      "ar": "لا يُرسل البلاغ إلا بعد تأكيدك",
+      "ru": "Обращение отправляется только после вашего подтверждения",
+      "am": "ሪፖርት የሚላከው እርስዎ ካረጋገጡ በኋላ ብቻ ነው"
+    },
+    "A report is sent to the municipality only after you confirm it on the send screen.": {
+      "fr": "Un signalement n'est envoyé à la municipalité qu'après votre confirmation sur l'écran d'envoi.",
+      "ar": "لا يُرسل البلاغ إلى البلدية إلا بعد تأكيدك في شاشة الإرسال.",
+      "ru": "Обращение отправляется в муниципалитет только после вашего подтверждения на экране отправки.",
+      "am": "ሪፖርት ወደ ማዘጋጃ ቤት የሚላከው በመላኪያ ገጹ ላይ ካረጋገጡ በኋላ ብቻ ነው።"
+    },
+    "Photos and text recognition stay on this device. A report is sent only after you confirm it. No analytics SDK. Profile uses a device-only Keychain key.": {
+      "fr": "Les photos et la reconnaissance de texte restent sur cet appareil. Un signalement n'est envoyé qu'après votre confirmation. Aucun SDK d'analyse. Le profil utilise une clé du trousseau propre à l'appareil.",
+      "ar": "تبقى الصور والتعرف على النص على هذا الجهاز. لا يُرسل البلاغ إلا بعد تأكيدك. لا توجد حزمة تحليلات. يستخدم الملف الشخصي مفتاحاً في سلسلة المفاتيح خاصاً بالجهاز.",
+      "ru": "Фото и распознавание текста остаются на этом устройстве. Обращение отправляется только после вашего подтверждения. Нет SDK аналитики. Профиль использует ключ связки ключей только этого устройства.",
+      "am": "ፎቶዎች እና የጽሑፍ ማወቂያ በዚህ መሣሪያ ላይ ይቆያሉ። ሪፖርት የሚላከው ካረጋገጡ በኋላ ብቻ ነው። የትንታኔ SDK የለም። መገለጫው ለመሣሪያው ብቻ የሆነ የቁልፍ ሰንሰለት ቁልፍ ይጠቀማል።"
+    },
+    "Preparing downloads public address files for your area from GitHub. GitHub can see your IP address and which files you request, which reflects the street you typed. Nothing goes to the municipality before you confirm.": {
+      "fr": "La préparation télécharge depuis GitHub des fichiers d'adresses publics de votre zone. GitHub peut voir votre adresse IP et les fichiers demandés, qui reflètent la rue saisie. Rien n'est envoyé à la municipalité avant votre confirmation.",
+      "ar": "يحمّل التحضير ملفات عناوين عامة لمنطقتك من GitHub. يستطيع GitHub رؤية عنوان IP الخاص بك والملفات المطلوبة، وهي تعكس الشارع الذي كتبته. لا يُرسل شيء إلى البلدية قبل تأكيدك.",
+      "ru": "При подготовке с GitHub загружаются общедоступные файлы адресов вашего района. GitHub видит ваш IP-адрес и запрошенные файлы, которые отражают введённую улицу. В муниципалитет ничего не уходит до вашего подтверждения.",
+      "am": "ዝግጅቱ የአካባቢዎን ይፋዊ የአድራሻ ፋይሎች ከGitHub ያወርዳል። GitHub የአይፒ አድራሻዎን እና የጠየቁትን ፋይሎች ማየት ይችላል፣ እነዚህም የተየቡትን ጎዳና ያሳያሉ። ከማረጋገጥዎ በፊት ወደ ማዘጋጃ ቤት ምንም አይላክም።"
     }
   }
 }
