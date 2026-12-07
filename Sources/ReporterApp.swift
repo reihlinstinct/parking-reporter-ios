@@ -527,38 +527,45 @@ struct ContentView: View {
             catch {
                 discardImport(photo)
                 DispatchQueue.main.async {
-                    guard revision == token else { return }
-                    busy = false; status = language.text("לא ניתן לקרוא את התמונה. נסו תמונה אחרת.", "Could not read the photo. Try another photo.")
+                    // The worker already discarded the unreferenced photo, so a stale result does nothing here.
+                    ImportCompletionRunner.run(ImportCompletion.classify(generationCurrent: revision == token, previewValidated: false),
+                                               discardImportedPhoto: {}, showPreviewFailure: {
+                        busy = false; status = language.text("לא ניתן לקרוא את התמונה. נסו תמונה אחרת.", "Could not read the photo. Try another photo.")
+                    }, discardStagedOriginal: {}, accepted: { _ in })
                 }
                 return
             }
             let preparedJPEG = try? OutgoingEvidencePreparer.prepare(photo.evidence)
             DispatchQueue.main.async {
-                guard revision == token else { discardImport(photo); return }
-                preparedOutgoing = preparedJPEG; reviewedOutgoingSHA256 = nil
-                outgoingPreparationFailed = preparedJPEG == nil
-                let previous = storedOriginal
-                storedOriginal = photo; previewEvidence = nil; image = preview
-                // Only a current-generation, preview-validated protected copy takes ownership.
-                // Stale results and preview failures retain the staged original for another try.
-                if let name = sharedName {
+                ImportCompletionRunner.run(ImportCompletion.classify(generationCurrent: revision == token, previewValidated: true),
+                                           discardImportedPhoto: { discardImport(photo) }, showPreviewFailure: {},
+                                           discardStagedOriginal: {
+                    guard let name = sharedName else { return }
                     DispatchQueue.global(qos: .utility).async {
                         SharedInbox.discard(name, container: sharedContainer)
                     }
-                }
-                plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
-                status = ""; category = entryHint.consume() ?? .unknown; draft = CategoryReviewDraft()
-                draft.select(category)
-                location = ""; subjectLabel = ""; subjectPath = ""
-                reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
-                typeLocationByHand = false; addressEditor = false
-                subjectLabel = ""; subjectPath = ""; templateState = TemplateSession.State()
-                templateNeedsReview = false; userEditedDescription = false
-                confirmedPhotoCoordinates = nil
-                needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
-                reapplyTemplate()
-                if let previous = previous, previous.evidence.id != photo.evidence.id { discardImport(previous) }
-                recognize(preview, token: token)
+                }, accepted: { discardStaged in
+                    preparedOutgoing = preparedJPEG; reviewedOutgoingSHA256 = nil
+                    outgoingPreparationFailed = preparedJPEG == nil
+                    let previous = storedOriginal
+                    storedOriginal = photo; previewEvidence = nil; image = preview
+                    // Only a current-generation, preview-validated protected copy takes ownership.
+                    // Stale results and preview failures retain the staged original for another try.
+                    // The revision guard above returned for a stale result, and the preview
+                    // already validated, so all three conditions hold on this path.
+                    discardStaged()
+                    plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
+                    status = ""; category = entryHint.consume() ?? .unknown; draft = CategoryReviewDraft()
+                    draft.select(category)
+                    location = ""; subjectLabel = ""; subjectPath = ""
+                    reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
+                    typeLocationByHand = false; addressEditor = false
+                    confirmedPhotoCoordinates = nil
+                    needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
+                    reapplyTemplate()
+                    if let previous = previous, previous.evidence.id != photo.evidence.id { discardImport(previous) }
+                    recognize(preview, token: token)
+                })
             }
         }
     }

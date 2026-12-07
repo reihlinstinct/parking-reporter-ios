@@ -120,6 +120,37 @@ final class MunicipalClientContractTests: XCTestCase {
         XCTAssertEqual(diagnostics.last?.errorClass, "ConnectFailure")
     }
 
+    /// Exercises the real delegate callback the final-302 mock never reaches: a redirect is
+    /// refused (completion handler called once with nil) for GET and POST, so no second request
+    /// and no forwarded headers can result.
+    func testTransportDelegateRefusesRedirectsForGetAndPost() async throws {
+        for method in ["GET", "POST"] {
+            var original = URLRequest(url: URL(string: "https://example.invalid/catalog")!)
+            original.httpMethod = method
+            original.setValue("synthetic-credential-header", forHTTPHeaderField: "Authorization")
+            var followUp = URLRequest(url: URL(string: "https://other.invalid/next")!)
+            followUp.httpMethod = method
+            followUp.setValue("synthetic-credential-header", forHTTPHeaderField: "Authorization")
+            let response = try XCTUnwrap(HTTPURLResponse(url: original.url!, statusCode: 302, httpVersion: nil,
+                                                         headerFields: ["Location": "https://other.invalid/next"]))
+            let session = URLSession(configuration: .ephemeral)
+            defer { session.invalidateAndCancel() }
+            let task = session.dataTask(with: original)
+            var calls = 0
+            var followed: URLRequest? = URLRequest(url: URL(string: "https://unset.invalid/")!)
+            _ = try? await withCheckedThrowingContinuation { (continuation: CheckedContinuation<([UInt8], HTTPURLResponse), Error>) in
+                let delegate = BoundedTransport.Delegate(maxBytes: 1, continuation: continuation)
+                delegate.urlSession(session, task: task, willPerformHTTPRedirection: response, newRequest: followUp) { request in
+                    calls += 1
+                    followed = request
+                }
+                continuation.resume(throwing: CancellationError())
+            }
+            XCTAssertEqual(calls, 1, method)
+            XCTAssertNil(followed, method)
+        }
+    }
+
     func testCatalogUsesReadOnlyGetAndRefusesRedirectsWithoutLeakingToken() async throws {
         MockMunicipalServer.enqueue(#"[{"categoryName":"parent","children":[{"categoryName":"topic","subjectCode":"5164"}]}]"#)
         let rows = try await client().subjectCategories(token: "synthetic-token")

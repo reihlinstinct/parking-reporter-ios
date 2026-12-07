@@ -40,13 +40,15 @@ final class SentinelErrorPathTests: XCTestCase {
 
     private func assertNoSentinel(_ bytes: Data?, _ label: String) {
         guard let bytes else { return }
-        for sentinel in [keySentinel, userSentinel, passSentinel] {
-            XCTAssertNil(bytes.range(of: Data(sentinel.utf8)), "\(label) leaked \(sentinel)")
+        // Name the leaked field, never the value: failure logs must not carry
+        // the sentinel itself (#138). Safe today only because values are synthetic.
+        for (field, sentinel) in [("subscription key", keySentinel), ("username", userSentinel), ("password", passSentinel)] {
+            XCTAssertNil(bytes.range(of: Data(sentinel.utf8)), "\(label) leaked the \(field) sentinel")
         }
     }
     private func assertNoSentinel(_ text: String, _ label: String) {
-        for sentinel in [keySentinel, userSentinel, passSentinel] {
-            XCTAssertFalse(text.contains(sentinel), "\(label) leaked \(sentinel)")
+        for (field, sentinel) in [("subscription key", keySentinel), ("username", userSentinel), ("password", passSentinel)] {
+            XCTAssertFalse(text.contains(sentinel), "\(label) leaked the \(field) sentinel")
         }
     }
 
