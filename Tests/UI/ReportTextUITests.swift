@@ -12,17 +12,12 @@ final class ReportTextUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
         let editor = app.textViews["report-text-editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
-        editor.tap()
+        // The editor starts empty here, which is what focusForTyping is scoped to (#155).
+        guard focusForTyping(editor, in: app) else { return }
         editor.typeText("My own words.")
-        // Trailing characters of a synthesized burst can commit a beat late on
-        // slower runtimes (trajectory-proven: prefix at 0ms, full text within
-        // 500ms); wait for the exact value instead of reading it once.
-        var actual = editor.value as? String
-        for _ in 0..<20 where actual != "My own words." {
-            usleep(500_000)
-            actual = editor.value as? String
-        }
-        XCTAssertEqual(actual, "My own words.")
+        // Trailing characters of a synthesized burst can commit a beat late on slower runtimes;
+        // wait for the exact value instead of reading it once.
+        waitForTypedValue("My own words.", in: editor)
     }
     func testChoosingASubjectFillsTheTemplateText() {
         let app = launch(["--preview-en"])
