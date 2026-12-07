@@ -2,8 +2,8 @@
   "schema": 1,
   "repository": "reihlinstinct/parking-reporter-ios",
   "platform": "ios",
-  "revision": "57efadb7442840c58548902aeddbc0a1241b6a33",
-  "updated_at": "2026-12-06T23:02:38Z",
+  "revision": "155fd894f8295659a5f781820322582443aad30b",
+  "updated_at": "2026-12-07T00:00:36Z",
   "source": {
     "application": 6741,
     "tests": 6259
@@ -122,6 +122,14 @@
     {
       "date": "2026-12-06",
       "revision": "57efadb7442840c58548902aeddbc0a1241b6a33",
+      "application": 6741,
+      "tests": 6259,
+      "issues_open": 65,
+      "issues_closed": 40
+    },
+    {
+      "date": "2026-12-07",
+      "revision": "155fd894f8295659a5f781820322582443aad30b",
       "application": 6741,
       "tests": 6259,
       "issues_open": 65,
