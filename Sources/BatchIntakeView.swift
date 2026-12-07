@@ -183,14 +183,13 @@ struct BatchIntakeView: View {
             }
         }
         .navigationTitle(language.text("דיווח על כמה רכבים", "Several vehicles"))
-        .toolbar {
+        // navigationBarItems keeps this on iOS 15 (an optional ToolbarItem needs the newer builder).
+        .navigationBarItems(leading: Group {
             if let onClose = onClose {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(language.text("סגירה", "Close"), action: onClose)
-                        .accessibilityIdentifier("add-another-close")
-                }
+                Button(language.text("סגירה", "Close"), action: onClose)
+                    .accessibilityIdentifier("add-another-close")
             }
-        }
+        })
         .sheet(isPresented: $picking) {
             BatchPhotoPicker { results in picking = false; model.receive(results) }
         }
