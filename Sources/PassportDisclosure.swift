@@ -30,8 +30,9 @@ enum PassportSupport {
         return String(out)
     }
     /// Israeli ID check digit for the first 8 digits of a 9-digit ID.
-    /// Traps (precondition) unless given exactly 8 ASCII digits. The only caller is `derivedID`,
-    /// which always passes its own 8-digit core, so no user input reaches this directly (#169).
+    /// Traps (precondition) unless given exactly 8 ASCII digits. The only production caller is
+    /// `derivedID`, which always passes its own 8-digit core, so no user input reaches this in
+    /// production (tests also call it directly) (#169).
     static func israeliCheckDigit(_ first8: String) -> Int {
         let digits = first8.compactMap { $0.wholeNumberValue }
         precondition(digits.count == 8 && first8.count == 8 && first8.allSatisfy { $0.isASCII })
