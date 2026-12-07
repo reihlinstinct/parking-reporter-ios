@@ -30,6 +30,8 @@ enum PassportSupport {
         return String(out)
     }
     /// Israeli ID check digit for the first 8 digits of a 9-digit ID.
+    /// Traps (precondition) unless given exactly 8 ASCII digits. The only caller is `derivedID`,
+    /// which always passes its own 8-digit core, so no user input reaches this directly (#169).
     static func israeliCheckDigit(_ first8: String) -> Int {
         let digits = first8.compactMap { $0.wholeNumberValue }
         precondition(digits.count == 8 && first8.count == 8 && first8.allSatisfy { $0.isASCII })
@@ -40,6 +42,9 @@ enum PassportSupport {
         }
         return (10 - total % 10) % 10
     }
+    /// Derives the 9-digit ID from a passport number. Traps (precondition) when the number
+    /// normalizes to empty, so callers must gate on `validPassport` first. As of #169 it has no
+    /// production call site; only tests call it, and the profile UI gates on `validPassport`.
     static func derivedID(_ passportNumber: String) -> String {
         let normalized = normalizePassport(passportNumber)
         precondition(!normalized.isEmpty)
