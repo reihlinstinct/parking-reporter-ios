@@ -38,6 +38,14 @@ final class BatchIntakeModel: ObservableObject {
         }
     }
 
+    /// "Add another report": the report open on the review screen becomes vehicle 1 with its
+    /// photo and its review fields. Without a stored photo (previews) nothing is seeded.
+    func seed(photo: StoredPhotoEvidence?, review: VehicleReview) {
+        guard let photo = photo else { return }
+        receive([.success(photo)])
+        if let draft = assembly.drafts.last { session.update(draft.id, review) }
+    }
+
     /// Each successfully imported photo becomes its own draft vehicle.
     /// Failures are counted, never hidden, and never stop the rest.
     func receive(_ results: [PhotoImportResult]) {
@@ -90,10 +98,14 @@ struct BatchIntakeView: View {
     @State private var reviewing = false
     @State private var sending = false
     private let autoOpenSend: Bool
+    /// Set when shown from the review screen's "Add another report"; adds a Close button.
+    private let onClose: (() -> Void)?
     @StateObject private var sendController: BatchSendController
 
-    init(language: ReviewLanguage, arguments: [String] = []) {
+    init(language: ReviewLanguage, arguments: [String] = [],
+         seed: ((BatchIntakeModel) -> Void)? = nil, onClose: (() -> Void)? = nil) {
         self.language = language
+        self.onClose = onClose
         // The preview/stub submitter exists only in debug builds; a release binary ignores the flag.
         #if DEBUG
         let preview = arguments.contains("--preview-batch")
@@ -104,6 +116,7 @@ struct BatchIntakeView: View {
         autoOpenSend = preview && arguments.contains("--preview-batch-send")
         let model = preview ? BatchIntakeModel(syntheticPhotos: 3) : BatchIntakeModel()
         if preview && arguments.contains("--preview-batch-ready") { model.seedReadyReviews() }
+        seed?(model)
         _model = StateObject(wrappedValue: model)
         // Preview: stub submitter (second vehicle held), synthetic staging, no network.
         // Production: the stored-credential client, built only when staging succeeds.
@@ -170,6 +183,13 @@ struct BatchIntakeView: View {
             }
         }
         .navigationTitle(language.text("דיווח על כמה רכבים", "Several vehicles"))
+        // navigationBarItems keeps this on iOS 15 (an optional ToolbarItem needs the newer builder).
+        .navigationBarItems(leading: Group {
+            if let onClose = onClose {
+                Button(language.text("סגירה", "Close"), action: onClose)
+                    .accessibilityIdentifier("add-another-close")
+            }
+        })
         .sheet(isPresented: $picking) {
             BatchPhotoPicker { results in picking = false; model.receive(results) }
         }
@@ -195,6 +215,9 @@ struct BatchReviewPagerView: View {
                     set: { model.update(id, $0) })
                 Form {
                     Section(header: Text(Localizer.shared.string("batch.vehicle_of", language, ["n": String(model.session.currentIndex + 1), "total": String(model.session.pageCount)]))) {
+                        if binding.wrappedValue.subjectCode != nil {
+                            Text(binding.wrappedValue.subjectLabel).accessibilityIdentifier("batch-topic")
+                        }
                         Picker(language.text("קטגוריה", "Category"), selection: binding.category) {
                             ForEach(ReportCategory.allCases) { Text($0.title(language)).tag($0) }
                         }

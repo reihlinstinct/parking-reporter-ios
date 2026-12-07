@@ -11,6 +11,8 @@ final class BatchSendController: ObservableObject {
         let category: ReportCategory
         let address: String
         let description: String
+        /// Topic name when a municipal topic was carried in; shown instead of the category title.
+        var subjectLabel: String = ""
     }
 
     struct Staged {
@@ -68,7 +70,8 @@ extension BatchIntakeModel {
         inputs.enumerated().map { index, input in
             let draft = assembly.drafts[index]
             return .init(id: index, category: session.review(for: draft.id).category,
-                         address: input.street + " " + input.house, description: input.description)
+                         address: input.street + " " + input.house, description: input.description,
+                         subjectLabel: session.review(for: draft.id).subjectLabel)
         }
     }
 

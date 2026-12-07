@@ -932,11 +932,11 @@
       "ru": "Проверить автомобили",
       "am": "ተሽከርካሪዎችን ገምግም"
     },
-    "Several": {
-      "fr": "Plusieurs",
-      "ar": "عدة",
-      "ru": "Несколько",
-      "am": "በርካታ"
+    "Add another report": {
+      "fr": "Ajouter un autre signalement",
+      "ar": "إضافة بلاغ آخر",
+      "ru": "Добавить ещё одно обращение",
+      "am": "ሌላ ሪፖርት ጨምር"
     },
     "Several vehicles": {
       "fr": "Plusieurs véhicules",

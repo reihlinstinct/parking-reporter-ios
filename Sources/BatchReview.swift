@@ -10,7 +10,16 @@ import Foundation
 /// review fields; edits never leak across vehicles.
 struct VehicleReview: Equatable {
     var plate: String = ""
-    var category: ReportCategory = .unknown
+    /// Choosing a category in the batch picker replaces any municipal topic carried in from the
+    /// single-report screen, so the two can never disagree.
+    var category: ReportCategory = .unknown {
+        didSet { if category != oldValue { subjectCode = nil; subjectRequiresPlate = nil; subjectLabel = "" } }
+    }
+    /// Municipal topic code chosen in the single-report topic picker (carried by "Add another
+    /// report"). Wins over `category`; the plate rule is the one resolved when it was chosen.
+    var subjectCode: String?
+    var subjectRequiresPlate: Bool?
+    var subjectLabel: String = ""
     var descriptionText: String = ""
     /// Explicit address for the live send path (slice 5d). Never guessed
     /// from GPS; the pinned directory must resolve it exactly.
@@ -21,8 +30,10 @@ struct VehicleReview: Equatable {
     /// and, for categories that need one (sidewalk parking), a plate is set.
     /// Matches the single-report rules; a batch never relaxes them.
     var isReady: Bool {
-        guard category != .unknown else { return false }
-        if category.requiresPlate {
+        guard category != .unknown || subjectCode != nil else { return false }
+        // A carried topic with no recorded plate rule fails closed: it asks for a plate.
+        let needsPlate = subjectCode != nil ? (subjectRequiresPlate ?? true) : category.requiresPlate
+        if needsPlate {
             return !plate.trimmingCharacters(in: .whitespaces).isEmpty
         }
         return true
@@ -30,11 +41,13 @@ struct VehicleReview: Equatable {
 }
 
 extension VehicleReview {
+    /// The code that goes on the report: the carried topic, else the category's own code.
+    var municipalSubjectCode: String? { subjectCode ?? category.municipalSubjectCode }
     /// Stricter than `isReady`: the live send also needs a description and an
     /// explicit street and house. `isReady` stays as the review-screen rule.
     var isReadyToSend: Bool {
         func filled(_ t: String) -> Bool { !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        return isReady && category.municipalSubjectCode != nil
+        return isReady && municipalSubjectCode != nil
             && filled(descriptionText) && filled(street) && filled(house)
     }
 }
