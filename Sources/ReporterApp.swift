@@ -199,12 +199,6 @@ struct ContentView: View {
                 NavigationView {
                     Form {
                         if field == .location { TextField(language.text("מיקום", "Location"), text: $location) }
-                        if field == .category {
-                            Picker(language.text("סוג דיווח", "Category"), selection: $category) {
-                                ForEach(ReportCategory.allCases) { value in Text(value.title(language)).tag(value) }
-                            }
-                        }
-                        if field == .location { EmptyView() }
                         if field == .time { TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime) }
                     }.navigationTitle(language.text("עריכת פרט", "Edit detail")).toolbar { Button(language.text("סיום", "Done")) { detailEditor = nil } }
                 }.environment(\.layoutDirection, language.direction)
