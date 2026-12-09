@@ -58,13 +58,18 @@ struct ContentView: View {
     @State private var templateNeedsReview = false
     @State private var userEditedDescription = false
     @State private var location = ""
+    @State private var addressRepository: AddressRepository?
     @State private var reportTime = ""
     @State private var detailEditor: DetailField?
+    @State private var typeLocationByHand = false
+    @State private var addressEditor = false
     /// Fixed IDs of missing municipal credentials (issue #92), read from the plaintext
     /// record only: the review screen explains an unavailable Send without decrypting.
     @State private var missingCredentials: [String] = []
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
     @State private var privacy = false
+    /// "Add another report" sheet; `--preview-batch` opens it at launch for UI tests and screens.
+    @State private var addAnother = ProcessInfo.processInfo.arguments.contains("--preview-batch")
     @State private var entryHint = EntryCategoryHint()
     private let accent = AppTheme.accent
     enum PickerKind { case camera, library }
@@ -96,11 +101,18 @@ struct ContentView: View {
         seeded.select(category)
         _draft = State(initialValue: seeded)
         _catalog = State(initialValue: args.contains("--preview-no-catalog") ? nil : try? MunicipalSubjectCatalog.bundled())
+        _addressRepository = State(initialValue: Self.makeRepository(preview: demo))
         if demo && args.contains("--preview-photo-metadata"), let evidence = try? ReviewPreview.photoMetadataEvidence() {
             _previewEvidence = State(initialValue: evidence)
             _reportTime = State(initialValue: evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? "")
             _askPhotoLocation = State(initialValue: true)
         }
+    }
+    private static func makeRepository(preview: Bool) -> AddressRepository? {
+        guard let indexData = try? AddressRepository.bundledIndexData(),
+              let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+                .appendingPathComponent("address-cache", isDirectory: true) else { return nil }
+        return try? AddressRepository(directory: dir, indexData: indexData, fetcher: AddressRepository.liveFetcher())
     }
     var body: some View {
         NavigationView {
@@ -132,7 +144,14 @@ struct ContentView: View {
             } message: {
                 Text(language.text("זהו המיקום שבתמונה, לא מיקומכם הנוכחי. אפשר לדלג ולהזין את מיקום הדיווח בעצמכם.", "Location comes from the photo, not your current position. You can skip it and enter the report location yourself."))
             }
-            .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
+            .sheet(isPresented: $addAnother) {
+                NavigationView {
+                    BatchIntakeView(language: language, arguments: ProcessInfo.processInfo.arguments,
+                                    seed: { $0.seed(photo: storedOriginal, review: openReportAsVehicle) },
+                                    onClose: { addAnother = false })
+                }.environment(\.layoutDirection, language.direction)
+            }
+            .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. דיווח נשלח רק אחרי אישור שלך. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. A report is sent only after you confirm it. No analytics SDK. Profile uses a device-only Keychain key.")).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
             .sheet(isPresented: $topicPicker) {
                 if let catalog = catalog {
                     CategoryPickerView(language: language, topics: catalog.subjects,
@@ -143,6 +162,38 @@ struct ContentView: View {
                 } else {
                     CategoryPickerUnavailableView(language: language, dismiss: { topicPicker = false })
                 }
+            }
+            .sheet(isPresented: $addressEditor, onDismiss: {
+                // Typed text is the user's own words with no coordinates: the existing location
+                // field takes it, and the report keeps its "location needs confirmation" state.
+                if typeLocationByHand { typeLocationByHand = false; detailEditor = .location }
+            }) {
+                AddressEditorView(language: language,
+                                  photoLatitude: confirmedPhotoCoordinates?.latitude,
+                                  photoLongitude: confirmedPhotoCoordinates?.longitude,
+                                  capturedAtIso: CurrentLocation.isoCaptureTime(reportTime),
+                                  addressDataAvailable: addressRepository != nil,
+                                  lookup: { street, house in
+                                      guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
+                                      return try repository.loadForStreets([street]).findConfirmedAddress(street: street, house: house)
+                                  },
+                                  crossingLookup: { streetA, streetB in
+                                      guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
+                                      return try repository.loadForStreets([streetA, streetB]).findIntersectionAddress(streetA: streetA, streetB: streetB)
+                                  },
+                                  suggest: { text in
+                                      // Repository-level suggestions: the pinned index picks the shards.
+                                      (try? addressRepository?.suggestStreets(text)) ?? []
+                                  },
+                                  apply: { model in
+                                      if model.hasConfirmedCoordinates {
+                                          location = AddressApply.location(existing: location, model: model)
+                                          draft.confirmedLatitude = model.confirmedLatitude
+                                          draft.confirmedLongitude = model.confirmedLongitude
+                                      }
+                                  },
+                                  dismiss: { addressEditor = false },
+                                  typeByHand: { draft.beginManualLocation(); typeLocationByHand = true; addressEditor = false })
             }
             .sheet(item: $detailEditor) { field in
                 NavigationView {
@@ -241,13 +292,6 @@ struct ContentView: View {
                         Divider()
                         detailRow(language.text("מועד הצילום", "Photo time"), value: reportTime, field: .time)
                     }.padding(.horizontal, 14).background(Color(.secondarySystemGroupedBackground)).cornerRadius(14)
-                    evidenceCleanupWarning
-                    if let coordinates = confirmedPhotoCoordinates {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(language.text("קואורדינטות מהתמונה. עדיין צריך לאשר כתובת רחוב.", "Photo coordinates. A street address still needs confirmation.")).font(.caption).foregroundColor(.secondary)
-                            Text(String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), coordinates.latitude, coordinates.longitude)).font(.caption.monospaced()).environment(\.layoutDirection, .leftToRight)
-                        }
-                    }
                     let hints = CategorySuggestions.visible(
                         CategorySuggestions.safely(StubCategorySuggester(), SuggestionInput(topics: catalog?.subjects ?? [], recentCodes: recents.recents())),
                         topics: catalog?.subjects ?? [], selectedCode: draft.municipalSubjectCode)
@@ -283,7 +327,17 @@ struct ContentView: View {
                                 .font(.caption).foregroundColor(.orange)
                         }
                     }
+                    evidenceCleanupWarning
+                    if let coordinates = confirmedPhotoCoordinates {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(language.text("קואורדינטות מהתמונה. עדיין צריך לאשר כתובת רחוב.", "Photo coordinates. A street address still needs confirmation.")).font(.caption).foregroundColor(.secondary)
+                            Text(String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), coordinates.latitude, coordinates.longitude)).font(.caption.monospaced()).environment(\.layoutDirection, .leftToRight)
+                        }
+                    }
                     Text(language.text("בדקו את סוג הדיווח, המיקום ומועד הצילום. נתוני התמונה הם הצעה, לא הוכחה לעבירה.", "Check the category, location and photo time. Photo metadata is a suggestion, not proof of an offence.")).font(.caption).foregroundColor(.secondary)
+                    Button { addAnother = true } label: {
+                        Label(language.text("דיווח נוסף", "Add another report"), systemImage: "plus.circle")
+                    }.frame(minHeight: 44).accessibilityIdentifier("add-another-report")
                     Button(language.text("צילום מחדש", "Retake photo")) { review = false }.frame(minHeight: 44)
                     Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
                 }.padding(16)
@@ -292,7 +346,7 @@ struct ContentView: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 6) {
                     Button {} label: { Label(language.text("שלח", "Send"), systemImage: "paperplane.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 48) }.foregroundColor(.white).background(Color.gray).cornerRadius(14).disabled(true)
-                    Text(language.text("אין שליחת דיווח בגרסה זו", "No report submission in this version")).font(.caption.weight(.medium)).foregroundColor(accent)
+                    Text(language.text("דיווח נשלח רק אחרי אישור שלך", "A report is sent only after you confirm it")).font(.caption.weight(.medium)).foregroundColor(accent)
                     if !missingCredentials.isEmpty {
                         Text(language.text("שליחה לא זמינה: חסרים פרטי גישה ל-API עירוני: ", "Send unavailable: missing municipal API credential(s): ") + missingCredentials.joined(separator: ", "))
                             .font(.caption).foregroundColor(.secondary)
@@ -309,6 +363,8 @@ struct ContentView: View {
             Spacer()
             if field == .category {
                 Button { topicPicker = true } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel(language.text("תיקון סוג דיווח", "Correct category")).accessibilityIdentifier("open-topic-picker")
+            } else if field == .location {
+                Button { addressEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title).accessibilityIdentifier("open-address-editor")
             } else {
                 Button { detailEditor = field } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title)
             }
@@ -348,6 +404,20 @@ struct ContentView: View {
         else { editing = plate.isEmpty || recognition.needsCorrection }
         if !userEditedDescription { draft.clearUntouchedDescription() }
         reapplyTemplate()
+    }
+    /// The report on screen, as vehicle 1 of a batch.
+    private var openReportAsVehicle: VehicleReview {
+        var review = VehicleReview()
+        review.category = category
+        review.plate = plate
+        review.descriptionText = draft.description
+        // A topic chosen in the topic picker leaves `category` unknown; carry it as the topic.
+        if let code = draft.subjectCode {
+            review.subjectCode = code
+            review.subjectRequiresPlate = draft.subjectRequiresPlate
+            review.subjectLabel = subjectLabel.isEmpty ? code : subjectLabel
+        }
+        return review
     }
     private var categoryValue: String {
         if draft.subjectCode != nil { return subjectLabel.isEmpty ? (draft.subjectCode ?? "") : subjectLabel }
@@ -391,6 +461,7 @@ struct ContentView: View {
         entryHint.replace(with: signal.request)
         revision = UUID(); permissionGeneration = UUID(); pickerGeneration = UUID()
         picker = nil; pickerDismissed = true; detailEditor = nil; privacy = false
+        addressEditor = false; typeLocationByHand = false
         topicPicker = false; showOutgoingReview = false; askPhotoLocation = false
         needsPhotoLocationChoice = false; confirmedPhotoCoordinates = nil
         preparedOutgoing = nil; reviewedOutgoingSHA256 = nil; outgoingPreparationFailed = false
@@ -476,35 +547,45 @@ struct ContentView: View {
             catch {
                 discardImport(photo)
                 DispatchQueue.main.async {
-                    guard revision == token else { return }
-                    busy = false; status = language.text("לא ניתן לקרוא את התמונה. נסו תמונה אחרת.", "Could not read the photo. Try another photo.")
+                    // The worker already discarded the unreferenced photo, so a stale result does nothing here.
+                    ImportCompletionRunner.run(ImportCompletion.classify(generationCurrent: revision == token, previewValidated: false),
+                                               discardImportedPhoto: {}, showPreviewFailure: {
+                        busy = false; status = language.text("לא ניתן לקרוא את התמונה. נסו תמונה אחרת.", "Could not read the photo. Try another photo.")
+                    }, discardStagedOriginal: {}, accepted: { _ in })
                 }
                 return
             }
             let preparedJPEG = try? OutgoingEvidencePreparer.prepare(photo.evidence)
             DispatchQueue.main.async {
-                guard revision == token else { discardImport(photo); return }
-                preparedOutgoing = preparedJPEG; reviewedOutgoingSHA256 = nil
-                outgoingPreparationFailed = preparedJPEG == nil
-                let previous = storedOriginal
-                storedOriginal = photo; previewEvidence = nil; image = preview
-                // Only a current-generation, preview-validated protected copy takes ownership.
-                // Stale results and preview failures retain the staged original for another try.
-                if let name = sharedName {
+                ImportCompletionRunner.run(ImportCompletion.classify(generationCurrent: revision == token, previewValidated: true),
+                                           discardImportedPhoto: { discardImport(photo) }, showPreviewFailure: {},
+                                           discardStagedOriginal: {
+                    guard let name = sharedName else { return }
                     DispatchQueue.global(qos: .utility).async {
                         SharedInbox.discard(name, container: sharedContainer)
                     }
-                }
-                plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
-                status = ""; category = entryHint.consume() ?? .unknown; draft = CategoryReviewDraft()
-                draft.select(category)
-                location = ""; subjectLabel = ""; subjectPath = ""
-                reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
-                confirmedPhotoCoordinates = nil
-                needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
-                reapplyTemplate()
-                if let previous = previous, previous.evidence.id != photo.evidence.id { discardImport(previous) }
-                recognize(preview, token: token)
+                }, accepted: { discardStaged in
+                    preparedOutgoing = preparedJPEG; reviewedOutgoingSHA256 = nil
+                    outgoingPreparationFailed = preparedJPEG == nil
+                    let previous = storedOriginal
+                    storedOriginal = photo; previewEvidence = nil; image = preview
+                    // Only a current-generation, preview-validated protected copy takes ownership.
+                    // Stale results and preview failures retain the staged original for another try.
+                    // The revision guard above returned for a stale result, and the preview
+                    // already validated, so all three conditions hold on this path.
+                    discardStaged()
+                    plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
+                    status = ""; category = entryHint.consume() ?? .unknown; draft = CategoryReviewDraft()
+                    draft.select(category)
+                    location = ""; subjectLabel = ""; subjectPath = ""
+                    reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
+                    typeLocationByHand = false; addressEditor = false
+                    confirmedPhotoCoordinates = nil
+                    needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
+                    reapplyTemplate()
+                    if let previous = previous, previous.evidence.id != photo.evidence.id { discardImport(previous) }
+                    recognize(preview, token: token)
+                })
             }
         }
     }

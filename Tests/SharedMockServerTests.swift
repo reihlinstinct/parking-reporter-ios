@@ -101,7 +101,15 @@ final class SharedMockServerTests: XCTestCase {
         self.client = URLSessionMunicipalClient.forTesting(
             baseURL: base, subscriptionKey: "synthetic-key", username: "synthetic-user",
             password: "synthetic-password", protocolClasses: [])
-        try await control.reset()
+        // A ready file can outlive its server (#139). reset() is the first real
+        // request, so it doubles as the health check: fail loud and say why,
+        // never proceed against a stale file.
+        do {
+            try await control.reset()
+        } catch {
+            XCTFail("shared municipal mock at \(base) did not answer the reset call (stale ready file or server down): \(error)")
+            throw error
+        }
     }
 
     private var contact: PyValue {

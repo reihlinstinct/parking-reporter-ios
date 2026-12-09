@@ -1,4 +1,7 @@
 """Synthetic controls prove both current and deleted historical secrets fail."""
+# Local runs: these controls only execute when GITLEAKS_BIN points at the checksum-verified scanner.
+# CI sets it (see .github/workflows/gitleaks.yml) and really runs them. A local skip because
+# GITLEAKS_BIN is unset is NOT a passing detection test.
 import os
 from pathlib import Path
 import subprocess

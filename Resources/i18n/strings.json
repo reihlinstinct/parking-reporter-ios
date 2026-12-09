@@ -1821,6 +1821,14 @@
       "am": "ማረጋገጥ ተሰርዟል ወይም አልተሳካም። ዝርዝሮቹ አልተቀመጡም።",
       "fr": "L'authentification a été annulée ou a échoué. Les informations n'ont pas été enregistrées."
     },
+    "setup.auth.no_passcode": {
+      "he": "במכשיר אין קוד גישה. הגדירו קוד גישה בהגדרות ה-iPhone ונסו שוב. הפרטים לא נשמרו.",
+      "en": "No passcode is set on this device. Set one in iPhone Settings, then try again. The details were not saved.",
+      "ar": "لا يوجد رمز مرور على هذا الجهاز. عيّنوا رمز مرور في إعدادات iPhone ثم حاولوا مجددًا. لم يتم حفظ التفاصيل.",
+      "ru": "На этом устройстве не задан код-пароль. Задайте его в настройках iPhone и повторите. Данные не были сохранены.",
+      "am": "በዚህ መሣሪያ ላይ የይለፍ ኮድ አልተዘጋጀም። በ iPhone ቅንብሮች ውስጥ ያዘጋጁና እንደገና ይሞክሩ። ዝርዝሮቹ አልተቀመጡም።",
+      "fr": "Aucun code n'est défini sur cet appareil. Définissez-en un dans les Réglages de l'iPhone, puis réessayez. Les informations n'ont pas été enregistrées."
+    },
     "registry.licence.inactive_record": {
       "he": "רישום הרכב במאגר אינו פעיל. התאריך המוצג הוא תאריך הרישיון בלבד.",
       "en": "The vehicle record in this registry is not active. The date shown is the licence date only.",
@@ -1956,6 +1964,30 @@
       "ru": "Парковочная карта для инвалидов, символ инвалидной коляски",
       "am": "የአካል ጉዳተኞች ማቆሚያ ካርድ፣ የዊልቸር ምልክት",
       "fr": "Macaron de stationnement handicapé, fauteuil roulant"
+    },
+    "batch.vehicle_n": {
+      "he": "רכב {n}",
+      "en": "Vehicle {n}",
+      "fr": "Véhicule {n}",
+      "ar": "مركبة {n}",
+      "ru": "Автомобиль {n}",
+      "am": "ተሽከርካሪ {n}"
+    },
+    "batch.vehicle_of": {
+      "he": "רכב {n} מתוך {total}",
+      "en": "Vehicle {n} of {total}",
+      "fr": "Véhicule {n} sur {total}",
+      "ar": "المركبة {n} من {total}",
+      "ru": "Автомобиль {n} из {total}",
+      "am": "ተሽከርካሪ {n} ከ{total}"
+    },
+    "batch.photo_count": {
+      "he": "{n} תמונות",
+      "en": "{n} photo(s)",
+      "fr": "{n} photo(s)",
+      "ar": "{n} صورة",
+      "ru": "Фото: {n}",
+      "am": "{n} ፎቶ"
     }
   }
 }

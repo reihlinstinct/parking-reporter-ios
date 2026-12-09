@@ -107,24 +107,51 @@ enum SharedInbox {
         return name
     }
 
-    /// Inventory only. Opening the app does not consume evidence or reset a draft.
+    /// Only a plain regular file is ever read: a symlink or other non-regular
+    /// entry in the inbox is refused, as `pending` already does.
+    static func isPlainRegularFile(_ file: URL) -> Bool {
+        guard let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]) else { return false }
+        return values.isRegularFile == true && values.isSymbolicLink != true
+    }
+
+    /// Inventory only, oldest staged first. Opening the app does not consume evidence or reset a draft.
     static func pending(container: URL? = FileManager.default
         .containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")) -> [String] {
         guard let inbox = directory(container: container) else { return [] }
         sweepStale(container: container)
         let files = (try? FileManager.default.contentsOfDirectory(at: inbox,
-            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])) ?? []
-        return files.filter {
-            let values = try? $0.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-            return isValidFilename($0.lastPathComponent) && values?.isRegularFile == true && values?.isSymbolicLink != true
-        }.map { $0.lastPathComponent }.sorted()
+            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey])) ?? []
+        // Names are random, so name order says nothing. Dated files come oldest first (the share that
+        // has waited longest). A file whose date cannot be read is treated as having no date, and
+        // falls back to name order, after the dated ones, so the result is stable and never favours it.
+        let entries = files.compactMap { (file: URL) -> (name: String, modified: Date?)? in
+            let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey])
+            guard isValidFilename(file.lastPathComponent), values?.isRegularFile == true, values?.isSymbolicLink != true else { return nil }
+            return (name: file.lastPathComponent, modified: values?.contentModificationDate)
+        }
+        return inventoryOrder(entries)
+    }
+
+    /// Inventory order: dated entries oldest first, ties by name; entries with no readable date
+    /// come after the dated ones, in name order. Pure, so the unreadable-date case is testable.
+    static func inventoryOrder(_ entries: [(name: String, modified: Date?)]) -> [String] {
+        entries.sorted { a, b in
+            switch (a.modified, b.modified) {
+            case let (x?, y?): return x != y ? x < y : a.name < b.name
+            case (nil, nil): return a.name < b.name
+            case (_?, nil): return true
+            case (nil, _?): return false
+            }
+        }.map { $0.name }
     }
 
     /// Read without consuming. Remove only after the app owns a protected exact copy.
     static func read(filename: String, container: URL? = FileManager.default
         .containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")) -> Data? {
         guard isValidFilename(filename), let inbox = directory(container: container) else { return nil }
-        return boundedData(fromFile: inbox.appendingPathComponent(filename))
+        let file = inbox.appendingPathComponent(filename)
+        guard isPlainRegularFile(file) else { return nil }
+        return boundedData(fromFile: file)
     }
 
     /// Load and remove a staged photo. Only strict filenames resolve, always inside the inbox.
@@ -135,12 +162,21 @@ enum SharedInbox {
         guard isValidFilename(filename), let inbox = directory(container: container) else { return nil }
         sweepStale(container: container)
         let file = inbox.appendingPathComponent(filename)
-        guard let data = boundedData(fromFile: file), !data.isEmpty, data.count <= maximumBytes else {
+        guard isPlainRegularFile(file), let data = boundedData(fromFile: file), !data.isEmpty, data.count <= maximumBytes else {
             try? FileManager.default.removeItem(at: file)
             return nil
         }
         try? FileManager.default.removeItem(at: file)
         return data
+    }
+
+    /// Whether the staged original may be removed after a share import. Only a CURRENT-generation
+    /// import whose protected copy also passed preview validation takes ownership of the bytes.
+    /// A read or import failure, a stale result (a newer import or reset superseded it) and a
+    /// preview failure all keep the staged original, so the person can try again.
+    static func shouldDiscardStagedOriginal(importSucceeded: Bool, generationCurrent: Bool,
+                                            previewValidated: Bool) -> Bool {
+        importSucceeded && generationCurrent && previewValidated
     }
 
     /// Remove a staged file by its strict name (a failed share hands nothing

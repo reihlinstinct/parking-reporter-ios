@@ -43,6 +43,174 @@
       "ru": "Подсказки",
       "am": "ጥሆሞች"
     },
+    "Use current location": {
+      "fr": "Utiliser la position actuelle",
+      "ar": "استخدام الموقع الحالي",
+      "ru": "Использовать текущее местоположение",
+      "am": "የአሁኑን ቦታ ተጠቀም"
+    },
+    "Reading device location...": {
+      "fr": "Lecture de la position de l'appareil...",
+      "ar": "جارٍ قراءة موقع الجهاز...",
+      "ru": "Чтение местоположения устройства...",
+      "am": "የመሣሪያውን ቦታ በማንበብ ላይ..."
+    },
+    "Location permission denied. You can enter an address manually.": {
+      "fr": "Autorisation de localisation refusée. Vous pouvez saisir une adresse manuellement.",
+      "ar": "تم رفض إذن الموقع. يمكنك إدخال عنوان يدوياً.",
+      "ru": "Доступ к геолокации запрещён. Можно ввести адрес вручную.",
+      "am": "የቦታ ፈቃድ ተከልክሏል። አድራሻ በእጅ ማስገባት ይችላሉ።"
+    },
+    "Location unavailable right now. You can enter an address manually.": {
+      "fr": "Position indisponible pour le moment. Vous pouvez saisir une adresse manuellement.",
+      "ar": "الموقع غير متاح حالياً. يمكنك إدخال عنوان يدوياً.",
+      "ru": "Местоположение сейчас недоступно. Можно ввести адрес вручную.",
+      "am": "ቦታው አሁን አይገኝም። አድራሻ በእጅ ማስገባት ይችላሉ።"
+    },
+    "The photo has its own location; it will not be replaced.": {
+      "fr": "La photo a sa propre position ; elle ne sera pas remplacée.",
+      "ar": "للصورة موقعها الخاص؛ لن يُستبدل.",
+      "ru": "У фото есть собственные координаты; они не будут заменены.",
+      "am": "ፎቶው የራሱ ቦታ አለው፤ አይተካም።"
+    },
+    "Street": {
+      "fr": "Rue",
+      "ar": "الشارع",
+      "ru": "Улица",
+      "am": "መንገድ"
+    },
+    "House number": {
+      "fr": "Numéro de maison",
+      "ar": "رقم البيت",
+      "ru": "Номер дома",
+      "am": "የቤት ቁጥር"
+    },
+    "Find address": {
+      "fr": "Trouver l'adresse",
+      "ar": "ابحث عن العنوان",
+      "ru": "Найти адрес",
+      "am": "አድራሻ ፈልግ"
+    },
+    "Cross street (if no house number)": {
+      "fr": "Rue croisée (si pas de numéro)",
+      "ar": "الشارع المتقاطع (إن لم يوجد رقم بيت)",
+      "ru": "Перекрёсток (если нет номера дома)",
+      "am": "መላጊያ መንገድ (የቤት ቁጥር ከሌለ)"
+    },
+    "Find crossing": {
+      "fr": "Trouver le croisement",
+      "ar": "ابحث عن التقاطع",
+      "ru": "Найти перекрёсток",
+      "am": "መላጊያ ፈልግ"
+    },
+    "Lookup failed. Check the names and try again.": {
+      "fr": "La recherche a échoué. Vérifiez les noms et réessayez.",
+      "ar": "فشل البحث. تحقق من الأسماء وحاول مرة أخرى.",
+      "ru": "Поиск не удался. Проверьте названия и повторите.",
+      "am": "ፍለጋ አልተሳካም። ስሞቹን ያረጋግጡ እና እንደገና ይሞክሩ።"
+    },
+    "Address data is unavailable on this device.": {
+      "fr": "Les données d'adresses sont indisponibles sur cet appareil.",
+      "ar": "بيانات العناوين غير متاحة على هذا الجهاز.",
+      "ru": "Данные адресов недоступны на этом устройстве.",
+      "am": "የአድራሻ ውሂብ በዚህ መሣሪያ ላይ አይገኝም።"
+    },
+    "The address and coordinates fill only after confirmation.": {
+      "fr": "L'adresse et les coordonnées ne se remplissent qu'après confirmation.",
+      "ar": "لا يُملأ العنوان والإحداثيات إلا بعد التأكيد.",
+      "ru": "Адрес и координаты заполняются только после подтверждения.",
+      "am": "አድራሻው እና መጋጠሚያዎቹ ከማረጋገጥ በኋላ ብቻ ይሞላሉ።"
+    },
+    "The crossing is estimated from municipal data; check against the photo.": {
+      "fr": "Le croisement est estimé à partir des données municipales ; vérifiez avec la photo.",
+      "ar": "التقاطع مقدَّر من بيانات البلدية؛ تحقق منه مقابل الصورة.",
+      "ru": "Перекрёсток оценён по муниципальным данным; сверьте с фото.",
+      "am": "መላጊያው ከከተማ ውሂብ የተገመተ ነው፤ ከፎቶው ጋር ያረጋግጡ።"
+    },
+    "Confirm address": {
+      "fr": "Confirmer l'adresse",
+      "ar": "تأكيد العنوان",
+      "ru": "Подтвердить адрес",
+      "am": "አድራሻ አረጋግጥ"
+    },
+    "Licenses": {
+      "fr": "Licences",
+      "ar": "التراخيص",
+      "ru": "Лицензии",
+      "am": "ፈቃዶች"
+    },
+    "Licenses and data sources": {
+      "fr": "Licences et sources de données",
+      "ar": "التراخيص ومصادر البيانات",
+      "ru": "Лицензии и источники данных",
+      "am": "ፈቃዶች እና የውሂብ ምንጮች"
+    },
+    "Attributions and licenses for the data sources and components shipped in this version.": {
+      "fr": "Attributions et licences des sources de données et des composants fournis dans cette version.",
+      "ar": "الإسنادات والتراخيص لمصادر البيانات والمكونات المضمنة في هذا الإصدار.",
+      "ru": "Атрибуция и лицензии для источников данных и компонентов, включённых в эту версию.",
+      "am": "በዚህ ስሪት ውስጥ ለተካተቱ የውሂብ ምንጮች እና ክፍሎች የማስገንጣል ማውጫዎች እና ፈቃዶች።"
+    },
+    "Address points (OpenStreetMap)": {
+      "fr": "Points d'adresses (OpenStreetMap)",
+      "ar": "نقاط العناوين (OpenStreetMap)",
+      "ru": "Адресные точки (OpenStreetMap)",
+      "am": "የአድራሻ ነጥቦች (OpenStreetMap)"
+    },
+    "Street codes and names": {
+      "fr": "Codes et noms des rues",
+      "ar": "رموز الشوارع وأسماؤها",
+      "ru": "Коды и названия улиц",
+      "am": "የመንገዶች ኮዶች እና ስሞች"
+    },
+    "Report subject catalog": {
+      "fr": "Catalogue des sujets de signalement",
+      "ar": "كتالوج مواضيع البلاغات",
+      "ru": "Каталог тем обращений",
+      "am": "የሪፖርት ርዕሰ ጉዳዮች ካታሎግ"
+    },
+    "Third-party code": {
+      "fr": "Code tiers",
+      "ar": "شيفرة طرف ثالث",
+      "ru": "Сторонний код",
+      "am": "የሶስተኛ ወገን ኮድ"
+    },
+    "This app builds on Apple system frameworks only and bundles no third-party code libraries.": {
+      "fr": "Cette application s'appuie uniquement sur les frameworks système d'Apple et n'inclut aucune bibliothèque de code tierce.",
+      "ar": "هذا التطبيق مبني على أطر عمل نظام Apple فقط ولا يتضمن أي مكتبات برمجية من طرف ثالث.",
+      "ru": "Это приложение построено только на системных фреймворках Apple и не содержит сторонних библиотек кода.",
+      "am": "ይህ መተግበሪያ በApple የስርዓት ማዕቀፎች ብቻ የተገነባ ነው እና ምንም የሶስተኛ ወገን ኮድ ቤተ-መጽሐፍቶችን አይይዝም።"
+    },
+    "House numbers in the offline address dataset are identified by the project as coming from © OpenStreetMap contributors, licensed under ODbL 1.0, within the Jerusalem municipality boundary. The pinned dataset's original generator and exact source snapshots were not recovered, so this attribution reflects the owner's identification rather than independently recovered provenance.": {
+      "fr": "Les numéros de maison du jeu d'adresses hors ligne sont identifiés par le projet comme provenant de © OpenStreetMap contributors, sous licence ODbL 1.0, dans les limites de la municipalité de Jérusalem. Le générateur d'origine du jeu de données épinglé et ses instantanés sources exacts n'ont pas été retrouvés ; cette attribution reflète donc l'identification par le propriétaire et non une provenance vérifiée de manière indépendante.",
+      "ar": "تُحدَّد أرقام المنازل في مجموعة بيانات العناوين دون اتصال من المشروع على أنها واردة من © OpenStreetMap contributors، بموجب ترخيص ODbL 1.0، ضمن حدود بلدية القدس. لم يُسترجع المولّد الأصلي لمجموعة البيانات المثبَّتة ولا لقطات المصدر الدقيقة، لذا تعكس هذه الإسنادات تحديد المالك وليس مصدرًا مسترجَعًا بشكل مستقل.",
+      "ru": "Номера домов в автономном наборе адресных данных определены проектом как полученные от © OpenStreetMap contributors по лицензии ODbL 1.0 в границах муниципалитета Иерусалима. Исходный генератор закреплённого набора данных и точные снимки источника восстановить не удалось, поэтому эта атрибуция отражает идентификацию владельцем, а не независимо восстановленное происхождение.",
+      "am": "በከፋይመስመር ውጪ የአድራሻ ውሂብ ስብስብ ውስጥ ያሉ የቤት ቁጥሮች በፕሮጀክቱ ከ© OpenStreetMap contributors እንደመጡ ተለይተውታል፣ በODbL 1.0 ፈቃድ፣ በየሩሳሌም ከተማ ወሰን ውስጥ። የተያዘው የውሂብ ስብስብ ዋና አመንጭ እና ትክክለኛ የምንጭ ስናፕሾቶች አልተገኙም፣ ስለዚህ ይህ መገለጫ የባለቤቱን መለያ ያሳያል እንጂ በራሱ የተረጋገጠ ምንጭ አይደለም።"
+    },
+    "Street codes and names are identified as coming from the national street registry of the Population and Immigration Authority on data.gov.il, under that site's terms of use. The pinned dataset's original generator was not recovered, so the street-input provenance is not independently verified.": {
+      "fr": "Les codes et noms des rues sont identifiés comme provenant du registre national des rues de l'Autorité de la population et de l'immigration sur data.gov.il, selon les conditions d'utilisation de ce site. Le générateur d'origine du jeu de données épinglé n'a pas été retrouvé ; la provenance des données de rues n'est donc pas vérifiée de manière indépendante.",
+      "ar": "تُحدَّد رموز الشوارع وأسماؤها على أنها واردة من السجل الوطني للشوارع التابع لسلطة السكان والهجرة على موقع data.gov.il، وفقًا لشروط استخدام ذلك الموقع. لم يُسترجع المولّد الأصلي لمجموعة البيانات المثبَّتة، لذا لم يتم التحقق من مصدر بيانات الشوارع بشكل مستقل.",
+      "ru": "Коды и названия улиц определены как полученные из национального реестра улиц Управления по делам населения и иммиграции на сайте data.gov.il в соответствии с условиями использования этого сайта. Исходный генератор закреплённого набора данных восстановить не удалось, поэтому происхождение данных об улицах не подтверждено независимо.",
+      "am": "የመንገድ ኮዶች እና ስሞች ከሕዝብና ኢሚግሬሽን ባለሥልጣን ብሔራዊ የመንገዶች መዝገብ በdata.gov.il እንደመጡ ተለይተውታል፣ በዚያ ጣቢያ የአጠቃቀም ውሎች ስር። የተያዘው የውሂብ ስብስብ ዋና አመንጭ አልተገኘም፣ ስለዚህ የመንገድ ግብዓት ምንጭ በራሱ አልተረጋገጠም።"
+    },
+    "Statistical area boundaries (CBS)": {
+      "fr": "Limites des zones statistiques (CBS)",
+      "ar": "حدود المناطق الإحصائية (CBS)",
+      "ru": "Границы статистических районов (CBS)",
+      "am": "የስታቲስቲካዊ አካባቢዎች ወሰኖች (CBS)"
+    },
+    "Assigning an address to a region uses the Israel Central Bureau of Statistics (CBS) Statistical Areas 2022 file, accessed 19 November 2026, under the CBS Open License. A disclosed technical derivative is used: the Jerusalem subset, WGS84 conversion and removal of demographic fields. The boundaries may not match the current municipal boundary. CBS does not sponsor or endorse this app.": {
+      "fr": "L'affectation d'une adresse à une zone utilise le fichier Zones statistiques 2022 du Bureau central des statistiques d'Israël (CBS), consulté le 19 novembre 2026, sous la licence ouverte du CBS. Un dérivé technique divulgué est utilisé : le sous-ensemble de Jérusalem, la conversion WGS84 et la suppression des champs démographiques. Les limites peuvent ne pas correspondre à la limite municipale actuelle. Le CBS ne parraine ni n'approuve cette application.",
+      "ar": "يستخدم تعيين العنوان لمنطقة ما ملف المناطق الإحصائية 2022 الصادر عن دائرة الإحصاء المركزية الإسرائيلية (CBS)، الذي تم الوصول إليه في 19 نوفمبر 2026، بموجب الترخيص المفتوح لـ CBS. يُستخدم مشتق تقني معلَن: المجموعة الفرعية للقدس، والتحويل إلى WGS84 وإزالة الحقول الديموغرافية. قد لا تتطابق الحدود مع الحدود البلدية الحالية. لا ترعى CBS هذا التطبيق ولا تؤيده.",
+      "ru": "Для привязки адреса к району используется файл «Статистические районы 2022» Центрального статистического бюро Израиля (CBS), полученный 19 ноября 2026 г., по открытой лицензии CBS. Используется раскрытая техническая производная: подмножество Иерусалима, преобразование в WGS84 и удаление демографических полей. Границы могут не совпадать с актуальной муниципальной границей. CBS не спонсирует и не одобряет это приложение.",
+      "am": "አድራሻን ለአካባቢ ማመዛዘን የእስራኤል ማዕከላዊ የስታቲስቲክስ ቢሮ (CBS) የ2022 ስታቲስቲካዊ አካባቢዎች ፋይል ይጠቀማል፣ የተገኘው በ19 ኖቬምበር 2026፣ በCBS ክፍት ፈቃድ ስር። የተገለጸ ቴክኒካዊ ውጤት ጥቅም ላይ ይዋላል፡ የየሩሳሌም ንዑስ ስብስብ፣ ወደ WGS84 መቀየር እና የዲሞግራፊ መስኮች ማስወገድ። ወሰኖቹ ከአሁኑ የከተማ ወሰን ጋር ላይዛመዱ ይችላሉ። CBS ይህን መተግበሪያ አትደግፍም ወይም አትፅድቅም።"
+    },
+    "The offline subject catalog is a pinned snapshot of the Jerusalem municipality 106 hotline report-subject list (GetSubjectCategories response), captured from the public service on 2026-10-05 and compared with the live catalog on 2026-11-08: all 86 subject codes matched, with one whitespace-only difference in one name (code 1291). It does not update in real time. No dedicated reuse license for the list was found in the municipality's published material, and the city's general site terms reserve rights. The list is factual (subject codes, names and hierarchy) and is included with attribution to map reports to municipal subject codes; this documents the source and is not a legal determination.": {
+      "fr": "Le catalogue hors ligne des sujets est un instantané épinglé de la liste des sujets de signalement du centre d'appel 106 de la municipalité de Jérusalem (réponse GetSubjectCategories), capturé depuis le service public le 5 octobre 2026 et comparé au catalogue en ligne le 8 novembre 2026 : les 86 codes de sujets correspondaient, avec une seule différence d'espacement dans un nom (code 1291). Il ne se met pas à jour en temps réel. Aucune licence de réutilisation dédiée à cette liste n'a été trouvée dans les documents publiés par la municipalité, et les conditions générales du site de la ville réservent les droits. La liste est factuelle (codes, noms et hiérarchie des sujets) et est incluse avec attribution pour associer les signalements aux codes de sujets municipaux ; ceci documente la source et ne constitue pas une détermination juridique.",
+      "ar": "كتالوج المواضيع دون اتصال هو نسخة مثبَّتة من قائمة مواضيع البلاغات لمكالمات 106 التابعة لبلدية القدس (استجابة GetSubjectCategories)، التُقطت من الخدمة العامة في 05.10.2026 وقورنت بالكتالوج المباشر في 08.11.2026: تطابقت رموز المواضيع الـ86 كلها، مع اختلاف مسافة بيضاء فقط في اسم واحد (الرمز 1291). ولا يتم تحديثه في الوقت الفعلي. لم يُعثر على ترخيص إعادة استخدام مخصص للقائمة في المواد التي نشرتها البلدية، وتحتفظ شروط موقع المدينة العامة بالحقوق. القائمة واقعية (رموز المواضيع وأسماؤها وتسلسلها الهرمي) ومدرجة مع الإسناد لمطابقة البلاغات مع رموز مواضيع البلدية؛ هذا توثيق للمصدر وليس حكمًا قانونيًا.",
+      "ru": "Автономный каталог тем — закреплённый снимок списка тем обращений городской службы 106 Иерусалима (ответ GetSubjectCategories), полученный из публичного сервиса 05.10.2026 и сравнённый с действующим каталогом 08.11.2026: все 86 кодов тем совпали, с одним различием только в пробелах в одном названии (код 1291). Он не обновляется в реальном времени. Отдельной лицензии на повторное использование списка в опубликованных муниципалитетом материалах не найдено, а общие условия использования сайта города оставляют права за городом. Список фактический (коды, названия и иерархия тем) и включён с указанием источника для сопоставления обращений с муниципальными кодами тем; это документирование источника, а не юридическое заключение.",
+      "am": "የከፋይመስመር ውጪ የርዕስ ካታሎግ የየሩሳሌም ከተማ 106 አገልግሎት የሪፖርት ርዕሶች ዝርዝር (GetSubjectCategories ምላሽ) የተያዘ ቅጂ ነው፣ የተሰበሰበው ከሕዝባዊው አገልግሎት በ05.10.2026 እና ከቀጥታ ካታሎጉ ጋር የተወዳደረው በ08.11.2026፡ ሁሉም 86 የርዕስ ኮዶች ተዛምደዋል፣ በአንድ ስም ላይ የክፍተት ልዩነት ብቻ (ኮድ 1291)። በእውነተኛ ጊዜ አይዘመንም። ለዝርዝሩ ልዩ የድጋሜ አጠቃቀም ፈቃድ በከተማዋ በታተሙ ሰነዶች አልተገኘም፣ እና የከተማዋ አጠቃላይ የጣቢያ ውሎች መብቶችን ይጠብቃሉ። ዝርዝሩ እውነታዊ ነው (የርዕስ ኮዶች፣ ስሞች እና ተከታታይ ሥርዓት) እና ሪፖርቶችን ከከተማ የርዕስ ኮዶች ጋር ለማመሳሰል ከምንጭ ገልጾ ገብቷል፤ ይህ የምንጭ ማስታወሻ ነው እንጂ የሕግ ውሳኔ አይደለም።"
+    },
     "Category": {
       "fr": "Catégorie",
       "ar": "الفئة",
@@ -247,12 +415,6 @@
       "ru": "Номер не найден. Введите вручную.",
       "am": "ታርጋ አልተገኘም። በእጅ ያስገቡ።"
     },
-    "No report submission in this version": {
-      "fr": "Aucun envoi de signalement dans cette version",
-      "ar": "لا يوجد إرسال للبلاغات في هذا الإصدار",
-      "ru": "В этой версии отправка обращений отключена",
-      "am": "በዚህ ስሪት ሪፖርት መላክ የለም"
-    },
     "Not identified yet": {
       "fr": "Pas encore identifié",
       "ar": "لم يُحدَّد بعد",
@@ -307,12 +469,6 @@
       "ru": "Сфотографируйте проблему",
       "am": "ችግሩን ፎቶ ያንሱ"
     },
-    "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.": {
-      "fr": "Les photos et la reconnaissance de texte restent sur cet appareil. Rien n'est envoyé. Aucun SDK d'analyse. Le profil utilise une clé du trousseau propre à l'appareil.",
-      "ar": "تبقى الصور والتعرف على النص على هذا الجهاز. لا يتم إرسال شيء. لا توجد حزمة تحليلات. يستخدم الملف الشخصي مفتاحاً في سلسلة المفاتيح خاصاً بالجهاز.",
-      "ru": "Фото и распознавание текста остаются на этом устройстве. Ничего не отправляется. Нет SDK аналитики. Профиль использует ключ связки ключей только этого устройства.",
-      "am": "ፎቶዎች እና የጽሑፍ ማወቂያ በዚህ መሣሪያ ላይ ይቆያሉ። ምንም አይላክም። የትንታኔ SDK የለም። መገለጫው ለመሣሪያው ብቻ የሆነ የቁልፍ ሰንሰለት ቁልፍ ይጠቀማል።"
-    },
     "Plate": {
       "fr": "Plaque",
       "ar": "اللوحة",
@@ -360,12 +516,6 @@
       "ar": "تفاصيل المبلّغ",
       "ru": "Данные заявителя",
       "am": "የሪፖርተር ዝርዝሮች"
-    },
-    "Reports are not submitted in this version.": {
-      "fr": "Les signalements ne sont pas envoyés dans cette version.",
-      "ar": "لا يتم إرسال البلاغات في هذا الإصدار.",
-      "ru": "В этой версии обращения не отправляются.",
-      "am": "በዚህ ስሪት ሪፖርቶች አይላኩም።"
     },
     "Retake photo": {
       "fr": "Reprendre la photo",
@@ -703,6 +853,210 @@
       "ar": "يحل الاستيراد محل بلاغ غير محفوظ. لن يتم إرسال أي بلاغ.",
       "ru": "Импорт заменит несохранённый отчёт. Ничего не будет отправлено.",
       "am": "ማስመጣት ያልተቀመጠ ሪፖርት ይተካል። ምንም ሪፖርት አይላክም።"
+    },
+    "Lookup downloads a small regional address file from GitHub. It sees the region and your IP address, not the report or photo.": {
+      "fr": "La recherche télécharge un petit fichier d'adresses régional depuis GitHub. Il voit la région et votre adresse IP, pas le signalement ni la photo.",
+      "ar": "ينزّل البحث ملف عناوين إقليمياً صغيراً من GitHub. يرى المنطقة وعنوان IP الخاص بك، وليس البلاغ أو الصورة.",
+      "ru": "Поиск скачивает небольшой региональный файл адресов с GitHub. Он видит регион и ваш IP-адрес, но не отчёт и не фото.",
+      "am": "ፍለጋው ትንሽ ክልላዊ የአድራሻ ፋይል ከGitHub ያወርዳል። ክልሉንና የእርስዎን IP አድራሻ ያያል፣ ሪፖርቱን ወይም ፎቶውን አያይም።"
+    },
+    "There is no address data for this street yet. You can type the location by hand.": {
+      "fr": "Il n'y a pas encore de données d'adresses pour cette rue. Vous pouvez saisir le lieu à la main.",
+      "ar": "لا توجد بيانات عناوين لهذا الشارع بعد. يمكنك كتابة الموقع يدوياً.",
+      "ru": "Для этой улицы пока нет данных об адресах. Можно ввести место вручную.",
+      "am": "ለዚህ መንገድ እስካሁን የአድራሻ ውሂብ የለም። ቦታውን በእጅ መጻፍ ይችላሉ።"
+    },
+    "Type the location by hand": {
+      "fr": "Saisir le lieu à la main",
+      "ar": "اكتب الموقع يدوياً",
+      "ru": "Ввести место вручную",
+      "am": "ቦታውን በእጅ ጻፍ"
+    },
+    "Choose photos": {
+      "fr": "Choisir des photos",
+      "ar": "اختيار الصور",
+      "ru": "Выбрать фото",
+      "am": "ፎቶዎችን ምረጥ"
+    },
+    "Description": {
+      "fr": "Description",
+      "ar": "الوصف",
+      "ru": "Описание",
+      "am": "መግለጫ"
+    },
+    "Merge failed. Select again.": {
+      "fr": "La fusion a échoué. Sélectionnez à nouveau.",
+      "ar": "فشل الدمج. حدد مرة أخرى.",
+      "ru": "Не удалось объединить. Выберите снова.",
+      "am": "ማዋሃድ አልተሳካም። እንደገና ምረጥ።"
+    },
+    "Merge into one vehicle": {
+      "fr": "Fusionner en un seul véhicule",
+      "ar": "دمج في مركبة واحدة",
+      "ru": "Объединить в один автомобиль",
+      "am": "ወደ አንድ ተሽከርካሪ አዋህድ"
+    },
+    "Needs details": {
+      "fr": "Détails manquants",
+      "ar": "تفاصيل ناقصة",
+      "ru": "Не хватает данных",
+      "am": "ዝርዝር ይጎድላል"
+    },
+    "Next": {
+      "fr": "Suivant",
+      "ar": "التالي",
+      "ru": "Далее",
+      "am": "ቀጣይ"
+    },
+    "No vehicles to review.": {
+      "fr": "Aucun véhicule à vérifier.",
+      "ar": "لا توجد مركبات للمراجعة.",
+      "ru": "Нет автомобилей для проверки.",
+      "am": "የሚገመገም ተሽከርካሪ የለም።"
+    },
+    "Previous": {
+      "fr": "Précédent",
+      "ar": "السابق",
+      "ru": "Назад",
+      "am": "ቀዳሚ"
+    },
+    "Ready": {
+      "fr": "Prêt",
+      "ar": "جاهز",
+      "ru": "Готово",
+      "am": "ዝግጁ"
+    },
+    "Review vehicles": {
+      "fr": "Vérifier les véhicules",
+      "ar": "مراجعة المركبات",
+      "ru": "Проверить автомобили",
+      "am": "ተሽከርካሪዎችን ገምግም"
+    },
+    "Add another report": {
+      "fr": "Ajouter un autre signalement",
+      "ar": "إضافة بلاغ آخر",
+      "ru": "Добавить ещё одно обращение",
+      "am": "ሌላ ሪፖርት ጨምር"
+    },
+    "Several vehicles": {
+      "fr": "Plusieurs véhicules",
+      "ar": "عدة مركبات",
+      "ru": "Несколько автомобилей",
+      "am": "በርካታ ተሽከርካሪዎች"
+    },
+    "Some photos could not be imported.": {
+      "fr": "Certaines photos n'ont pas pu être importées.",
+      "ar": "تعذر استيراد بعض الصور.",
+      "ru": "Некоторые фото не удалось импортировать.",
+      "am": "አንዳንድ ፎቶዎች ማስገባት አልተቻለም።"
+    },
+    "Vehicles": {
+      "fr": "Véhicules",
+      "ar": "المركبات",
+      "ru": "Автомобили",
+      "am": "ተሽከርካሪዎች"
+    },
+    "Street": {
+      "fr": "Rue",
+      "ar": "الشارع",
+      "ru": "Улица",
+      "am": "መንገድ"
+    },
+    "House number": {
+      "fr": "Numéro de maison",
+      "ar": "رقم المنزل",
+      "ru": "Номер дома",
+      "am": "የቤት ቁጥር"
+    },
+    "Send reports": {
+      "fr": "Envoyer les signalements",
+      "ar": "إرسال البلاغات",
+      "ru": "Отправить сообщения",
+      "am": "ሪፖርቶችን ላክ"
+    },
+    "Prepare reports to send": {
+      "fr": "Préparer les signalements à envoyer",
+      "ar": "تجهيز البلاغات للإرسال",
+      "ru": "Подготовить сообщения к отправке",
+      "am": "ለመላክ ሪፖርቶችን አዘጋጅ"
+    },
+    "Confirm and send": {
+      "fr": "Confirmer et envoyer",
+      "ar": "تأكيد وإرسال",
+      "ru": "Подтвердить и отправить",
+      "am": "አረጋግጥና ላክ"
+    },
+    "Sent": {
+      "fr": "Envoyé",
+      "ar": "تم الإرسال",
+      "ru": "Отправлено",
+      "am": "ተልኳል"
+    },
+    "Held: not sent, check before trying again": {
+      "fr": "En attente : non envoyé, vérifier avant de réessayer",
+      "ar": "موقوف: لم يُرسل، تحقق قبل المحاولة مرة أخرى",
+      "ru": "Остановлено: не отправлено, проверьте перед повторной попыткой",
+      "am": "ቆሟል፡ አልተላከም፣ ዳግም ከመሞከርዎ በፊት ያረጋግጡ"
+    },
+    "Not sent": {
+      "fr": "Non envoyé",
+      "ar": "لم يُرسل",
+      "ru": "Не отправлено",
+      "am": "አልተላከም"
+    },
+    "These reports will be sent to the municipality. Each one is sent once and is never retried automatically.": {
+      "fr": "Ces signalements seront envoyés à la municipalité. Chacun est envoyé une seule fois, sans nouvel essai automatique.",
+      "ar": "سيتم إرسال هذه البلاغات إلى البلدية. يُرسل كل بلاغ مرة واحدة ولا تتم إعادة المحاولة تلقائيًا.",
+      "ru": "Эти сообщения будут отправлены в муниципалитет. Каждое отправляется один раз, без автоматических повторов.",
+      "am": "እነዚህ ሪፖርቶች ወደ ማዘጋጃ ቤት ይላካሉ። እያንዳንዳቸው አንድ ጊዜ ብቻ ይላካሉ፣ በራስ-ሰር ዳግም አይሞከሩም።"
+    },
+    "Could not prepare the reports. Nothing was sent.": {
+      "fr": "Préparation impossible. Rien n'a été envoyé.",
+      "ar": "تعذّر تجهيز البلاغات. لم يُرسل شيء.",
+      "ru": "Не удалось подготовить сообщения. Ничего не отправлено.",
+      "am": "ሪፖርቶችን ማዘጋጀት አልተቻለም። ምንም አልተላከም።"
+    },
+    "Every vehicle needs a category, description, street and house number.": {
+      "fr": "Chaque véhicule nécessite une catégorie, une description, une rue et un numéro.",
+      "ar": "كل مركبة تحتاج إلى فئة ووصف وشارع ورقم منزل.",
+      "ru": "Для каждого авто нужны категория, описание, улица и номер дома.",
+      "am": "እያንዳንዱ ተሽከርካሪ ምድብ፣ መግለጫ፣ መንገድ እና የቤት ቁጥር ያስፈልገዋል።"
+    },
+    "Licenses": {
+      "fr": "Licences",
+      "ar": "التراخيص",
+      "ru": "Лицензии",
+      "am": "ፈቃዶች"
+    },
+    "Address data: © OpenStreetMap contributors (ODbL) and data.gov.il.": {
+      "fr": "Données d'adresses : © contributeurs OpenStreetMap (ODbL) et data.gov.il.",
+      "ar": "بيانات العناوين: © مساهمو OpenStreetMap (ODbL) وdata.gov.il.",
+      "ru": "Данные адресов: © участники OpenStreetMap (ODbL) и data.gov.il.",
+      "am": "የአድራሻ ውሂብ፡ © OpenStreetMap አበርካቾች (ODbL) እና data.gov.il።"
+    },
+    "A report is sent only after you confirm it": {
+      "fr": "Un signalement n'est envoyé qu'après votre confirmation",
+      "ar": "لا يُرسل البلاغ إلا بعد تأكيدك",
+      "ru": "Обращение отправляется только после вашего подтверждения",
+      "am": "ሪፖርት የሚላከው እርስዎ ካረጋገጡ በኋላ ብቻ ነው"
+    },
+    "A report is sent to the municipality only after you confirm it on the send screen.": {
+      "fr": "Un signalement n'est envoyé à la municipalité qu'après votre confirmation sur l'écran d'envoi.",
+      "ar": "لا يُرسل البلاغ إلى البلدية إلا بعد تأكيدك في شاشة الإرسال.",
+      "ru": "Обращение отправляется в муниципалитет только после вашего подтверждения на экране отправки.",
+      "am": "ሪፖርት ወደ ማዘጋጃ ቤት የሚላከው በመላኪያ ገጹ ላይ ካረጋገጡ በኋላ ብቻ ነው።"
+    },
+    "Photos and text recognition stay on this device. A report is sent only after you confirm it. No analytics SDK. Profile uses a device-only Keychain key.": {
+      "fr": "Les photos et la reconnaissance de texte restent sur cet appareil. Un signalement n'est envoyé qu'après votre confirmation. Aucun SDK d'analyse. Le profil utilise une clé du trousseau propre à l'appareil.",
+      "ar": "تبقى الصور والتعرف على النص على هذا الجهاز. لا يُرسل البلاغ إلا بعد تأكيدك. لا توجد حزمة تحليلات. يستخدم الملف الشخصي مفتاحاً في سلسلة المفاتيح خاصاً بالجهاز.",
+      "ru": "Фото и распознавание текста остаются на этом устройстве. Обращение отправляется только после вашего подтверждения. Нет SDK аналитики. Профиль использует ключ связки ключей только этого устройства.",
+      "am": "ፎቶዎች እና የጽሑፍ ማወቂያ በዚህ መሣሪያ ላይ ይቆያሉ። ሪፖርት የሚላከው ካረጋገጡ በኋላ ብቻ ነው። የትንታኔ SDK የለም። መገለጫው ለመሣሪያው ብቻ የሆነ የቁልፍ ሰንሰለት ቁልፍ ይጠቀማል።"
+    },
+    "Preparing downloads public address files for your area from GitHub. GitHub can see your IP address and which files you request, which reflects the street you typed. Nothing goes to the municipality before you confirm.": {
+      "fr": "La préparation télécharge depuis GitHub des fichiers d'adresses publics de votre zone. GitHub peut voir votre adresse IP et les fichiers demandés, qui reflètent la rue saisie. Rien n'est envoyé à la municipalité avant votre confirmation.",
+      "ar": "يحمّل التحضير ملفات عناوين عامة لمنطقتك من GitHub. يستطيع GitHub رؤية عنوان IP الخاص بك والملفات المطلوبة، وهي تعكس الشارع الذي كتبته. لا يُرسل شيء إلى البلدية قبل تأكيدك.",
+      "ru": "При подготовке с GitHub загружаются общедоступные файлы адресов вашего района. GitHub видит ваш IP-адрес и запрошенные файлы, которые отражают введённую улицу. В муниципалитет ничего не уходит до вашего подтверждения.",
+      "am": "ዝግጅቱ የአካባቢዎን ይፋዊ የአድራሻ ፋይሎች ከGitHub ያወርዳል። GitHub የአይፒ አድራሻዎን እና የጠየቁትን ፋይሎች ማየት ይችላል፣ እነዚህም የተየቡትን ጎዳና ያሳያሉ። ከማረጋገጥዎ በፊት ወደ ማዘጋጃ ቤት ምንም አይላክም።"
     }
   }
 }

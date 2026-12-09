@@ -92,12 +92,14 @@ jobs:
             exit 1
           fi
           for LANG in he en; do
-            for STATE in capture confident history settings onboarding; do
+            for STATE in capture confident history settings onboarding batch send; do
               FLAG=""
               [ "$STATE" = capture ] && FLAG="--preview-capture"
               [ "$STATE" = history ] && FLAG="--preview-history"
               [ "$STATE" = settings ] && FLAG="--preview-settings"
               [ "$STATE" = onboarding ] && FLAG="--preview-onboarding"
+              [ "$STATE" = batch ] && FLAG="--preview-batch --preview-batch-ready"
+              [ "$STATE" = send ] && FLAG="--preview-batch --preview-batch-ready --preview-batch-send"
               xcrun simctl terminate "$UDID" org.sidewalks.ParkingReporter || true
               xcrun simctl launch "$UDID" org.sidewalks.ParkingReporter "--preview-$LANG" $FLAG
               sleep 3
