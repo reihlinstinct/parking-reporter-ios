@@ -9,6 +9,22 @@ final class CategorySuggestionUITests: XCTestCase {
         app.launch()
         return app
     }
+    /// The Send button sits in a bottom safeAreaInset that overlaps the review ScrollView's tail.
+    /// On iOS 18 an element whose frame lies under the inset still reports hittable, but its tap
+    /// lands on the disabled inset button and nothing happens. Scroll until the element's frame
+    /// clears the inset, and fail honestly if it cannot.
+    private func scrollClearOfSendInset(_ element: XCUIElement, in app: XCUIApplication,
+                                        file: StaticString = #filePath, line: UInt = #line) {
+        let send = app.buttons["Send"]
+        guard send.exists else { return }
+        var swipes = 0
+        while element.frame.midY >= send.frame.minY, swipes < 6 {
+            app.swipeUp()
+            swipes += 1
+        }
+        XCTAssertLessThan(element.frame.midY, send.frame.minY,
+                          "Element stayed under the Send inset after scrolling", file: file, line: line)
+    }
     func testNoPlateHintKeepsUserEditedText() {
         let app = launch(["--preview-en"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
@@ -21,8 +37,7 @@ final class CategorySuggestionUITests: XCTestCase {
         // 17841 (broken sign) does not require a plate.
         let hint = app.buttons["suggestion-17841"]
         XCTAssertTrue(hint.waitForExistence(timeout: 10))
-        // Same ScrollView: scroll the hint into view if the layout pushed it off-screen.
-        for _ in 0..<6 where !hint.isHittable { app.swipeUp() }
+        scrollClearOfSendInset(hint, in: app)
         XCTAssertTrue(hint.isHittable)
         hint.tap()
         // The chosen hint leaves the list, and the template never clobbers user-edited text.
@@ -37,9 +52,7 @@ final class CategorySuggestionUITests: XCTestCase {
         // 1145 (sidewalk parking) requires a plate; the preview recognizes one.
         let hint = app.buttons["suggestion-1145"]
         XCTAssertTrue(hint.waitForExistence(timeout: 10))
-        // The review screen is a ScrollView: a button below the fold still exists, but a tap
-        // lands at its covered frame and nothing happens (macos-15 runners). Scroll until hittable.
-        for _ in 0..<6 where !hint.isHittable { app.swipeUp() }
+        scrollClearOfSendInset(hint, in: app)
         XCTAssertTrue(hint.isHittable)
         hint.tap()
         XCTAssertFalse(app.buttons["suggestion-1145"].waitForExistence(timeout: 2))
