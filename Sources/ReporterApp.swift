@@ -24,8 +24,12 @@ struct ContentView: View {
     @State private var category: ReportCategory = .unknown
     @State private var draft = CategoryReviewDraft()
     @State private var location = ""
+    @State private var addressRepository: AddressRepository?
     @State private var reportTime = ""
+    /// Photo capture time from the asset/camera, never user-editable: it gates the device-location read.
+    @State private var captureTime = ""
     @State private var detailEditor: DetailField?
+    @State private var addressEditor = false
     enum DetailField: String, Identifiable { case category, location, time; var id: String { rawValue } }
     @State private var privacy = false
     private let accent = AppTheme.accent
@@ -42,6 +46,13 @@ struct ContentView: View {
         _review = State(initialValue: demo && !args.contains("--preview-capture"))
         let category: ReportCategory = args.contains("--preview-sign") ? .brokenSign : args.contains("--preview-crosswalk") ? .fadedCrosswalk : demo ? .sidewalkParking : .unknown
         _category = State(initialValue: category)
+        _addressRepository = State(initialValue: Self.makeRepository(preview: demo))
+    }
+    private static func makeRepository(preview: Bool) -> AddressRepository? {
+        guard let indexData = try? AddressRepository.bundledIndexData(),
+              let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+                .appendingPathComponent("address-cache", isDirectory: true) else { return nil }
+        return try? AddressRepository(directory: dir, indexData: indexData, fetcher: AddressRepository.liveFetcher())
     }
     var body: some View {
         NavigationView {
@@ -52,6 +63,31 @@ struct ContentView: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $picker) { selected in if selected == .camera { CameraPicker(receive: accept) } else { PhotoPicker(receive: accept) } }
             .sheet(isPresented: $privacy) { NavigationView { ScrollView { Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding() }.navigationTitle(language.text("פרטיות", "Privacy")) } }
+            .sheet(isPresented: $addressEditor) {
+                AddressEditorView(language: language, photoLatitude: nil, photoLongitude: nil,
+                                  capturedAtIso: captureTime.isEmpty ? nil : captureTime,
+                                  addressDataAvailable: addressRepository != nil,
+                                  lookup: { street, house in
+                                      guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
+                                      return try repository.loadForStreets([street]).findConfirmedAddress(street: street, house: house)
+                                  },
+                                  crossingLookup: { streetA, streetB in
+                                      guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
+                                      return try repository.loadForStreets([streetA, streetB]).findIntersectionAddress(streetA: streetA, streetB: streetB)
+                                  },
+                                  suggest: { text in
+                                      // Repository-level suggestions: the pinned index picks the shards.
+                                      (try? addressRepository?.suggestStreets(text)) ?? []
+                                  },
+                                  apply: { model in
+                                      if model.hasConfirmedCoordinates {
+                                          location = model.address
+                                          draft.confirmedLatitude = model.confirmedLatitude
+                                          draft.confirmedLongitude = model.confirmedLongitude
+                                      }
+                                  },
+                                  dismiss: { addressEditor = false })
+            }
             .sheet(item: $detailEditor) { field in
                 NavigationView {
                     Form {
@@ -60,7 +96,7 @@ struct ContentView: View {
                                 ForEach(ReportCategory.allCases) { value in Text(value.title(language)).tag(value) }
                             }
                         }
-                        if field == .location { TextField(language.text("מיקום", "Location"), text: $location) }
+                        if field == .location { EmptyView() }
                         if field == .time { TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime) }
                     }.navigationTitle(language.text("עריכת פרט", "Edit detail")).toolbar { Button(language.text("סיום", "Done")) { detailEditor = nil } }
                 }.environment(\.layoutDirection, language.direction)
@@ -161,6 +197,8 @@ struct ContentView: View {
                 Menu {
                     ForEach(ReportCategory.allCases) { value in Button(value.title(language)) { category = value } }
                 } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel(language.text("תיקון סוג דיווח", "Correct category"))
+            } else if field == .location {
+                Button { addressEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title).accessibilityIdentifier("open-address-editor")
             } else {
                 Button { detailEditor = field } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title)
             }
@@ -172,10 +210,12 @@ struct ContentView: View {
             if granted { picker = .camera } else { status = language.text("אין הרשאת מצלמה. אפשר לבחור תמונה.", "Camera permission denied. Choose a photo instead.") }
         } }
     }
-    private func accept(_ photo: UIImage?) {
+    private func accept(_ photo: UIImage?, _ capturedAt: Date? = nil) {
         picker = nil
         guard let photo = photo else { return }
         image = photo; plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0); status = ""; busy = true; category = .unknown; draft = CategoryReviewDraft(); location = ""; reportTime = ""
+        // Unknown capture time leaves the freshness gate closed, like Android's unknown -> false.
+        captureTime = capturedAt.map { ISO8601DateFormatter().string(from: $0) } ?? ""
         let token = UUID(); revision = token
         // Re-render orientation and bound work on older phones. Original review image stays untouched in RAM.
         DispatchQueue.global(qos: .userInitiated).async {
