@@ -18,6 +18,8 @@ struct AddressEditorView: View {
     let dismiss: () -> Void
     /// Closes this editor and opens the plain location text field, for streets with no address data.
     let typeByHand: (() -> Void)?
+    /// UI-test seam: a fixed device fix replaces the one-shot location read. Never set in production.
+    let previewFix: DeviceFix?
 
     @State private var model: AddressReviewModel
     @State private var busy = false
@@ -31,11 +33,12 @@ struct AddressEditorView: View {
          crossingLookup: @escaping (String, String) throws -> StreetDirectory.IntersectionAddress,
          suggest: @escaping (String) -> [String],
          apply: @escaping (AddressReviewModel) -> Void, dismiss: @escaping () -> Void,
-         typeByHand: (() -> Void)? = nil) {
+         typeByHand: (() -> Void)? = nil, previewFix: DeviceFix? = nil) {
         self.language = language; self.photoLatitude = photoLatitude; self.photoLongitude = photoLongitude
         self.capturedAtIso = capturedAtIso; self.addressDataAvailable = addressDataAvailable
         self.lookup = lookup; self.crossingLookup = crossingLookup; self.suggest = suggest
         self.apply = apply; self.dismiss = dismiss; self.typeByHand = typeByHand
+        self.previewFix = previewFix
         _model = State(initialValue: AddressReviewModel(photoLatitude: photoLatitude, photoLongitude: photoLongitude))
     }
 
@@ -74,18 +77,22 @@ struct AddressEditorView: View {
                         }
                     }
                 }
-                if !model.hasConfirmedCoordinates {
+                if !model.hasConfirmedAddress {
                     Section {
                         if CurrentLocation.freshCapture(capturedAtIso) {
                             Button {
-                                locationStatus = .reading
-                                let oneShot = OneShotLocationReader()
-                                reader = oneShot
-                                oneShot.read { outcome in
-                                    switch outcome {
-                                    case .fix(let fix): model.applyDeviceFix(fix); locationStatus = nil
-                                    case .denied: locationStatus = .denied
-                                    case .unavailable: locationStatus = .unavailable
+                                if let previewFix = previewFix {
+                                    model.applyDeviceFix(previewFix)
+                                } else {
+                                    locationStatus = .reading
+                                    let oneShot = OneShotLocationReader()
+                                    reader = oneShot
+                                    oneShot.read { outcome in
+                                        switch outcome {
+                                        case .fix(let fix): model.applyDeviceFix(fix); locationStatus = nil
+                                        case .denied: locationStatus = .denied
+                                        case .unavailable: locationStatus = .unavailable
+                                        }
                                     }
                                 }
                             } label: {

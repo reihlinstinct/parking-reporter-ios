@@ -42,6 +42,27 @@ final class AddressEditorUITests: XCTestCase {
         app.buttons["Done"].tap()
         XCTAssertTrue(app.staticTexts["Near the school"].waitForExistence(timeout: 10))
     }
+    func testDeviceFixKeepsManualEntryUntilAddressConfirmed() {
+        let app = launch(["--preview-en", "--preview-fresh-capture", "--preview-device-fix"])
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["open-address-editor"].waitForExistence(timeout: 10))
+        app.buttons["open-address-editor"].tap()
+        let useCurrent = app.buttons["use-current-location"]
+        XCTAssertTrue(useCurrent.waitForExistence(timeout: 10))
+        useCurrent.tap()
+        // A device fix fills coordinates but supplies no address.
+        XCTAssertTrue(app.staticTexts["address-confirmed-coordinates"].waitForExistence(timeout: 10))
+        // Regression: the manual editor stays available until an address is confirmed. This
+        // asserts the visible state without the keyboard: typing here kept losing focus on
+        // loaded runners (#174 class), and typing coverage lives in the keyboard-capture tests.
+        XCTAssertTrue(app.textFields["address-street"].exists)
+        XCTAssertTrue(app.textFields["address-house"].exists)
+        XCTAssertTrue(app.textFields["address-cross"].exists)
+        XCTAssertTrue(app.buttons["find-address"].exists)
+        // The fix confirms coordinates only: nothing is confirmable yet.
+        XCTAssertFalse(app.buttons["confirm-address"].exists)
+        app.buttons["Done"].tap()
+    }
     func testHebrewEditorIsRightToLeft() {
         let app = launch(["--preview-he"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
