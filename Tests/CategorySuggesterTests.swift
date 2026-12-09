@@ -35,11 +35,6 @@ final class CategorySuggesterTests: XCTestCase {
         }
         XCTAssertTrue(CategorySuggestions.safely(Failing(), SuggestionInput(topics: all)).isEmpty)
     }
-    func testPercentRoundsAndIsNilWithoutConfidence() {
-        XCTAssertEqual(20, CategorySuggestions.percent(CategorySuggestion("1145", 0.2)))
-        XCTAssertEqual(67, CategorySuggestions.percent(CategorySuggestion("1145", 0.666)))
-        XCTAssertNil(CategorySuggestions.percent(CategorySuggestion("1145")))
-    }
     func testSuggestOnlyAtOrAboveThresholdAndNotWhenAlreadySidewalk() {
         XCTAssertTrue(SidewalkSuggestion.shouldSuggest(0.10, selectedCode: "17841"))
         XCTAssertTrue(SidewalkSuggestion.shouldSuggest(0.9, selectedCode: nil))

@@ -59,9 +59,4 @@ enum CategorySuggestions {
     static func safely(_ suggester: CategorySuggester, _ input: SuggestionInput) -> [CategorySuggestion] {
         (try? suggester.suggest(input)) ?? []
     }
-
-    /// Confidence as a whole percent for display, or nil when the suggester gave none.
-    static func percent(_ suggestion: CategorySuggestion) -> Int? {
-        suggestion.confidence.map { Int(($0 * 100).rounded()) }
-    }
 }
