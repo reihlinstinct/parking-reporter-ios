@@ -28,8 +28,16 @@ final class AddressEditorKeyboardCaptureUITests: XCTestCase {
         app.buttons["find-address"].tap()
         XCTAssertTrue(app.staticTexts["lookup-unsupported"].waitForExistence(timeout: 10))
         // Bring the keyboard up again on a field, then require the button to be reachable.
-        house.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        // The field already holds text here, so focusForTyping's empty-field scope does not apply
+        // and the caret no longer matters; but a tap can land while the view is still settling
+        // after the lookup and never focus the field (#174 class; seen on a loaded macos-26
+        // runner where the keyboard never came up and every later assertion cascaded). Re-tap
+        // bounded, the same pattern focus() uses above.
+        for _ in 0..<3 {
+            house.tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 5) { break }
+        }
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "Keyboard did not come up after three taps on the house field")
         let byHand = app.buttons["type-location-by-hand"]
         XCTAssertTrue(byHand.exists)
         XCTAssertTrue(byHand.isHittable, "manual-entry button must be hittable with the keyboard up")
