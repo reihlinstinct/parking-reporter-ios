@@ -27,8 +27,9 @@ final class BatchHistoryUITests: XCTestCase {
         XCTAssertTrue(standalone.exists)
         XCTAssertEqual(standalone.label, "2000-0000103")
         XCTAssertFalse(app.buttons["history-identifier-1"].exists)
-        // The member rows keep the existing detail sheet.
+        // The member rows keep the existing detail sheet. The row helper puts the
+        // identifier on its child Texts, so detail-case surfaces as StaticText.
         first.tap()
-        XCTAssertTrue(app.otherElements["detail-case"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["detail-case"].waitForExistence(timeout: 5))
     }
 }
