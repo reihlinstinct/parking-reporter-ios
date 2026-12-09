@@ -23,8 +23,12 @@ final class AddressEditorKeyboardCaptureUITests: XCTestCase {
         let street = app.textFields["address-street"]
         XCTAssertTrue(street.waitForExistence(timeout: 10))
         focus(street); street.typeText("אלסוואנה")
+        // A trailing commit can land late on a loaded runner (#154, #174); a text change after
+        // the lookup tap invalidates its token and the result is silently dropped as stale.
+        waitForTypedValue("אלסוואנה", in: street)
         let house = app.textFields["address-house"]
         focus(house); house.typeText("1")
+        waitForTypedValue("1", in: house)
         app.buttons["find-address"].tap()
         XCTAssertTrue(app.staticTexts["lookup-unsupported"].waitForExistence(timeout: 10))
         // Bring the keyboard up again on a field, then require the button to be reachable.

@@ -45,6 +45,7 @@ final class AddressEditorUITests: XCTestCase {
     func testDeviceFixKeepsManualEntryUntilAddressConfirmed() {
         let app = launch(["--preview-en", "--preview-fresh-capture", "--preview-device-fix", "--preview-address-lookup"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["open-address-editor"].waitForExistence(timeout: 10))
         app.buttons["open-address-editor"].tap()
         let useCurrent = app.buttons["use-current-location"]
         XCTAssertTrue(useCurrent.waitForExistence(timeout: 10))
@@ -55,9 +56,17 @@ final class AddressEditorUITests: XCTestCase {
         XCTAssertTrue(app.textFields["address-street"].exists)
         XCTAssertTrue(app.textFields["address-house"].exists)
         let street = app.textFields["address-street"]
-        street.tap(); street.typeText("אגריפס")
+        XCTAssertTrue(street.waitForExistence(timeout: 10))
+        // Both fields start empty, which is what focusForTyping is scoped to (#155).
+        guard focusForTyping(street, in: app) else { return }
+        street.typeText("אגריפס")
+        waitForTypedValue("אגריפס", in: street)
         let house = app.textFields["address-house"]
-        house.tap(); house.typeText("10")
+        guard focusForTyping(house, in: app) else { return }
+        house.typeText("10")
+        // A trailing commit can land late on a loaded runner (#154, #174); a text change after
+        // the lookup tap invalidates its token and the result is silently dropped as stale.
+        waitForTypedValue("10", in: house)
         app.buttons["find-address"].tap()
         let confirm = app.buttons["confirm-address"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
