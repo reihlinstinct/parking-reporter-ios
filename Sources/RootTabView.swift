@@ -230,7 +230,7 @@ struct HistoryView: View {
                     // the city returned (docs/MULTI_SUBMISSION_2026_12.md, "History"). Reports
                     // sent outside a batch keep the flat rows below.
                     ForEach(Array(grouping.batches.enumerated()), id: \.element.batchID) { batchIndex, batch in
-                        Text(language.text("שליחה מרובה · \(batch.members.count) דיווחים", "Batch · \(batch.members.count) reports"))
+                        Text(Localizer.shared.plural("reports.history.batch_title", language, count: batch.members.count))
                             .font(.caption).foregroundColor(.secondary)
                             .accessibilityIdentifier("history-batch-\(batchIndex)")
                         ForEach(Array(batch.members.enumerated()), id: \.element.entry.stableId) { memberIndex, member in

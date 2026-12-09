@@ -1437,6 +1437,14 @@
       "am": "እስካሁን የተላኩ ሪፖርቶች የሉም። ቀጥታ መላክ የሚበራው በተለየ ፈቃድ ብቻ ነው፤ ሁኔታውም የሚመጣው ከማዘጋጃ ቤቱ ኢሜይል ብቻ ነው።",
       "fr": "Aucun signalement n'a encore été envoyé. L'envoi réel n'est activé qu'avec une approbation distincte, et le statut ne vient que de l'e-mail de la municipalité."
     },
+    "reports.history.batch_title": {
+      "he": {"one": "שליחה מרובה · דיווח אחד", "two": "שליחה מרובה · שני דיווחים", "other": "שליחה מרובה · {count} דיווחים"},
+      "en": {"one": "Batch · {count} report", "other": "Batch · {count} reports"},
+      "ar": {"zero": "إرسال جماعي · لا بلاغات", "one": "إرسال جماعي · بلاغ واحد", "two": "إرسال جماعي · بلاغان", "few": "إرسال جماعي · {count} بلاغات", "many": "إرسال جماعي · {count} بلاغًا", "other": "إرسال جماعي · {count} بلاغ"},
+      "ru": {"one": "Пакетная отправка · {count} обращение", "few": "Пакетная отправка · {count} обращения", "many": "Пакетная отправка · {count} обращений", "other": "Пакетная отправка · {count} обращения"},
+      "am": {"one": "የቡድን መላክ · {count} ሪፖርት", "other": "የቡድን መላክ · {count} ሪፖርቶች"},
+      "fr": {"one": "Envoi groupé · {count} signalement", "other": "Envoi groupé · {count} signalements", "many": "Envoi groupé · {count} signalements"}
+    },
     "category.sidewalk_parking": {
       "he": "חניה על המדרכה",
       "en": "Parking on the sidewalk",
