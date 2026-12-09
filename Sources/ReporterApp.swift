@@ -315,9 +315,6 @@ struct ContentView: View {
                                         Text(hintName(hint))
                                             .font(.subheadline.weight(.medium))
                                         Spacer()
-                                        if let percent = CategorySuggestions.percent(hint) {
-                                            Text("\(percent)%").font(.caption).foregroundColor(.secondary)
-                                        }
                                     }.frame(minHeight: 44)
                                 }
                                 .accessibilityIdentifier("suggestion-\(hint.code)")
