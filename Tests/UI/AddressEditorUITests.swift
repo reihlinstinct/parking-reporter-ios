@@ -42,6 +42,30 @@ final class AddressEditorUITests: XCTestCase {
         app.buttons["Done"].tap()
         XCTAssertTrue(app.staticTexts["Near the school"].waitForExistence(timeout: 10))
     }
+    func testDeviceFixKeepsManualEntryUntilAddressConfirmed() {
+        let app = launch(["--preview-en", "--preview-fresh-capture", "--preview-device-fix", "--preview-address-lookup"])
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
+        app.buttons["open-address-editor"].tap()
+        let useCurrent = app.buttons["use-current-location"]
+        XCTAssertTrue(useCurrent.waitForExistence(timeout: 10))
+        useCurrent.tap()
+        // A device fix fills coordinates but supplies no address.
+        XCTAssertTrue(app.staticTexts["address-confirmed-coordinates"].waitForExistence(timeout: 10))
+        // Regression: the manual editor stays available until an address is confirmed.
+        XCTAssertTrue(app.textFields["address-street"].exists)
+        XCTAssertTrue(app.textFields["address-house"].exists)
+        let street = app.textFields["address-street"]
+        street.tap(); street.typeText("אגריפס")
+        let house = app.textFields["address-house"]
+        house.tap(); house.typeText("10")
+        app.buttons["find-address"].tap()
+        let confirm = app.buttons["confirm-address"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["אגריפס 10"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["address-confirmed-coordinates"].exists)
+        app.buttons["Done"].tap()
+    }
     func testHebrewEditorIsRightToLeft() {
         let app = launch(["--preview-he"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))

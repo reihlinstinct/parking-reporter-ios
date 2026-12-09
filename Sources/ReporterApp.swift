@@ -60,6 +60,8 @@ struct ContentView: View {
     @State private var location = ""
     @State private var addressRepository: AddressRepository?
     @State private var reportTime = ""
+    /// Photo capture time from the evidence bytes, never user-editable: it gates the device-location read.
+    @State private var captureTime = ""
     @State private var detailEditor: DetailField?
     @State private var typeLocationByHand = false
     @State private var addressEditor = false
@@ -105,7 +107,15 @@ struct ContentView: View {
         if demo && args.contains("--preview-photo-metadata"), let evidence = try? ReviewPreview.photoMetadataEvidence() {
             _previewEvidence = State(initialValue: evidence)
             _reportTime = State(initialValue: evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? "")
+            _captureTime = State(initialValue: evidence.capturedWallTime ?? "")
             _askPhotoLocation = State(initialValue: true)
+        }
+        // UI-test seam: a capture time of "now" opens the one-shot device-location button.
+        if demo && args.contains("--preview-fresh-capture") {
+            let wall = DateFormatter()
+            wall.locale = Locale(identifier: "en_US_POSIX")
+            wall.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+            _captureTime = State(initialValue: wall.string(from: Date()))
         }
     }
     private static func makeRepository(preview: Bool) -> AddressRepository? {
@@ -171,9 +181,13 @@ struct ContentView: View {
                 AddressEditorView(language: language,
                                   photoLatitude: confirmedPhotoCoordinates?.latitude,
                                   photoLongitude: confirmedPhotoCoordinates?.longitude,
-                                  capturedAtIso: CurrentLocation.isoCaptureTime(reportTime),
+                                  capturedAtIso: captureTime.isEmpty ? nil : captureTime,
                                   addressDataAvailable: addressRepository != nil,
                                   lookup: { street, house in
+                                      // UI-test seam: a fixed confirmable address replaces the shard fetch.
+                                      if ProcessInfo.processInfo.arguments.contains("--preview-address-lookup") {
+                                          return StreetDirectory.ConfirmableAddress(address: "\(street) \(house)", latitude: 31.78, longitude: 35.21)
+                                      }
                                       guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
                                       return try repository.loadForStreets([street]).findConfirmedAddress(street: street, house: house)
                                   },
@@ -193,7 +207,8 @@ struct ContentView: View {
                                       }
                                   },
                                   dismiss: { addressEditor = false },
-                                  typeByHand: { draft.beginManualLocation(); typeLocationByHand = true; addressEditor = false })
+                                  typeByHand: { draft.beginManualLocation(); typeLocationByHand = true; addressEditor = false },
+                                  previewFix: ProcessInfo.processInfo.arguments.contains("--preview-device-fix") ? DeviceFix(latitude: 31.78, longitude: 35.21) : nil)
             }
             .sheet(item: $detailEditor) { field in
                 NavigationView {
@@ -469,7 +484,7 @@ struct ContentView: View {
         storedOriginal = nil; previewEvidence = nil; image = nil
         plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
         busy = false; status = ""; category = .unknown; draft = CategoryReviewDraft()
-        subjectLabel = ""; subjectPath = ""; location = ""; reportTime = ""
+        subjectLabel = ""; subjectPath = ""; location = ""; reportTime = ""; captureTime = ""
         templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
         review = false; editing = false
         switch signal.request {
@@ -579,6 +594,8 @@ struct ContentView: View {
                     draft.select(category)
                     location = ""; subjectLabel = ""; subjectPath = ""
                     reportTime = photo.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
+                    // Unknown capture time leaves the freshness gate closed, like Android's unknown -> false.
+                    captureTime = photo.evidence.capturedWallTime ?? ""
                     typeLocationByHand = false; addressEditor = false
                     confirmedPhotoCoordinates = nil
                     needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
