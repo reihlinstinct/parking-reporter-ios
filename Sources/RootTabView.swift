@@ -229,11 +229,11 @@ struct HistoryView: View {
                     // A batch is one entry: its sent vehicles in order, each with the receipt
                     // the city returned (docs/MULTI_SUBMISSION_2026_12.md, "History"). Reports
                     // sent outside a batch keep the flat rows below.
-                    ForEach(Array(grouping.batches.enumerated()), id: \.offset) { batchIndex, batch in
+                    ForEach(Array(grouping.batches.enumerated()), id: \.element.batchID) { batchIndex, batch in
                         Text(language.text("שליחה מרובה · \(batch.members.count) דיווחים", "Batch · \(batch.members.count) reports"))
                             .font(.caption).foregroundColor(.secondary)
                             .accessibilityIdentifier("history-batch-\(batchIndex)")
-                        ForEach(Array(batch.members.enumerated()), id: \.offset) { memberIndex, member in
+                        ForEach(Array(batch.members.enumerated()), id: \.element.entry.stableId) { memberIndex, member in
                             Button { openDetail(member.entry) } label: {
                                 Text(member.entry.identifier).foregroundColor(.primary)
                             }
@@ -241,7 +241,7 @@ struct HistoryView: View {
                         }
                     }
                     // The identifier as the city returned it, nothing added.
-                    ForEach(Array(grouping.standalone.enumerated()), id: \.offset) { index, entry in
+                    ForEach(Array(grouping.standalone.enumerated()), id: \.element.stableId) { index, entry in
                         Button { openDetail(entry) } label: {
                             Text(entry.identifier).foregroundColor(.primary)
                         }
