@@ -158,12 +158,12 @@
       "fr": "Réglages"
     },
     "shell.home.title": {
-      "he": "מדרכות פנויות",
-      "en": "Clear Sidewalks",
-      "ar": "أرصفة خالية",
-      "ru": "Свободные тротуары",
-      "am": "ነጻ የእግረኛ መንገዶች",
-      "fr": "Trottoirs dégagés"
+      "he": "דיווח ל-106 עיריית ירושלים",
+      "en": "Report to Jerusalem 106",
+      "ar": "بلاغ إلى 106 بلدية القدس",
+      "ru": "Обращение в 106 мэрии Иерусалима",
+      "am": "ሪፖርት ወደ 106 የኢየሩሳሌም ከተማ አስተዳደር",
+      "fr": "Signaler à Jérusalem 106"
     },
     "shell.home.subtitle": {
       "he": "צלם תמונה כדי להתחיל דיווח",
@@ -1494,12 +1494,12 @@
       "fr": "absent"
     },
     "firstrun.title": {
-      "he": "ברוכים הבאים למדרכות פנויות",
-      "en": "Welcome to Clear Sidewalks",
-      "ar": "مرحبًا بك في أرصفة خالية",
-      "ru": "Добро пожаловать в Свободные тротуары",
-      "am": "እንኳን ደህና መጡ ወደ ነጻ የእግረኛ መንገዶች",
-      "fr": "Bienvenue dans Trottoirs dégagés"
+      "he": "ברוכים הבאים לדיווח ל-106 עיריית ירושלים",
+      "en": "Welcome to Jerusalem 106 reporting",
+      "ar": "مرحبًا بك في البلاغ إلى 106 بلدية القدس",
+      "ru": "Добро пожаловать в обращения в 106 мэрии Иерусалима",
+      "am": "እንኳን ደህና መጡ ወደ ሪፖርት 106 የኢየሩሳሌም ከተማ",
+      "fr": "Bienvenue dans les signalements Jérusalem 106"
     },
     "firstrun.intro": {
       "he": "הדיווחים והפרטים שלכם נשמרים במכשיר ונשלחים לעירייה רק כשאתם מאשרים ושולחים דיווח.",
@@ -1764,6 +1764,230 @@
       "ru": "Подтвердить адрес события",
       "am": "የክስተቱን አድራሻ አረጋግጥ",
       "fr": "Confirmer l'adresse de l'incident"
+    },
+    "reports.detail.title": {
+      "he": "פרטי דיווח",
+      "en": "Report details",
+      "ar": "تفاصيل البلاغ",
+      "ru": "Сведения об обращении",
+      "am": "የሪፖርት ዝርዝር",
+      "fr": "Détails du signalement"
+    },
+    "reports.detail.case": {
+      "he": "מספר פנייה",
+      "en": "Case number",
+      "ar": "رقم الطلب",
+      "ru": "Номер обращения",
+      "am": "የጥያቄ ቁጥር",
+      "fr": "Numéro de dossier"
+    },
+    "reports.detail.sent": {
+      "he": "הרישום עודכן בתאריך",
+      "en": "Record last updated",
+      "ar": "آخر تحديث للسجل",
+      "ru": "Запись обновлена",
+      "am": "መዝገቡ ለመጨረሻ ጊዜ የተዘመነው",
+      "fr": "Dernière mise à jour du dossier"
+    },
+    "reports.detail.category": {
+      "he": "קטגוריה",
+      "en": "Category",
+      "ar": "الفئة",
+      "ru": "Категория",
+      "am": "ምድብ",
+      "fr": "Catégorie"
+    },
+    "reports.detail.address": {
+      "he": "כתובת",
+      "en": "Address",
+      "ar": "العنوان",
+      "ru": "Адрес",
+      "am": "አድራሻ",
+      "fr": "Adresse"
+    },
+    "reports.detail.back": {
+      "he": "חזרה",
+      "en": "Back",
+      "ar": "رجوع",
+      "ru": "Назад",
+      "am": "ተመለስ",
+      "fr": "Retour"
+    },
+    "setup.auth.failed": {
+      "he": "האימות בוטל או נכשל. הפרטים לא נשמרו.",
+      "en": "Authentication was cancelled or failed. The details were not saved.",
+      "ar": "تم إلغاء المصادقة أو فشلت. لم يتم حفظ التفاصيل.",
+      "ru": "Аутентификация отменена или не удалась. Данные не были сохранены.",
+      "am": "ማረጋገጥ ተሰርዟል ወይም አልተሳካም። ዝርዝሮቹ አልተቀመጡም።",
+      "fr": "L'authentification a été annulée ou a échoué. Les informations n'ont pas été enregistrées."
+    },
+    "setup.auth.no_passcode": {
+      "he": "במכשיר אין קוד גישה. הגדירו קוד גישה בהגדרות ה-iPhone ונסו שוב. הפרטים לא נשמרו.",
+      "en": "No passcode is set on this device. Set one in iPhone Settings, then try again. The details were not saved.",
+      "ar": "لا يوجد رمز مرور على هذا الجهاز. عيّنوا رمز مرور في إعدادات iPhone ثم حاولوا مجددًا. لم يتم حفظ التفاصيل.",
+      "ru": "На этом устройстве не задан код-пароль. Задайте его в настройках iPhone и повторите. Данные не были сохранены.",
+      "am": "በዚህ መሣሪያ ላይ የይለፍ ኮድ አልተዘጋጀም። በ iPhone ቅንብሮች ውስጥ ያዘጋጁና እንደገና ይሞክሩ። ዝርዝሮቹ አልተቀመጡም።",
+      "fr": "Aucun code n'est défini sur cet appareil. Définissez-en un dans les Réglages de l'iPhone, puis réessayez. Les informations n'ont pas été enregistrées."
+    },
+    "registry.licence.inactive_record": {
+      "he": "רישום הרכב במאגר אינו פעיל. התאריך המוצג הוא תאריך הרישיון בלבד.",
+      "en": "The vehicle record in this registry is not active. The date shown is the licence date only.",
+      "ar": "سجل المركبة في هذا السجل غير نشط. التاريخ المعروض هو تاريخ الترخيص فقط.",
+      "ru": "Запись о транспортном средстве в этом реестре неактивна. Показанная дата - только дата лицензии.",
+      "am": "በዚህ መዝገብ ውስጥ የተሽከርካሪው መዝገብ ንቁ አይደለም። የሚታየው ቀን የፈቃዱ ቀን ብቻ ነው።",
+      "fr": "Le dossier du véhicule dans ce registre n'est pas actif. La date affichée est uniquement la date de la licence."
+    },
+    "registry.rate_limited": {
+      "he": "הבדיקות קרובות מדי זו לזו. השמירה וההגשה אינן נעצרות.",
+      "en": "Checks are too close together. Save and send are not delayed.",
+      "ar": "الفحوصات متقاربة جدًا. الحفظ والإرسال لا يتوقفان.",
+      "ru": "Проверки идут слишком часто. Сохранение и отправка не задерживаются.",
+      "am": "ፍተሻዎቹ በጣም ተቀራራቢ ናቸው። ማስቀመጥና መላክ አይዘገዩም።",
+      "fr": "Les vérifications sont trop rapprochées. L'enregistrement et l'envoi ne sont pas retardés."
+    },
+    "registry.unavailable": {
+      "he": "המאגר לא זמין",
+      "en": "Registry unavailable",
+      "ar": "السجل غير متاح",
+      "ru": "Реестр недоступен",
+      "am": "መዝገቡ አይገኝም",
+      "fr": "Registre indisponible"
+    },
+    "registry.tag.pending": {
+      "he": "בודק תג חניה לנכה...",
+      "en": "Checking disability parking tag...",
+      "ar": "جارٍ التحقق من بطاقة ركن ذوي الإعاقة...",
+      "ru": "Проверяется парковочная карта для инвалидов...",
+      "am": "የአካል ጉዳተኞች ማቆሚያ ካርድ በመፈተሽ ላይ...",
+      "fr": "Vérification du macaron de stationnement handicapé..."
+    },
+    "registry.licence.not_found": {
+      "he": "לא נמצא רישום רכב במאגר",
+      "en": "No vehicle record found in this registry",
+      "ar": "لم يتم العثور على المركبة في السجل",
+      "ru": "Запись автомобиля не найдена",
+      "am": "የመኪናው መዝገብ አልተገኘም",
+      "fr": "Aucun dossier de véhicule trouvé dans ce registre"
+    },
+    "registry.licence.unknown": {
+      "he": "תוקף רישיון הרכב לא ידוע",
+      "en": "Vehicle licence date unknown",
+      "ar": "تاريخ رخصة المركبة غير معروف",
+      "ru": "Срок лицензии неизвестен",
+      "am": "የመኪናው ፈቃድ ቀን አይታወቅም",
+      "fr": "Date de licence du véhicule inconnue"
+    },
+    "registry.loading": {
+      "he": "בודק במאגר...",
+      "en": "Checking registry...",
+      "ar": "جار فحص السجل...",
+      "ru": "Проверка реестра...",
+      "am": "መዝገቡን በመፈተሽ ላይ...",
+      "fr": "Vérification du registre..."
+    },
+    "registry.licence.expired": {
+      "he": "רישיון הרכב פג תוקף לפי המאגר",
+      "en": "Vehicle licence expired according to registry",
+      "ar": "رخصة المركبة منتهية حسب السجل",
+      "ru": "По данным реестра срок лицензии истёк",
+      "am": "በመዝገቡ መሠረት የመኪናው ፈቃድ አልፎበታል",
+      "fr": "Licence du véhicule expirée selon le registre"
+    },
+    "registry.tag.unknown": {
+      "he": "נמצא תג, הסוג לא ידוע",
+      "en": "Tag found, type unknown",
+      "ar": "تم العثور على بطاقة، النوع غير معروف",
+      "ru": "Найдена парковочная карта для инвалидов, тип неизвестен",
+      "am": "የአካል ጉዳተኞች ማቆሚያ ካርድ ተገኝቷል፣ ዓይነቱ አይታወቅም",
+      "fr": "Macaron trouvé, type inconnu"
+    },
+    "registry.cached": {
+      "he": "מידע שמור מלפני {minutes} דקות. בודק עדכון מהמאגר; אם אינו זמין, זהו גיבוי בלבד.",
+      "en": "Cached information from {minutes} minutes ago. Checking live data; if unavailable, this is a fallback only.",
+      "ar": "معلومات مخزنة منذ {minutes} دقيقة. جارٍ التحقق من البيانات الحالية؛ عند تعذرها فهذه نسخة احتياطية فقط.",
+      "ru": "Данные из кэша: {minutes} мин. назад. Проверяем актуальные данные; при недоступности это только резервная копия.",
+      "am": "ከ{minutes} ደቂቃ በፊት የተቀመጠ መረጃ። ወቅታዊ መረጃ በመፈተሽ ላይ፤ ካልተገኘ ይህ ምትክ ብቻ ነው።",
+      "fr": "Informations en cache d'il y a {minutes} minutes. Vérification des données en direct ; si elles sont indisponibles, ceci n'est qu'une solution de repli."
+    },
+    "registry.tag.not_found": {
+      "he": "לא נמצא רישום תג במאגר",
+      "en": "No tag record found in this registry",
+      "ar": "لم يتم العثور على بطاقة في السجل",
+      "ru": "Парковочная карта для инвалидов не найдена в реестре",
+      "am": "የአካል ጉዳተኞች ማቆሚያ ካርድ በመዝገቡ አልተገኘም",
+      "fr": "Aucun dossier de macaron trouvé dans ce registre"
+    },
+    "registry.source": {
+      "he": "מקור: data.gov.il, נבדק ב-{time}",
+      "en": "Source: data.gov.il, checked at {time}",
+      "ar": "المصدر: data.gov.il، تم الفحص في {time}",
+      "ru": "Источник: data.gov.il, проверено в {time}",
+      "am": "ምንጭ፦ data.gov.il፣ በ{time} ተፈትሿል",
+      "fr": "Source : data.gov.il, vérifié à {time}"
+    },
+    "registry.informational": {
+      "he": "מידע בלבד. תג אינו אישור לחניה במקום זה. הבדיקה אינה מעכבת שמירה או הגשה.",
+      "en": "Information only. A tag does not permit parking here. This check does not delay save or send.",
+      "ar": "للمعلومات فقط. البطاقة لا تجيز الوقوف هنا. الفحص لا يؤخر الحفظ أو الإرسال.",
+      "ru": "Только информация. Парковочная карта для инвалидов не даёт права парковаться здесь. Проверка не задерживает сохранение или отправку.",
+      "am": "ለመረጃ ብቻ። የአካል ጉዳተኞች ማቆሚያ ካርድ እዚህ ለማቆም አይፈቅድም። ምርመራው ማስቀመጥን ወይም መላክን አያዘገይም።",
+      "fr": "Information uniquement. Un macaron n'autorise pas le stationnement ici. Cette vérification ne retarde ni l'enregistrement ni l'envoi."
+    },
+    "registry.tag.triangle_icon": {
+      "he": "תג חניה לנכה, סמל משולש",
+      "en": "Disability parking tag, triangle symbol",
+      "ar": "بطاقة وقوف لذوي الإعاقة، رمز مثلث",
+      "ru": "Парковочная карта для инвалидов, символ треугольника",
+      "am": "የአካል ጉዳተኞች ማቆሚያ ካርድ፣ የሶስት ማዕዘን ምልክት",
+      "fr": "Macaron de stationnement handicapé, symbole en triangle"
+    },
+    "registry.licence.expires_soon": {
+      "he": "רישיון הרכב יפוג בעוד {days} ימים",
+      "en": "Vehicle licence expires in {days} days",
+      "ar": "تنتهي رخصة المركبة خلال {days} أيام",
+      "ru": "Срок лицензии автомобиля истекает через {days} дн.",
+      "am": "የተሽከርካሪው ፈቃድ በ{days} ቀናት ያበቃል",
+      "fr": "La licence du véhicule expire dans {days} jours"
+    },
+    "registry.licence.valid": {
+      "he": "רישיון הרכב בתוקף לפי המאגר",
+      "en": "Vehicle licence in date according to registry",
+      "ar": "رخصة المركبة سارية حسب السجل",
+      "ru": "По данным реестра лицензия действительна",
+      "am": "በመዝገቡ መሠረት የመኪናው ፈቃድ የጸና ነው",
+      "fr": "Licence du véhicule en cours de validité selon le registre"
+    },
+    "registry.tag.wheelchair_icon": {
+      "he": "תג חניה לנכה בכיסא גלגלים",
+      "en": "Wheelchair disability parking tag",
+      "ar": "بطاقة وقوف لذوي الإعاقة على كرسي متحرك",
+      "ru": "Парковочная карта для инвалидов, символ инвалидной коляски",
+      "am": "የአካል ጉዳተኞች ማቆሚያ ካርድ፣ የዊልቸር ምልክት",
+      "fr": "Macaron de stationnement handicapé, fauteuil roulant"
+    },
+    "batch.vehicle_n": {
+      "he": "רכב {n}",
+      "en": "Vehicle {n}",
+      "fr": "Véhicule {n}",
+      "ar": "مركبة {n}",
+      "ru": "Автомобиль {n}",
+      "am": "ተሽከርካሪ {n}"
+    },
+    "batch.vehicle_of": {
+      "he": "רכב {n} מתוך {total}",
+      "en": "Vehicle {n} of {total}",
+      "fr": "Véhicule {n} sur {total}",
+      "ar": "المركبة {n} من {total}",
+      "ru": "Автомобиль {n} из {total}",
+      "am": "ተሽከርካሪ {n} ከ{total}"
+    },
+    "batch.photo_count": {
+      "he": "{n} תמונות",
+      "en": "{n} photo(s)",
+      "fr": "{n} photo(s)",
+      "ar": "{n} صورة",
+      "ru": "Фото: {n}",
+      "am": "{n} ፎቶ"
     }
   }
 }

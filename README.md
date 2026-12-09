@@ -4,6 +4,33 @@
 
 MIT-licensed, offline-first development preview. Deployment target iOS 15.0, including iPhone 6s. No report submission, network transport, enrollment, production key or analytics SDK.
 
+
+## Repository dashboard
+
+[![Source size, measured test coverage and issue statistics](https://raw.githubusercontent.com/reihlinstinct/parking-reporter-ios/dashboard-assets/dashboard.svg)](https://github.com/reihlinstinct/parking-reporter-ios/tree/dashboard-assets)
+
+Generated from integrated `main`, not open PRs. The image shows its snapshot time,
+source revision and coverage scope. Source size uses **cloc 2.08 code lines**,
+excluding blank and comment-only lines, not executable coverage lines.
+
+iOS line coverage is **not measured** until a verified report is available. Successful tests, an `.xcresult` bundle and test counts are not a line-coverage percentage. This dashboard does not enable new native coverage collection.
+
+Production source is tracked Swift under `Sources`; app tests are Swift under `Tests`. Tools, config, data, docs and extension code outside `Sources` are excluded.
+
+Snapshots refresh after main changes and once daily for issue-only changes.
+GitHub image caching can delay the image. Open/closed issue counts exclude pull
+requests. Trend history starts at the first collection, keeps one snapshot per
+UTC day (up to 180 days), and does not reconstruct or invent older measurements.
+
+The [collector and tests](scripts/metrics/) use Python's standard library plus
+checksum-pinned cloc 2.08 (Perl, already installed on Ubuntu). The
+[dashboard workflow](.github/workflows/readme-dashboard.yml) runs lightweight
+Ubuntu checks only. It reads existing reports, never dispatches native builds or
+municipal calls, and atomically updates SVG/JSON on the data-only
+`dashboard-assets` branch, not protected `main`. There are no third-party stats
+services, new credentials or paid services. Refresh runs have bounded timeouts;
+no runners are started for individual issue events.
+
 ## First preview
 
 - Camera or system photo picker, local Apple Vision text recognition.
@@ -29,6 +56,10 @@ Initial code is not a released app. CI and actual screenshot review must pass be
 - https://repo.maven.apache.org/maven2/com/google/crypto/tink/tink/1.23.0/tink-1.23.0.pom
 
 Tink ObjC is minimally maintained. It is built from source at commit `72166ba925e693c4004d5099d2d31e10c655e216` (v1.8.0), whose minimum iOS version is 15.0. No hand-written hybrid crypto is used.
+
+## Android parity port
+
+The incremental current-Android port is tracked in #64 and [the checked baseline, route comparison and gap matrix](docs/ANDROID_PARITY_2026_11.md). The first slice ports bounded candidate-parser rules into the existing Vision path; full app parity is not yet reached. No Apple account, spending or live filing is needed for this code work.
 
 ## Product direction
 
@@ -68,3 +99,7 @@ Every workflow ends with a `Run summary` job that writes a summary to the top of
 Start with an issue, use a small signed PR and describe verification and limits.
 Keep implementation claims tied to merged code and actual test results.
 See [contributing](CONTRIBUTING.md), [security](SECURITY.md) and [license](LICENSE).
+
+### Secret-pattern coverage
+
+The blocking full-history scan and its synthetic rejection controls are described in [Secret scan coverage](docs/SECRET_SCAN.md). Dependency scanning and privacy review remain separate checks.

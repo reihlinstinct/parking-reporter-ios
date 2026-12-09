@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Manual address editor for the review screen. Lookups use the verified regional address
-/// data, from the cache or by downloading the fixed public shard; nothing is confirmed until the user taps confirm. Device location is an
+/// Manual address editor for the review screen. Lookups use the verified address repository
+/// (small regional files downloaded from GitHub on demand); nothing is confirmed until the user taps confirm. Device location is an
 /// optional one-shot read started only from the explicit button. Port of the Android
 /// ReviewScreen address section. Never submits anything.
 struct AddressEditorView: View {
@@ -16,6 +16,8 @@ struct AddressEditorView: View {
     let suggest: (String) -> [String]
     let apply: (AddressReviewModel) -> Void
     let dismiss: () -> Void
+    /// Closes this editor and opens the plain location text field, for streets with no address data.
+    let typeByHand: (() -> Void)?
 
     @State private var model: AddressReviewModel
     @State private var busy = false
@@ -28,16 +30,38 @@ struct AddressEditorView: View {
          lookup: @escaping (String, String) throws -> StreetDirectory.ConfirmableAddress,
          crossingLookup: @escaping (String, String) throws -> StreetDirectory.IntersectionAddress,
          suggest: @escaping (String) -> [String],
-         apply: @escaping (AddressReviewModel) -> Void, dismiss: @escaping () -> Void) {
+         apply: @escaping (AddressReviewModel) -> Void, dismiss: @escaping () -> Void,
+         typeByHand: (() -> Void)? = nil) {
         self.language = language; self.photoLatitude = photoLatitude; self.photoLongitude = photoLongitude
         self.capturedAtIso = capturedAtIso; self.addressDataAvailable = addressDataAvailable
         self.lookup = lookup; self.crossingLookup = crossingLookup; self.suggest = suggest
-        self.apply = apply; self.dismiss = dismiss
+        self.apply = apply; self.dismiss = dismiss; self.typeByHand = typeByHand
         _model = State(initialValue: AddressReviewModel(photoLatitude: photoLatitude, photoLongitude: photoLongitude))
     }
 
     var body: some View {
         NavigationView {
+            VStack(spacing: 0) {
+            // Pinned outside the scrolling Form on purpose (#166): with the keyboard up the Form
+            // scrolls to the focused field, and rows scrolled out of view are not reachable.
+            // This banner never scrolls, so the way forward stays visible and tappable.
+            if model.lookupUnsupported && !model.hasConfirmedCoordinates {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(language.text("אין עדיין נתוני כתובות לרחוב הזה. אפשר להקליד את המיקום ידנית.", "There is no address data for this street yet. You can type the location by hand."))
+                        .font(.caption).foregroundColor(.orange)
+                        .accessibilityIdentifier("lookup-unsupported")
+                    if let typeByHand = typeByHand {
+                        Button { typeByHand() } label: {
+                            Text(language.text("הקלדת המיקום ידנית", "Type the location by hand")).frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("type-location-by-hand")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(Color(.secondarySystemGroupedBackground))
+            }
             Form {
                 if model.hasConfirmedCoordinates {
                     Section {
@@ -46,10 +70,11 @@ struct AddressEditorView: View {
                             Text("\(lat), \(lon)")
                                 .font(.caption).foregroundColor(.secondary)
                                 .environment(\.layoutDirection, .leftToRight)
+                                .accessibilityIdentifier("address-confirmed-coordinates")
                         }
                     }
                 }
-                if !model.hasConfirmedAddress {
+                if !model.hasConfirmedCoordinates {
                     Section {
                         if CurrentLocation.freshCapture(capturedAtIso) {
                             Button {
@@ -118,7 +143,7 @@ struct AddressEditorView: View {
                             Text(language.text("נתוני הכתובות אינם זמינים במכשיר.", "Address data is unavailable on this device."))
                                 .font(.caption).foregroundColor(.secondary)
                         }
-                        Text(language.text("החיפוש משתמש בנתוני כתובות לפי אזור, מהאינטרנט או מהמטמון. אין שימוש במיקום המכשיר ואין שינוי בתמונה.", "Lookup uses regional address data from the internet or cache. It does not use device location or change the photo.")).font(.caption).foregroundColor(.secondary)
+                        Text(language.text("האיתור מוריד קובץ כתובות אזורי קטן מ-GitHub. נחשפים האזור וכתובת ה-IP, לא הדיווח או התמונה.", "Lookup downloads a small regional address file from GitHub. It sees the region and your IP address, not the report or photo.")).font(.caption).foregroundColor(.secondary)
                     }
                     if let pending = model.pendingResult {
                         Section {
@@ -146,6 +171,7 @@ struct AddressEditorView: View {
                         }
                     }
                 }
+            }
             }
             .navigationTitle(language.text("מיקום", "Location"))
             .navigationBarTitleDisplayMode(.inline)

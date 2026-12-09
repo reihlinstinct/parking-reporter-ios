@@ -7,8 +7,32 @@ struct DeviceFix: Equatable {
     let longitude: Double
 }
 
+/// What the report location text becomes when the editor applies. A device or photo fix carries
+/// coordinates but no address, so it must never blank text the user already has.
+enum AddressApply {
+    static func location(existing: String, model: AddressReviewModel) -> String {
+        model.address.isEmpty ? existing : model.address
+    }
+}
+
 enum CurrentLocation {
+    /// The report form keeps the EXIF wall time with a space; freshCapture reads the ISO "T" form.
+    static func isoCaptureTime(_ shown: String) -> String? {
+        let trimmed = shown.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty { return nil }
+        if let space = trimmed.firstIndex(of: " ") {
+            return trimmed.replacingCharacters(in: space...space, with: "T")
+        }
+        return trimmed
+    }
+
     static let timeoutSeconds: TimeInterval = 15
+
+    /// The fix timeout covers only the wait for a location, never the time the user spends on the
+    /// system permission prompt. It starts once access is granted and not before.
+    static func startsTimeout(for status: CLAuthorizationStatus) -> Bool {
+        status == .authorizedWhenInUse || status == .authorizedAlways
+    }
     static let freshCaptureMinutes = 10
 
     /// True only when the photo's capture time is known and at most this many minutes old (not in
@@ -76,11 +100,10 @@ final class OneShotLocationReader: NSObject, CLLocationManagerDelegate {
             self.manager = manager
             manager.delegate = self
             manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
-            self.timer = Timer.scheduledTimer(withTimeInterval: CurrentLocation.timeoutSeconds, repeats: false) { [weak self] _ in
-                self?.finish(.unavailable)
-            }
             switch manager.authorizationStatus {
-            case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
+            case .authorizedWhenInUse, .authorizedAlways:
+                self.startTimeout(for: manager.authorizationStatus)
+                manager.requestLocation()
             case .notDetermined: manager.requestWhenInUseAuthorization()
             case .denied, .restricted: self.finish(.denied)
             @unknown default: self.finish(.unavailable)
@@ -90,7 +113,10 @@ final class OneShotLocationReader: NSObject, CLLocationManagerDelegate {
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         switch manager.authorizationStatus {
-        case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
+        case .authorizedWhenInUse, .authorizedAlways:
+            guard !finished else { return }
+            startTimeout(for: manager.authorizationStatus)
+            manager.requestLocation()
         case .denied, .restricted: finish(.denied)
         default: break
         }
@@ -102,6 +128,16 @@ final class OneShotLocationReader: NSObject, CLLocationManagerDelegate {
         finish(.fix(fix))
     }
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) { finish(.unavailable) }
+
+    /// Starts the fix timeout once, after authorization is resolved. A slow answer to the system
+    /// prompt therefore cannot end the read before location access was even granted.
+    private func startTimeout(for status: CLAuthorizationStatus) {
+        // The same predicate the regression test pins: only an authorized status starts the clock.
+        guard CurrentLocation.startsTimeout(for: status), timer == nil, !finished else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: CurrentLocation.timeoutSeconds, repeats: false) { [weak self] _ in
+            self?.finish(.unavailable)
+        }
+    }
 
     private func finish(_ outcome: Outcome) {
         guard !finished else { return }

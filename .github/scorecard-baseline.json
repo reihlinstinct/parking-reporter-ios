@@ -32,6 +32,14 @@
       "evidence": "pull-requests: write",
       "issue": "https://github.com/reihlinstinct/gemini-pr-review/issues/1",
       "reason": "Owner-approved event-driven Gemini PR review; COMMENT-only advisory reviews, idempotent per head SHA. Tracked in reihlinstinct/gemini-pr-review#1."
+    },
+    {
+      "path": ".github/workflows/readme-dashboard.yml",
+      "rule": "job-write",
+      "scope": "publish",
+      "evidence": "contents: write",
+      "issue": "https://github.com/reihlinstinct/parking-reporter-ios/issues/125",
+      "reason": "Automatic README metrics publication: exact publish job only; Python writes metrics.json/dashboard.svg and updates dashboard-assets, never main. Token is repository-wide, not branch-scoped. Trusted-main/event and destination regression checks apply; see docs/README_METRICS_WRITES.md. No PAT or security-setting change."
     }
   ]
 }

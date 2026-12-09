@@ -2,68 +2,262 @@ import SwiftUI
 
 struct RootTabView: View {
     @StateObject private var settings = AppSettings()
+    @StateObject private var authGate: AuthenticationGate
+    @Environment(\.scenePhase) private var scenePhase
     private let arguments: [String]
     @State private var tab: Int
+    /// Latest external entry request; the nonce lets a repeated entry re-trigger.
+    @State private var entrySignal: EntrySignal?
+    @State private var pendingSharedPhoto: String?
+    @State private var offerSharedPhoto = false
+    /// Entry requests wait until onboarding finishes; nothing runs in the background.
+    @State private var deferredEntry: EntryIntents.Request?
+    /// Bump to rebuild Settings (pops its navigation and discards any unsaved profile form).
+    @State private var settingsResetNonce = 0
     private var language: ReviewLanguage { settings.language(arguments: arguments, preferred: Locale.preferredLanguages) }
-    init(arguments: [String] = ProcessInfo.processInfo.arguments) {
+    init(arguments: [String] = ProcessInfo.processInfo.arguments,
+         authentication: DeviceAuthenticating = LocalDeviceAuthentication()) {
         self.arguments = arguments
         _tab = State(initialValue: arguments.contains("--preview-history") ? 1 : arguments.contains("--preview-settings") ? 2 : 0)
+        let provider: DeviceAuthenticating = arguments.contains("--preview-no-passcode")
+            ? PreviewNoPasscodeAuthentication() : authentication
+        _authGate = StateObject(wrappedValue: AuthenticationGate(provider: provider))
     }
     var body: some View {
         Group {
             if settings.shouldShowOnboarding(arguments: arguments) {
-                OnboardingView(settings: settings, language: language) { settings.onboarded = true; settings.finishedThisSession = true }
+                OnboardingView(settings: settings, language: language, gate: authGate) { settings.onboarded = true; settings.finishedThisSession = true }
             } else { tabs }
         }
         .accentColor(AppTheme.accent)
         .environment(\.layoutDirection, language.direction)
+        .onAppear { seedSyntheticShareIfRequested(); findSharedPhoto() }
+        .alert(language.text("תמונה משותפת ממתינה", "Shared photo waiting"), isPresented: $offerSharedPhoto) {
+            Button(language.text("ייבוא ופתיחת דיווח חדש", "Import and start a new report")) {
+                guard let name = pendingSharedPhoto else { return }
+                pendingSharedPhoto = nil
+                route(.sharedPhoto(name))
+            }
+            Button(language.text("לא עכשיו", "Not now"), role: .cancel) { pendingSharedPhoto = nil }
+        } message: {
+            Text(language.text("הייבוא יחליף דיווח שלא נשמר. שום דיווח לא יישלח.", "Import replaces an unsaved report. No report will be sent."))
+        }
+        .onOpenURL(perform: handleLink)
+        .onReceive(PendingEntryRoute.shared.requests) { request in
+            // iOS 18+ AppIntent handoff: the subject delivers the already-stored value
+            // (never willSet-stale), consume() clears without re-emission, then the
+            // request routes exactly like a parsed deep link.
+            guard PendingEntryRoute.shared.consume() == request else { return }
+            route(request)
+        }
+        .onChange(of: settings.onboarded) { _ in deliverDeferred(); findSharedPhoto() }
+        .onChange(of: settings.finishedThisSession) { _ in deliverDeferred(); findSharedPhoto() }
+        // Tab switches and backgrounding retire any pending authentication callback (issue #85).
+        .onChange(of: tab) { _ in authGate.invalidate() }
+        .onChange(of: scenePhase) { phase in
+            // .inactive is transient (the authentication prompt or the app switcher);
+            // only a real background retires pending callbacks.
+            if phase == .active { authGate.sceneDidBecomeActive(); findSharedPhoto() }
+            else if phase == .background { authGate.sceneDidBackground() }
+        }
     }
+
+    private var sharedContainer: URL? {
+        if arguments.contains("--preview-entry-share") {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("synthetic-share-preview", isDirectory: true)
+        }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")
+    }
+    private func seedSyntheticShareIfRequested() {
+        guard arguments.contains("--preview-entry-share"), let container = sharedContainer else { return }
+        try? FileManager.default.removeItem(at: container)
+        guard let bytes = ReviewPreview.image().jpegData(compressionQuality: 0.9) else { return }
+        _ = try? SharedInbox.stage(original: bytes, container: container)
+    }
+    private func findSharedPhoto() {
+        guard !offerSharedPhoto, !settings.shouldShowOnboarding(arguments: arguments),
+              let name = SharedInbox.pending(container: sharedContainer).first else { return }
+        pendingSharedPhoto = name; offerSharedPhoto = true
+    }
+    private func handleLink(_ url: URL) {
+        guard let request = EntryIntents.parse(url.absoluteString) else { return }
+        route(request)
+    }
+
+    private func route(_ request: EntryIntents.Request) {
+        // Defer entry until onboarding finishes.
+        if settings.shouldShowOnboarding(arguments: arguments) {
+            deferredEntry = request
+            return
+        }
+        deliver(request)
+    }
+
+    private func deliverDeferred() {
+        guard let request = deferredEntry, !settings.shouldShowOnboarding(arguments: arguments) else { return }
+        deferredEntry = nil
+        deliver(request)
+    }
+
+    private func deliver(_ request: EntryIntents.Request) {
+        // Clear sensitive settings state before navigation: leaving the tab rebuilds Settings,
+        // popping Reporter details and discarding any unsaved form.
+        settingsResetNonce += 1
+        tab = 0
+        entrySignal = EntrySignal(nonce: (entrySignal?.nonce ?? 0) + 1, request: request)
+    }
+
     private var tabs: some View {
         TabView(selection: $tab) {
-            ContentView(language: language)
+            ContentView(language: language, entry: $entrySignal, sharedContainer: sharedContainer)
                 .tabItem { Label(language.text("דיווח", "Report"), systemImage: "camera.fill") }.tag(0)
-            HistoryView(language: language)
+            HistoryView(language: language, log: SentReportsLog.appDefault())
                 .tabItem { Label(language.text("הדיווחים שלי", "My reports"), systemImage: "list.bullet.rectangle") }.tag(1)
-            SettingsView(language: language, settings: settings)
+            SettingsView(language: language, settings: settings, gate: authGate)
+                .id(settingsResetNonce)
                 .tabItem { Label(language.text("הגדרות", "Settings"), systemImage: "gearshape") }.tag(2)
+        }.onAppear(perform: deliverDeferred)
+    }
+}
+
+/// Report history plus saved drafts. Local ledger only: no municipal
+/// status queries. The sent history reads the durable submission journal
+/// (#97) through the app's canonical submissions directory; the draft
+/// ledger stays the #84 boundary (EmptyReportLedger until its owner
+/// lands). Synthetic samples stay in previews/tests only (issue #98).
+struct HistoryView: View {
+    let language: ReviewLanguage
+    var ledger: ReportLedgerProviding = EmptyReportLedger()
+    var log: SentReportsLog? = nil
+    var open: (LedgerRecord) -> Void = { _ in }
+
+    private func t(_ key: String, _ args: [String: String] = [:]) -> String {
+        Localizer.shared.string(key, language, args)
+    }
+
+    @State private var detail: SentReportDetail?
+
+    var body: some View {
+        let scan = log?.scan()
+        let sent = scan?.entries ?? []
+        // The sent inventory is trustworthy only when the journal scan
+        // read everything; a missing log or an incomplete scan cannot
+        // prove any stored report was NOT sent.
+        let sentComplete = scan.map { !$0.incomplete } ?? false
+        let sentIds = Set(sent.map { $0.stableId })
+        // A failed inventory read is not an empty ledger: the pending
+        // sections show an unavailable note, and nothing is treated as
+        // deletable or absent.
+        let inventory = try? ledger.records()
+        let pending = pendingReports(inventory ?? [], sentStableIds: sentIds)
+        let drafts = pending.filter { $0.reviewedDigest == nil }
+        let ready = readyReports(inventory ?? [], sentStableIds: sentIds, sentInventoryComplete: sentComplete)
+        NavigationView {
+            List {
+                Section(header: Text(t("reports.drafts.title"))) {
+                    if inventory == nil {
+                        Text(language.text("אחסון הדיווחים אינו זמין; דבר לא השתנה.", "Report storage is unavailable; nothing was changed.")).font(.caption)
+                    } else if drafts.isEmpty { Text(t("reports.drafts.empty")).font(.caption) }
+                    ForEach(drafts, id: \.stableId) { record in
+                        Button { open(record) } label: {
+                            Text(t("reports.drafts.open", ["id": String(record.stableId.prefix(8))]))
+                        }
+                    }
+                }
+                Section(header: Text(t("reports.ready.title"))) {
+                    if inventory == nil {
+                        Text(language.text("אחסון הדיווחים אינו זמין; דבר לא השתנה.", "Report storage is unavailable; nothing was changed.")).font(.caption)
+                    } else if !sentComplete {
+                        // What was already sent could not be verified, so
+                        // nothing here may be presented as ready to send.
+                        Text(language.text("לא ניתן לוודא מה כבר נשלח; מוכנים לשליחה מוסתרים כרגע.", "What was already sent could not be verified; ready-to-send items are hidden for now.")).font(.caption)
+                    } else if ready.isEmpty { Text(t("reports.ready.empty")).font(.caption) }
+                    ForEach(ready, id: \.stableId) { record in
+                        Button { open(record) } label: {
+                            Text(t("reports.ready.open", ["id": String(record.stableId.prefix(8))]))
+                        }
+                    }
+                }
+                Section(header: Text(t("reports.history.title"))) {
+                    if !sentComplete {
+                        // Partial or unavailable journal data is stated as
+                        // such; it never reads as "no reports sent".
+                        Text(language.text("לא ניתן לקרוא את כל רשומות השליחה; הרשימה עשויה להיות חלקית.", "Some submission records could not be read; this list may be incomplete.")).font(.caption)
+                    } else if sent.isEmpty { Text(t("reports.history.empty")).font(.caption) }
+                    // The identifier as the city returned it, nothing added.
+                    ForEach(Array(sent.enumerated()), id: \.offset) { index, entry in
+                        Button {
+                            let record = inventory?.first { $0.stableId == entry.stableId }
+                            detail = sentReportDetail(
+                                record: record ?? LedgerRecord(stableId: entry.stableId, draftJson: "", reviewedDigest: nil),
+                                identifier: entry.identifier,
+                                stateWrittenAtMs: entry.stateWrittenAtMs,
+                                decodeDraft: decodeLedgerDraft,
+                                categoryLabel: { subject in categoryLabel(subject, language: language) })
+                        } label: {
+                            Text(entry.identifier).foregroundColor(.primary)
+                        }
+                        .accessibilityIdentifier("history-identifier-\(index)")
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle(t("reports.title"))
+            .sheet(item: $detail) { detail in
+                SentReportDetailView(detail: detail, language: language) { self.detail = nil }
+            }
+        }.navigationViewStyle(.stack)
+    }
+}
+
+/// Details of one sent report: identifier, sent date, category, address.
+/// Rows without a known value are left out.
+struct SentReportDetailView: View {
+    let detail: SentReportDetail
+    let language: ReviewLanguage
+    let onBack: () -> Void
+
+    private func t(_ key: String) -> String { Localizer.shared.string(key, language) }
+
+    var body: some View {
+        NavigationView {
+            VStack(alignment: .leading, spacing: 12) {
+                row("reports.detail.case", detail.identifier, "detail-case")
+                row("reports.detail.sent", detail.journalUpdatedOn, "detail-sent")
+                row("reports.detail.category", detail.category, "detail-category")
+                row("reports.detail.address", detail.address, "detail-address")
+                Spacer()
+                Button(action: onBack) { Text(t("reports.detail.back")).frame(maxWidth: .infinity) }
+                    .buttonStyle(.bordered)
+            }
+            .padding(20)
+            .navigationTitle(t("reports.detail.title"))
+            .navigationBarTitleDisplayMode(.inline)
+        }.navigationViewStyle(.stack)
+    }
+
+    @ViewBuilder
+    private func row(_ labelKey: String, _ value: String?, _ tag: String) -> some View {
+        if let value = value {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(t(labelKey)).font(.caption).foregroundColor(.secondary)
+                Text(value).font(.body)
+            }.accessibilityIdentifier(tag)
         }
     }
 }
 
-struct HistoryView: View {
-    let language: ReviewLanguage
-    var items: [SavedReport] = SampleReports.all()
-    var body: some View {
-        NavigationView {
-            Group {
-                if items.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "tray").font(.largeTitle).foregroundColor(.secondary)
-                        Text(language.text("אין דיווחים עדיין", "No reports yet")).font(.headline)
-                    }
-                } else {
-                    let groups = SampleReports.grouped(items)
-                    List {
-                        if !groups.drafts.isEmpty {
-                            Section(header: Text(language.text("טיוטות", "Drafts"))) { ForEach(groups.drafts) { row($0) } }
-                        }
-                        if !groups.others.isEmpty {
-                            Section(header: Text(language.text("דוגמאות", "Examples"))) { ForEach(groups.others) { row($0) } }
-                        }
-                    }.listStyle(.insetGrouped)
-                }
-            }
-            .navigationTitle(language.text("הדיווחים שלי", "My reports"))
-        }.navigationViewStyle(.stack)
-    }
-    private func row(_ report: SavedReport) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(report.category.title(language)).font(.headline)
-            Text(report.address(language)).font(.subheadline).foregroundColor(.secondary)
-            Text(ReportTimeFormat.string(from: report.date, timeZone: TimeZone(identifier: "UTC") ?? .current))
-                .font(.caption).foregroundColor(.secondary).environment(\.layoutDirection, .leftToRight)
-        }.padding(.vertical, 4)
-    }
+/// The draft codec stays with the ledger owner (#84); until then the saved
+/// draft's subject/address are unavailable and those rows stay hidden.
+func decodeLedgerDraft(_ json: String) -> (subject: String?, address: String?)? {
+    guard !json.isEmpty, let parsed = try? PythonJson.loads(json), case .object = parsed else { return nil }
+    return (parsed.value("subject")?.stringValue, parsed.value("address")?.stringValue)
+}
+
+/// Category labels come from the shared catalog when it knows the code;
+/// unknown codes keep the receipt usable and the row hidden.
+func categoryLabel(_ subject: String, language: ReviewLanguage) -> String? {
+    ReportCategory(rawValue: subject)?.title(language)
 }
 
 struct LanguageListView: View {
@@ -89,6 +283,7 @@ struct LanguageListView: View {
 struct SettingsView: View {
     let language: ReviewLanguage
     @ObservedObject var settings: AppSettings
+    var gate: AuthenticationGate = AuthenticationGate(provider: LocalDeviceAuthentication())
     var body: some View {
         NavigationView {
             Form {
@@ -101,7 +296,7 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    NavigationLink(destination: ProfileView(language: language)) {
+                    NavigationLink(destination: ProfileView(language: language, gate: gate)) {
                         Label(language.text("פרטי המדווח", "Reporter details"), systemImage: "person.crop.circle")
                     }
                 }
@@ -109,8 +304,14 @@ struct SettingsView: View {
                     NavigationLink(destination: PrivacyView(language: language)) {
                         Label(language.text("פרטיות", "Privacy"), systemImage: "lock.shield")
                     }
-                    Text(language.text("אין שליחת דיווחים בגרסה זו.", "Reports are not submitted in this version."))
+                    NavigationLink(destination: LicensesView(language: language)) {
+                        Label(language.text("רישיונות", "Licenses"), systemImage: "doc.text")
+                    }
+                    Text(language.text("דיווח נשלח לעירייה רק אחרי אישור שלך במסך השליחה.", "A report is sent to the municipality only after you confirm it on the send screen."))
                         .font(.footnote).foregroundColor(.secondary)
+                    Text(language.text("נתוני כתובות: © תורמי OpenStreetMap (ODbL) ו-data.gov.il\u{200F}.", "Address data: © OpenStreetMap contributors (ODbL) and data.gov.il."))
+                        .font(.footnote).foregroundColor(.secondary)
+                        .accessibilityIdentifier("settings-licenses-address-data")
                 }
             }.navigationTitle(language.text("הגדרות", "Settings"))
         }.navigationViewStyle(.stack)
@@ -121,7 +322,7 @@ struct PrivacyView: View {
     let language: ReviewLanguage
     var body: some View {
         ScrollView {
-            Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. שום דיווח לא נשלח. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. Nothing is submitted. No analytics SDK. Profile uses a device-only Keychain key.")).padding()
+            Text(language.text("תמונות וזיהוי טקסט נשארים במכשיר. דיווח נשלח רק אחרי אישור שלך. אין SDK אנליטיקה. הפרופיל מוצפן במפתח Keychain למכשיר זה בלבד.", "Photos and text recognition stay on this device. A report is sent only after you confirm it. No analytics SDK. Profile uses a device-only Keychain key.")).padding()
         }.navigationTitle(language.text("פרטיות", "Privacy")).navigationBarTitleDisplayMode(.inline)
     }
 }

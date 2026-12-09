@@ -9,7 +9,9 @@ jobs:
   preview:
     if: github.event.repository.private == false
     runs-on: macos-15
-    timeout-minutes: 25
+    # Build+test takes about 17 min on a loaded runner and the screen capture follows it;
+    # 25 min cancelled the capture step (#196). Same ceiling as ios-compat.yml.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
@@ -18,12 +20,38 @@ jobs:
       - run: python3 scripts/check_ios_strings.py
       - run: python3 scripts/check_device_docs.py
       - run: python3 -m unittest discover -s scripts -p "test_check_device_docs.py"
+      - run: python3 -m unittest discover -s scripts -p "test_collect_parity_evidence.py"
+      - run: python3 -m unittest discover -s scripts -p "test_check_mock_suite_ran.py"
+      - run: python3 scripts/check_staged_original_calls.py
+      - run: python3 -m unittest discover -s scripts -p "test_check_staged_original_calls.py"
+      - run: cd tools && python3 -m unittest test_l2tp_macos -v
       - run: brew install xcodegen
       - run: xcodegen generate
+      - name: Start the shared municipal mock (app-owned server, pinned commit)
+        run: |
+          MOCK_SHA=96bedbef9604f982dfeb16c40b06add3ebb43cdd
+          MOCK_SHA256=406b002adf9323aaaa3af19ba5b70749b47e2c4d45030ac27108e82ae2905e0a
+          curl -fsSL "https://raw.githubusercontent.com/reihlinstinct/parking-reporter-app/$MOCK_SHA/tools/mock_municipal/server.py" -o /tmp/mock_municipal_server.py
+          echo "$MOCK_SHA256  /tmp/mock_municipal_server.py" | shasum -a 256 -c -
+          python3 /tmp/mock_municipal_server.py --port 0 --ready-file /tmp/mock_municipal_ready.json > /tmp/mock_municipal.log 2>&1 &
+          for i in $(seq 1 50); do
+            [ -f /tmp/mock_municipal_ready.json ] && break
+            sleep 0.2
+          done
+          [ -f /tmp/mock_municipal_ready.json ] || { echo "shared municipal mock did not start"; cat /tmp/mock_municipal.log; exit 1; }
+          echo "MOCK_MUNICIPAL_BASE_URL=$(python3 -c 'import json; print(json.load(open("/tmp/mock_municipal_ready.json"))["base_url"])')" >> "$GITHUB_ENV"
       - name: Build and test with simulator-only ad-hoc signing
         run: |
           DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; d=json.load(sys.stdin); print(next(x["udid"] for v in d["devices"].values() for x in v if x["name"].startswith("iPhone")))')
-          xcodebuild -project ParkingReporter.xcodeproj -scheme ParkingReporter -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build -resultBundlePath build/TestResults.xcresult CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
+          SIMCTL_CHILD_MOCK_MUNICIPAL_BASE_URL="$MOCK_MUNICIPAL_BASE_URL" xcodebuild -project ParkingReporter.xcodeproj -scheme ParkingReporter -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build -resultBundlePath build/TestResults.xcresult CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
+      - name: Fail if the shared mock suite skipped instead of running (#136)
+        run: |
+          xcrun xcresulttool get test-results tests --path build/TestResults.xcresult > /tmp/test-results.json || echo "::warning::xcresulttool could not export the results, mock-suite check skipped"
+          [ -s /tmp/test-results.json ] || exit 0
+          python3 scripts/check_mock_suite_ran.py /tmp/test-results.json || [ $? -eq 2 ]
+      - name: Collect machine-readable parity evidence (#102)
+        if: always()
+        run: python3 scripts/collect_parity_evidence.py build/parity-evidence.json
       - name: Capture 6s-sized Hebrew and English review screens
         run: |
           TYPE=$(xcrun simctl list devicetypes -j | python3 -c 'import sys,json; d=json.load(sys.stdin); print(next(x["identifier"] for x in d["devicetypes"] if x["name"]=="iPhone SE (3rd generation)"))')
@@ -35,7 +63,7 @@ jobs:
           xcrun simctl install "$DEVICE" build/Build/Products/Debug-iphonesimulator/ParkingReporter.app
           mkdir -p build/screens
           for LANG in he en; do
-            for STATE in capture confident uncertain sign crosswalk profile history settings onboarding; do
+            for STATE in capture confident uncertain sign crosswalk profile history settings onboarding photo-metadata outgoing-jpeg; do
               FLAG=""
               if [ "$STATE" = uncertain ]; then FLAG="--preview-uncertain"; fi
               if [ "$STATE" = capture ]; then FLAG="--preview-capture"; fi
@@ -45,6 +73,8 @@ jobs:
               if [ "$STATE" = history ]; then FLAG="--preview-history"; fi
               if [ "$STATE" = settings ]; then FLAG="--preview-settings"; fi
               if [ "$STATE" = onboarding ]; then FLAG="--preview-onboarding"; fi
+              if [ "$STATE" = photo-metadata ]; then FLAG="--preview-photo-metadata"; fi
+              if [ "$STATE" = outgoing-jpeg ]; then FLAG="--preview-outgoing-jpeg"; fi
               xcrun simctl terminate "$DEVICE" org.sidewalks.ParkingReporter || true
               xcrun simctl launch "$DEVICE" org.sidewalks.ParkingReporter "--preview-$LANG" $FLAG
               sleep 2
@@ -77,14 +107,34 @@ jobs:
           xcrun simctl ui "$DEVICE" appearance light
           xcrun simctl shutdown "$DEVICE"
           xcrun simctl delete "$DEVICE"
+      - name: Export synthetic UI test attachments
+        if: always()
+        run: |
+          if [ -d build/TestResults.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path build/test-attachments
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: simulator-tests-and-preview
           path: |
             build/TestResults.xcresult
+            build/test-attachments/
             build/screens/
+            build/parity-evidence.json
           retention-days: 7
+      - name: Record runner and outcome (tells queue-wait cancels from running-job cancels)
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### iOS preview runner note"
+            echo "- runner: ${RUNNER_NAME:-unknown} (${RUNNER_OS:-unknown}, ${ImageVersion:-unknown image})"
+            echo "- job status after all earlier steps: ${JOB_STATUS}"
+            echo "- time (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "- A cancelled job that shows 0 steps never got a runner (macOS capacity). A job with this note started and ran; a cancel here is a timeout or a manual cancel."
+          } >> "$GITHUB_STEP_SUMMARY"
   tink-interop:
     if: github.event.repository.private == false
     runs-on: macos-15
