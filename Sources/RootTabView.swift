@@ -22,6 +22,7 @@ struct RootTabView: View {
         let provider: DeviceAuthenticating = arguments.contains("--preview-no-passcode")
             ? PreviewNoPasscodeAuthentication() : authentication
         _authGate = StateObject(wrappedValue: AuthenticationGate(provider: provider))
+        seedSyntheticBatchHistoryIfRequested()
     }
     var body: some View {
         Group {
@@ -68,6 +69,41 @@ struct RootTabView: View {
         }
         return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")
     }
+    /// UI-test journal directory (`--preview-history-batch` only): a scratch directory in
+    /// the temporary folder, never the real journal. Fixtures written here cannot masquerade
+    /// as genuine sent history, cannot overwrite a real submission record, and need no
+    /// teardown; the share preview uses the same temporary-directory pattern below.
+    private var previewBatchJournalDir: URL? {
+        guard arguments.contains("--preview-history-batch") else { return nil }
+        return FileManager.default.temporaryDirectory.appendingPathComponent("preview-history-batch-journal", isDirectory: true)
+    }
+    /// UI-test seed (`--preview-history-batch` only): two synthetic sent reports from one batch
+    /// plus one standalone report, written into previewBatchJournalDir before the first
+    /// render so history grouping is exercisable end to end in the simulator. Synthetic receipt
+    /// values only; idempotent (fixed stable ids), and it never runs without the argument.
+    private func seedSyntheticBatchHistoryIfRequested() {
+        guard let dir = previewBatchJournalDir,
+              let batchID = UUID(uuidString: "b17a5e6c-2f10-4d3c-9a44-8c6f1e2d5a90") else { return }
+        func complete(_ number: String, _ web: String) -> PyValue {
+            .object([
+                ("version", .int(1)),
+                ("status", .string("complete")),
+                ("case", .object([
+                    ("CaseIdInCRM", .string("crm-\(web)")),
+                    ("WebCaseIdInCRM", .string(web)),
+                    ("CaseNumberInCRM", .string(number)),
+                ])),
+            ])
+        }
+        let files: [(String, PyValue)] = [
+            (BatchNaming.stableId(batchID: batchID, vehicleIndex: 0), complete("2000-0000101", "web-101")),
+            (BatchNaming.stableId(batchID: batchID, vehicleIndex: 1), complete("2000-0000102", "web-102")),
+            ("standalone-1", complete("2000-0000103", "web-103")),
+        ]
+        for (name, state) in files {
+            _ = try? FileSubmissionStateStore(file: dir.appendingPathComponent("\(name).json")).write(state)
+        }
+    }
     private func seedSyntheticShareIfRequested() {
         guard arguments.contains("--preview-entry-share"), let container = sharedContainer else { return }
         try? FileManager.default.removeItem(at: container)
@@ -111,7 +147,7 @@ struct RootTabView: View {
         TabView(selection: $tab) {
             ContentView(language: language, entry: $entrySignal, sharedContainer: sharedContainer)
                 .tabItem { Label(language.text("דיווח", "Report"), systemImage: "camera.fill") }.tag(0)
-            HistoryView(language: language, log: SentReportsLog.appDefault())
+            HistoryView(language: language, log: previewBatchJournalDir.map { SentReportsLog(submissionsDir: $0) } ?? SentReportsLog.appDefault())
                 .tabItem { Label(language.text("הדיווחים שלי", "My reports"), systemImage: "list.bullet.rectangle") }.tag(1)
             SettingsView(language: language, settings: settings, gate: authGate)
                 .id(settingsResetNonce)
@@ -152,6 +188,17 @@ struct HistoryView: View {
         let pending = pendingReports(inventory ?? [], sentStableIds: sentIds)
         let drafts = pending.filter { $0.reviewedDigest == nil }
         let ready = readyReports(inventory ?? [], sentStableIds: sentIds, sentInventoryComplete: sentComplete)
+        // Batch membership is carried in the stable id, so the scan alone groups a batch.
+        let grouping = BatchHistory(entries: sent)
+        let openDetail: (SentReportEntry) -> Void = { entry in
+            let record = inventory?.first { $0.stableId == entry.stableId }
+            detail = sentReportDetail(
+                record: record ?? LedgerRecord(stableId: entry.stableId, draftJson: "", reviewedDigest: nil),
+                identifier: entry.identifier,
+                stateWrittenAtMs: entry.stateWrittenAtMs,
+                decodeDraft: decodeLedgerDraft,
+                categoryLabel: { subject in categoryLabel(subject, language: language) })
+        }
         NavigationView {
             List {
                 Section(header: Text(t("reports.drafts.title"))) {
@@ -184,17 +231,23 @@ struct HistoryView: View {
                         // such; it never reads as "no reports sent".
                         Text(language.text("לא ניתן לקרוא את כל רשומות השליחה; הרשימה עשויה להיות חלקית.", "Some submission records could not be read; this list may be incomplete.")).font(.caption)
                     } else if sent.isEmpty { Text(t("reports.history.empty")).font(.caption) }
+                    // A batch is one entry: its sent vehicles in order, each with the receipt
+                    // the city returned (docs/MULTI_SUBMISSION_2026_12.md, "History"). Reports
+                    // sent outside a batch keep the flat rows below.
+                    ForEach(Array(grouping.batches.enumerated()), id: \.element.batchID) { batchIndex, batch in
+                        Text(Localizer.shared.plural("reports.history.batch_title", language, count: batch.members.count))
+                            .font(.caption).foregroundColor(.secondary)
+                            .accessibilityIdentifier("history-batch-\(batchIndex)")
+                        ForEach(Array(batch.members.enumerated()), id: \.element.entry.stableId) { memberIndex, member in
+                            Button { openDetail(member.entry) } label: {
+                                Text(member.entry.identifier).foregroundColor(.primary)
+                            }
+                            .accessibilityIdentifier("history-batch-\(batchIndex)-identifier-\(memberIndex)")
+                        }
+                    }
                     // The identifier as the city returned it, nothing added.
-                    ForEach(Array(sent.enumerated()), id: \.offset) { index, entry in
-                        Button {
-                            let record = inventory?.first { $0.stableId == entry.stableId }
-                            detail = sentReportDetail(
-                                record: record ?? LedgerRecord(stableId: entry.stableId, draftJson: "", reviewedDigest: nil),
-                                identifier: entry.identifier,
-                                stateWrittenAtMs: entry.stateWrittenAtMs,
-                                decodeDraft: decodeLedgerDraft,
-                                categoryLabel: { subject in categoryLabel(subject, language: language) })
-                        } label: {
+                    ForEach(Array(grouping.standalone.enumerated()), id: \.element.stableId) { index, entry in
+                        Button { openDetail(entry) } label: {
                             Text(entry.identifier).foregroundColor(.primary)
                         }
                         .accessibilityIdentifier("history-identifier-\(index)")
