@@ -9,21 +9,26 @@ final class CategorySuggestionUITests: XCTestCase {
         app.launch()
         return app
     }
-    /// The Send button sits in a bottom safeAreaInset that overlaps the review ScrollView's tail.
-    /// On iOS 18 an element whose frame lies under the inset still reports hittable, but its tap
-    /// lands on the disabled inset button and nothing happens. Scroll until the element's frame
-    /// clears the inset, and fail honestly if it cannot.
-    private func scrollClearOfSendInset(_ element: XCUIElement, in app: XCUIApplication,
-                                        file: StaticString = #filePath, line: UInt = #line) {
-        let send = app.buttons["Send"]
-        guard send.exists else { return }
-        var swipes = 0
-        while element.frame.midY >= send.frame.minY, swipes < 6 {
+    /// Taps a suggestion hint and verifies the tap took effect: the hint leaves the list.
+    /// The review screen's Send button sits in a bottom safeAreaInset that overlaps the
+    /// ScrollView's tail. At the initial scroll position a hint's frame can lie under the inset;
+    /// on iOS 18 it still reports hittable, but the tap lands on the disabled inset and no-ops
+    /// (macos-15 runners, three cycles), while iOS 26 hit-tests the inset correctly and the first
+    /// tap lands (macos-26 runners). Frame math cannot tell the two apart: pre-scrolling by frame
+    /// overshot on iOS 26 and pushed the hint off screen. So the check is the effect, not the
+    /// geometry: one bounded swipe + re-tap if the hint is still listed, the same bounded-retry
+    /// pattern as focusForTyping.
+    private func tapHint(_ code: String, in app: XCUIApplication,
+                         file: StaticString = #filePath, line: UInt = #line) {
+        let hint = app.buttons["suggestion-\(code)"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 10), file: file, line: line)
+        hint.tap()
+        if hint.waitForExistence(timeout: 2) {
             app.swipeUp()
-            swipes += 1
+            XCTAssertTrue(hint.waitForExistence(timeout: 5), file: file, line: line)
+            hint.tap()
         }
-        XCTAssertLessThan(element.frame.midY, send.frame.minY,
-                          "Element stayed under the Send inset after scrolling", file: file, line: line)
+        XCTAssertFalse(hint.waitForExistence(timeout: 2), "Hint still listed after the tap", file: file, line: line)
     }
     func testNoPlateHintKeepsUserEditedText() {
         let app = launch(["--preview-en"])
@@ -35,13 +40,8 @@ final class CategorySuggestionUITests: XCTestCase {
         editor.typeText("My own words.")
         waitForTypedValue("My own words.", in: editor)
         // 17841 (broken sign) does not require a plate.
-        let hint = app.buttons["suggestion-17841"]
-        XCTAssertTrue(hint.waitForExistence(timeout: 10))
-        scrollClearOfSendInset(hint, in: app)
-        XCTAssertTrue(hint.isHittable)
-        hint.tap()
+        tapHint("17841", in: app)
         // The chosen hint leaves the list, and the template never clobbers user-edited text.
-        XCTAssertFalse(app.buttons["suggestion-17841"].waitForExistence(timeout: 2))
         XCTAssertEqual(editor.value as? String, "My own words.")
     }
     func testPlateRequiredHintMatchesPickerTransition() {
@@ -50,12 +50,7 @@ final class CategorySuggestionUITests: XCTestCase {
         let app = launch(["--preview-en", "--preview-crosswalk"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
         // 1145 (sidewalk parking) requires a plate; the preview recognizes one.
-        let hint = app.buttons["suggestion-1145"]
-        XCTAssertTrue(hint.waitForExistence(timeout: 10))
-        scrollClearOfSendInset(hint, in: app)
-        XCTAssertTrue(hint.isHittable)
-        hint.tap()
-        XCTAssertFalse(app.buttons["suggestion-1145"].waitForExistence(timeout: 2))
+        tapHint("1145", in: app)
         let editor = app.textViews["report-text-editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         // The template applies on the render pass after the tap; wait for it instead of reading once.
