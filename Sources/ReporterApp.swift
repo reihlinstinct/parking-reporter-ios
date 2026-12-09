@@ -184,10 +184,6 @@ struct ContentView: View {
                                   capturedAtIso: captureTime.isEmpty ? nil : captureTime,
                                   addressDataAvailable: addressRepository != nil,
                                   lookup: { street, house in
-                                      // UI-test seam: a fixed confirmable address replaces the shard fetch.
-                                      if ProcessInfo.processInfo.arguments.contains("--preview-address-lookup") {
-                                          return StreetDirectory.ConfirmableAddress(address: "\(street) \(house)", latitude: 31.78, longitude: 35.21)
-                                      }
                                       guard let repository = addressRepository else { throw AddressError.unavailable("Address data unavailable") }
                                       return try repository.loadForStreets([street]).findConfirmedAddress(street: street, house: house)
                                   },
