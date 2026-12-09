@@ -27,7 +27,9 @@ final class CategorySuggestionUITests: XCTestCase {
         XCTAssertEqual(editor.value as? String, "My own words.")
     }
     func testPlateRequiredHintMatchesPickerTransition() {
-        let app = launch(["--preview-en"])
+        // --preview-en alone seeds sidewalk parking (1145), and visible() never hints the code
+        // already chosen; the crosswalk seed leaves the plate-required hint visible.
+        let app = launch(["--preview-en", "--preview-crosswalk"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
         // 1145 (sidewalk parking) requires a plate; the preview recognizes one.
         let hint = app.buttons["suggestion-1145"]
