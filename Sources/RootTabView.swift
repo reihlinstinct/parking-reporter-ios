@@ -69,16 +69,21 @@ struct RootTabView: View {
         }
         return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")
     }
+    /// UI-test journal directory (`--preview-history-batch` only): a scratch directory in
+    /// the temporary folder, never the real journal. Fixtures written here cannot masquerade
+    /// as genuine sent history, cannot overwrite a real submission record, and need no
+    /// teardown; the share preview uses the same temporary-directory pattern below.
+    private var previewBatchJournalDir: URL? {
+        guard arguments.contains("--preview-history-batch") else { return nil }
+        return FileManager.default.temporaryDirectory.appendingPathComponent("preview-history-batch-journal", isDirectory: true)
+    }
     /// UI-test seed (`--preview-history-batch` only): two synthetic sent reports from one batch
-    /// plus one standalone report, written into the real journal directory before the first
+    /// plus one standalone report, written into previewBatchJournalDir before the first
     /// render so history grouping is exercisable end to end in the simulator. Synthetic receipt
     /// values only; idempotent (fixed stable ids), and it never runs without the argument.
     private func seedSyntheticBatchHistoryIfRequested() {
-        guard arguments.contains("--preview-history-batch"),
-              let batchID = UUID(uuidString: "b17a5e6c-2f10-4d3c-9a44-8c6f1e2d5a90"),
-              let support = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                                         appropriateFor: nil, create: true) else { return }
-        let dir = support.appendingPathComponent("submissions", isDirectory: true)
+        guard let dir = previewBatchJournalDir,
+              let batchID = UUID(uuidString: "b17a5e6c-2f10-4d3c-9a44-8c6f1e2d5a90") else { return }
         func complete(_ number: String, _ web: String) -> PyValue {
             .object([
                 ("version", .int(1)),
@@ -142,7 +147,7 @@ struct RootTabView: View {
         TabView(selection: $tab) {
             ContentView(language: language, entry: $entrySignal, sharedContainer: sharedContainer)
                 .tabItem { Label(language.text("דיווח", "Report"), systemImage: "camera.fill") }.tag(0)
-            HistoryView(language: language, log: SentReportsLog.appDefault())
+            HistoryView(language: language, log: previewBatchJournalDir.map { SentReportsLog(submissionsDir: $0) } ?? SentReportsLog.appDefault())
                 .tabItem { Label(language.text("הדיווחים שלי", "My reports"), systemImage: "list.bullet.rectangle") }.tag(1)
             SettingsView(language: language, settings: settings, gate: authGate)
                 .id(settingsResetNonce)
