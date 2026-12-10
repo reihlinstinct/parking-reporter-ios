@@ -151,6 +151,7 @@ struct BatchIntakeView: View {
                                     .font(.caption).foregroundColor(.secondary)
                             }
                         }
+                        .accessibilityAddTraits(model.selection.contains(draft.id) ? .isSelected : [])
                         .accessibilityIdentifier("batch-vehicle-\(index)")
                     }
                     .onDelete { offsets in
