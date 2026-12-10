@@ -140,6 +140,137 @@ final class ReportDraftLedgerTests: XCTestCase {
         }
     }
 
+    private enum RaceResult: Equatable {
+        case saved(StoredDraftRecord), deleted, stale, missing, duplicate, unexpected
+    }
+
+    private final class RaceResults: @unchecked Sendable {
+        private let lock = NSLock()
+        private var values: [Int: RaceResult] = [:]
+        func put(_ value: RaceResult, at index: Int) {
+            lock.lock(); defer { lock.unlock() }
+            values[index] = value
+        }
+        func at(_ index: Int) throws -> RaceResult {
+            lock.lock(); defer { lock.unlock() }
+            return try XCTUnwrap(values[index])
+        }
+    }
+
+    private func race(_ first: @escaping () throws -> RaceResult,
+                      _ second: @escaping () throws -> RaceResult) throws -> (RaceResult, RaceResult) {
+        let ready = DispatchSemaphore(value: 0)
+        let go = DispatchSemaphore(value: 0)
+        let group = DispatchGroup()
+        let results = RaceResults()
+        for (index, operation) in [first, second].enumerated() {
+            DispatchQueue(label: "draft-race-\(index)").async(group: group) {
+                ready.signal()
+                guard go.wait(timeout: .now() + 5) == .success else { return }
+                do { results.put(try operation(), at: index) }
+                catch FileReportDraftLedger.Failure.staleRevision { results.put(.stale, at: index) }
+                catch FileReportDraftLedger.Failure.missingRecord { results.put(.missing, at: index) }
+                catch FileReportDraftLedger.Failure.duplicateEvidence { results.put(.duplicate, at: index) }
+                catch { results.put(.unexpected, at: index) }
+            }
+        }
+        XCTAssertEqual(ready.wait(timeout: .now() + 5), .success)
+        XCTAssertEqual(ready.wait(timeout: .now() + 5), .success)
+        go.signal(); go.signal()
+        XCTAssertEqual(group.wait(timeout: .now() + 10), .success)
+        return (try results.at(0), try results.at(1))
+    }
+
+    func testConcurrentSavesAcrossInstancesKeepExactlyOneWinner() throws {
+        try isolated { parent, evidence, ledger in
+            let other = FileReportDraftLedger(directory: parent.appendingPathComponent("drafts"), evidence: evidence)
+            let photo = try evidence.importBytes(bytes())
+            var current = try ledger.saveNew(draft: ReportDraft(), photo: photo)
+            for index in 0..<8 {
+                let id = current.stableId, revision = current.revision
+                let (first, second) = try race({
+                    .saved(try ledger.save(stableId: id, draft: ReportDraft(address: "first \(index)"), expectedRevision: revision))
+                }, {
+                    .saved(try other.save(stableId: id, draft: ReportDraft(address: "second \(index)"), expectedRevision: revision))
+                })
+                switch (first, second) {
+                case (.saved(let winner), .stale), (.stale, .saved(let winner)):
+                    XCTAssertEqual(winner.revision, revision + 1)
+                    XCTAssertEqual(try other.inventory(), [winner])
+                    current = winner
+                default: return XCTFail("expected one save and one stale revision, got \(first) and \(second)")
+                }
+            }
+        }
+    }
+
+    func testConcurrentReviewAndSaveUseTheSameRevisionBoundary() throws {
+        try isolated { parent, evidence, ledger in
+            let other = FileReportDraftLedger(directory: parent.appendingPathComponent("drafts"), evidence: evidence)
+            let initial = try ledger.saveNew(draft: ReportDraft(address: "before"), photo: evidence.importBytes(bytes()))
+            let edited = ReportDraft(address: "after")
+            let (save, review) = try race({
+                .saved(try ledger.save(stableId: initial.stableId, draft: edited, expectedRevision: initial.revision))
+            }, {
+                .saved(try other.markReviewed(stableId: initial.stableId, expectedRevision: initial.revision, digest: "before-review"))
+            })
+            let stored = try XCTUnwrap(ledger.inventory().first)
+            XCTAssertEqual(stored.revision, initial.revision + 1)
+            switch (save, review) {
+            case (.saved(let winner), .stale):
+                XCTAssertEqual(stored, winner)
+                XCTAssertEqual(stored.draft, edited)
+                XCTAssertNil(stored.reviewedDigest)
+            case (.stale, .saved(let winner)):
+                XCTAssertEqual(stored, winner)
+                XCTAssertEqual(stored.draft, initial.draft)
+                XCTAssertEqual(stored.reviewedDigest, "before-review")
+            default: XCTFail("expected either save or review to win, not both")
+            }
+        }
+    }
+
+    func testConcurrentDeleteAndSaveDoNotResurrectADeletedRecord() throws {
+        try isolated { parent, evidence, ledger in
+            let other = FileReportDraftLedger(directory: parent.appendingPathComponent("drafts"), evidence: evidence)
+            let photo = try evidence.importBytes(bytes())
+            let initial = try ledger.saveNew(draft: ReportDraft(), photo: photo)
+            let (save, delete) = try race({
+                .saved(try ledger.save(stableId: initial.stableId, draft: ReportDraft(address: "edit"), expectedRevision: initial.revision))
+            }, {
+                try other.delete(stableId: initial.stableId, expectedRevision: initial.revision)
+                return .deleted
+            })
+            switch (save, delete) {
+            case (.saved(let winner), .stale):
+                XCTAssertEqual(winner.revision, initial.revision + 1)
+                XCTAssertEqual(try other.inventory(), [winner])
+                XCTAssertTrue(FileManager.default.fileExists(atPath: photo.originalURL.path))
+            case (.missing, .deleted):
+                XCTAssertTrue(try other.inventory().isEmpty)
+                XCTAssertFalse(FileManager.default.fileExists(atPath: photo.originalURL.path))
+            default: XCTFail("expected a saved draft with its evidence or a complete deletion")
+            }
+        }
+    }
+
+    func testConcurrentNewDraftsCannotBindTheSamePhotoTwice() throws {
+        try isolated { parent, evidence, ledger in
+            let other = FileReportDraftLedger(directory: parent.appendingPathComponent("drafts"), evidence: evidence)
+            let photo = try evidence.importBytes(bytes())
+            let (first, second) = try race({
+                .saved(try ledger.saveNew(draft: ReportDraft(), photo: photo, stableId: "first-draft"))
+            }, {
+                .saved(try other.saveNew(draft: ReportDraft(), photo: photo, stableId: "second-draft"))
+            })
+            switch (first, second) {
+            case (.saved(let winner), .duplicate), (.duplicate, .saved(let winner)):
+                XCTAssertEqual(try other.inventory(), [winner])
+            default: XCTFail("expected one draft and one duplicate refusal")
+            }
+        }
+    }
+
     func testSaveNewNeverOverwritesAnExistingId() throws {
         try isolated { _, evidence, ledger in
             let photo = try evidence.importBytes(bytes())

@@ -52,6 +52,18 @@ final class FileReportDraftLedger: ReportLedgerProviding {
 
     static let encodingVersion: Int64 = 1
 
+    // The ledger lives in the app container; the share extension only writes
+    // to SharedInbox. One process-wide lock covers all ledger instances and
+    // entire transactions (including the directory-wide duplicate check).
+    // A per-instance or per-record lock would not cover all of those checks.
+    private static let transactionLock = NSLock()
+
+    private func withTransaction<T>(_ body: () throws -> T) rethrows -> T {
+        Self.transactionLock.lock()
+        defer { Self.transactionLock.unlock() }
+        return try body()
+    }
+
     private let directory: URL?
     private let evidence: PhotoEvidenceStore
 
@@ -179,6 +191,11 @@ final class FileReportDraftLedger: ReportLedgerProviding {
     /// corrupt, unsupported or mismatched record: a failed read must never
     /// be represented downstream as fewer drafts than exist.
     func inventory() throws -> [StoredDraftRecord] {
+        try withTransaction { try readInventory() }
+    }
+
+    // Internal callers already hold the transaction lock.
+    private func readInventory() throws -> [StoredDraftRecord] {
         let base = try root()
         let urls = try FileManager.default.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)
         var records: [StoredDraftRecord] = []
@@ -211,37 +228,43 @@ final class FileReportDraftLedger: ReportLedgerProviding {
     /// supplies BatchNaming ids so a draft's identity survives submission).
     func saveNew(draft: ReportDraft, photo: StoredPhotoEvidence,
                  stableId: String = UUID().uuidString.lowercased()) throws -> StoredDraftRecord {
-        _ = try file(stableId) // validates the id before any read or write
-        if try read(stableId) != nil { throw Failure.staleRevision }
-        for existing in try inventory() where existing.photoSHA256 == photo.evidence.originalSHA256 {
-            throw Failure.duplicateEvidence
+        try withTransaction {
+            _ = try file(stableId) // validates the id before any read or write
+            if try read(stableId) != nil { throw Failure.staleRevision }
+            for existing in try readInventory() where existing.photoSHA256 == photo.evidence.originalSHA256 {
+                throw Failure.duplicateEvidence
+            }
+            let record = StoredDraftRecord(stableId: stableId, revision: 1,
+                                           photoId: photo.evidence.id,
+                                           photoSHA256: photo.evidence.originalSHA256,
+                                           draft: draft, reviewedDigest: nil)
+            try verifyEvidence(record)
+            try write(record)
+            return record
         }
-        let record = StoredDraftRecord(stableId: stableId, revision: 1,
-                                       photoId: photo.evidence.id,
-                                       photoSHA256: photo.evidence.originalSHA256,
-                                       draft: draft, reviewedDigest: nil)
-        try verifyEvidence(record)
-        try write(record)
-        return record
     }
 
     /// Compare-and-save: preserve a review only if every field is byte-for-byte
     /// unchanged. Swift String equality alone allows canonical equivalents.
     /// Content edits and marking a revision reviewed are separate operations.
     func save(stableId: String, draft: ReportDraft, expectedRevision: Int64) throws -> StoredDraftRecord {
-        let existing = try readForUpdate(stableId, expectedRevision: expectedRevision)
-        let unchanged = existing.draft.subject.utf8.elementsEqual(draft.subject.utf8)
-            && existing.draft.address.utf8.elementsEqual(draft.address.utf8)
-            && existing.draft.reportText.utf8.elementsEqual(draft.reportText.utf8)
-            && existing.draft.plate.utf8.elementsEqual(draft.plate.utf8)
-        return try writeNextRevision(existing, draft: draft, reviewedDigest: unchanged ? existing.reviewedDigest : nil)
+        try withTransaction {
+            let existing = try readForUpdate(stableId, expectedRevision: expectedRevision)
+            let unchanged = existing.draft.subject.utf8.elementsEqual(draft.subject.utf8)
+                && existing.draft.address.utf8.elementsEqual(draft.address.utf8)
+                && existing.draft.reportText.utf8.elementsEqual(draft.reportText.utf8)
+                && existing.draft.plate.utf8.elementsEqual(draft.plate.utf8)
+            return try writeNextRevision(existing, draft: draft, reviewedDigest: unchanged ? existing.reviewedDigest : nil)
+        }
     }
 
     /// Marks the exact stored revision as reviewed without editing its content.
     /// The caller must obtain the digest from review of that revision.
     func markReviewed(stableId: String, expectedRevision: Int64, digest: String) throws -> StoredDraftRecord {
-        let existing = try readForUpdate(stableId, expectedRevision: expectedRevision)
-        return try writeNextRevision(existing, draft: existing.draft, reviewedDigest: digest)
+        try withTransaction {
+            let existing = try readForUpdate(stableId, expectedRevision: expectedRevision)
+            return try writeNextRevision(existing, draft: existing.draft, reviewedDigest: digest)
+        }
     }
 
     private func readForUpdate(_ stableId: String, expectedRevision: Int64) throws -> StoredDraftRecord {
@@ -265,18 +288,22 @@ final class FileReportDraftLedger: ReportLedgerProviding {
     /// first; a failed original removal then leaves an orphan that
     /// sweepUnreferencedOriginals() collects, never a dangling reference.
     func delete(stableId: String, expectedRevision: Int64) throws {
-        guard let existing = try read(stableId) else { throw Failure.missingRecord }
-        guard existing.revision == expectedRevision else { throw Failure.staleRevision }
-        try verifyEvidence(existing)
-        try FileManager.default.removeItem(at: file(stableId))
-        let original = try evidence.load(id: existing.photoId, expectedSHA256: existing.photoSHA256)
-        try FileManager.default.removeItem(at: original.originalURL)
+        try withTransaction {
+            guard let existing = try read(stableId) else { throw Failure.missingRecord }
+            guard existing.revision == expectedRevision else { throw Failure.staleRevision }
+            try verifyEvidence(existing)
+            try FileManager.default.removeItem(at: file(stableId))
+            let original = try evidence.load(id: existing.photoId, expectedSHA256: existing.photoSHA256)
+            try FileManager.default.removeItem(at: original.originalURL)
+        }
     }
 
     /// Removes imported originals no saved record references. Safe only
     /// because inventory() throws on an incomplete read: an unreadable
     /// ledger can never trigger orphan deletion.
     func sweepUnreferencedOriginals() throws {
-        try evidence.sweepUnreferenced(keepingIDs: Set(try inventory().map { $0.photoId }))
+        try withTransaction {
+            try evidence.sweepUnreferenced(keepingIDs: Set(try readInventory().map { $0.photoId }))
+        }
     }
 }
