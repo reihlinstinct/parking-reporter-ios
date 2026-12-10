@@ -72,6 +72,11 @@ struct BatchSendView: View {
                     }
                 }
             }
+            if controller.sendFailed {
+                Text(language.text("השליחה נכשלה. בדקו ב״הדיווחים שלי״ מה נשלח לפני ניסיון חוזר.", "The send failed. Check My reports for what was sent before trying again."))
+                    .font(.caption).foregroundColor(.orange)
+                    .accessibilityIdentifier("send-failed")
+            }
         }
         .navigationTitle(language.text("שליחת הדיווחים", "Send reports"))
         .task {
