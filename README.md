@@ -99,8 +99,10 @@ workflow has a dedicated `Run summary` job.
   `scripts/ci/run_summary.py` script to report job outcomes, changed files
   and which checks cover them. `.github/ci-coverage-map.json` defines those
   mappings; unmatched files are flagged.
-- The preview job in `ios.yml` writes its own runner and outcome note when
-  it starts on a runner. A job canceled before a runner is assigned has no note.
+- The preview job in `ios.yml` appends its runner and outcome note in a final
+  step, after the build, tests, screen capture and artifact steps. If the note
+  is missing, check the job's step history; the job may have started without
+  reaching that final step.
 - For workflows without a custom summary, use the job results and logs on
   the run page.
 
