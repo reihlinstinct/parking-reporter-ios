@@ -173,6 +173,69 @@ final class ReportDraftLedgerTests: XCTestCase {
         }
     }
 
+    /// A draft field with the wrong type must fail closed: decoding once
+    /// substituted an empty string for a non-string field, which let a
+    /// malformed record pass inventory and a later revision-checked save
+    /// rewrite it with the substituted value. Neither read nor write may
+    /// accept such a record, and the file must stay byte-identical.
+    func testWrongTypedDraftFieldFailsClosedAndCannotBeOverwritten() throws {
+        try isolated { parent, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            let saved = try ledger.saveNew(draft: ReportDraft(address: "keep me"), photo: photo)
+            let file = parent.appendingPathComponent("drafts/\(saved.stableId).json")
+            let malformed = #"{"version":1,"stableId":"\#(saved.stableId)","revision":1,"photoId":"\#(photo.evidence.id.uuidString.lowercased())","photoSHA256":"\#(photo.evidence.originalSHA256)","draft":{"subject":"","address":"keep me","reportText":"","plate":7},"reviewedDigest":null}"#
+            try Data(malformed.utf8).write(to: file)
+            XCTAssertThrowsError(try ledger.inventory()) { error in
+                guard case FileReportDraftLedger.Failure.corruptRecord = error else {
+                    return XCTFail("expected corruptRecord, got \(error)")
+                }
+            }
+            XCTAssertThrowsError(try ledger.save(stableId: saved.stableId, draft: ReportDraft(), expectedRevision: 1)) { error in
+                guard case FileReportDraftLedger.Failure.corruptRecord = error else {
+                    return XCTFail("expected corruptRecord, got \(error)")
+                }
+            }
+            XCTAssertEqual(try String(decoding: Data(contentsOf: file), as: UTF8.self), malformed)
+        }
+    }
+
+    /// A missing draft field is malformed the same way a wrong-typed one is.
+    func testMissingDraftFieldFailsClosedAndCannotBeOverwritten() throws {
+        try isolated { parent, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            let saved = try ledger.saveNew(draft: ReportDraft(address: "keep me"), photo: photo)
+            let file = parent.appendingPathComponent("drafts/\(saved.stableId).json")
+            let malformed = #"{"version":1,"stableId":"\#(saved.stableId)","revision":1,"photoId":"\#(photo.evidence.id.uuidString.lowercased())","photoSHA256":"\#(photo.evidence.originalSHA256)","draft":{"subject":"","address":"keep me","reportText":""},"reviewedDigest":null}"#
+            try Data(malformed.utf8).write(to: file)
+            XCTAssertThrowsError(try ledger.inventory()) { error in
+                guard case FileReportDraftLedger.Failure.corruptRecord = error else {
+                    return XCTFail("expected corruptRecord, got \(error)")
+                }
+            }
+            XCTAssertThrowsError(try ledger.save(stableId: saved.stableId, draft: ReportDraft(), expectedRevision: 1))
+            XCTAssertEqual(try String(decoding: Data(contentsOf: file), as: UTF8.self), malformed)
+        }
+    }
+
+    /// A non-string reviewed digest once decoded as nil, silently dropping the
+    /// ready marker; a later save would then have dropped it on disk too.
+    func testNonStringReviewedDigestFailsClosed() throws {
+        try isolated { parent, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            let saved = try ledger.saveNew(draft: ReportDraft(), photo: photo)
+            let file = parent.appendingPathComponent("drafts/\(saved.stableId).json")
+            let malformed = #"{"version":1,"stableId":"\#(saved.stableId)","revision":1,"photoId":"\#(photo.evidence.id.uuidString.lowercased())","photoSHA256":"\#(photo.evidence.originalSHA256)","draft":{"subject":"","address":"","reportText":"","plate":""},"reviewedDigest":5}"#
+            try Data(malformed.utf8).write(to: file)
+            XCTAssertThrowsError(try ledger.inventory()) { error in
+                guard case FileReportDraftLedger.Failure.corruptRecord = error else {
+                    return XCTFail("expected corruptRecord, got \(error)")
+                }
+            }
+            XCTAssertThrowsError(try ledger.save(stableId: saved.stableId, draft: ReportDraft(), expectedRevision: 1))
+            XCTAssertEqual(try String(decoding: Data(contentsOf: file), as: UTF8.self), malformed)
+        }
+    }
+
     func testInvalidStableIdIsRefusedBeforeAnyWrite() throws {
         try isolated { _, evidence, ledger in
             let photo = try evidence.importBytes(bytes())

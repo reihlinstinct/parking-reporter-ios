@@ -123,16 +123,26 @@ final class FileReportDraftLedger: ReportLedgerProviding {
         let reviewed: String?
         switch parsed.value("reviewedDigest") {
         case .none, .some(.null): reviewed = nil
-        case .some(let value): reviewed = value.stringValue
+        case .some(.string(let value)): reviewed = value
+        case .some: throw Failure.corruptRecord
         }
+        // Fail closed on malformed content: every draft field must be present
+        // with its encoded type. A missing or wrong-typed field substituted
+        // with an empty value could pass inventory and a later
+        // revision-checked save would then rewrite the record with the
+        // substituted value, losing the original field or the ready marker.
+        guard let subject = draft.value("subject")?.stringValue,
+              let address = draft.value("address")?.stringValue,
+              let reportText = draft.value("reportText")?.stringValue,
+              let plate = draft.value("plate")?.stringValue else { throw Failure.corruptRecord }
         return StoredDraftRecord(
             stableId: stableId, revision: revision,
             photoId: photoId, photoSHA256: photoSHA256,
             draft: ReportDraft(
-                subject: draft.value("subject")?.stringValue ?? "",
-                address: draft.value("address")?.stringValue ?? "",
-                reportText: draft.value("reportText")?.stringValue ?? "",
-                plate: draft.value("plate")?.stringValue ?? ""),
+                subject: subject,
+                address: address,
+                reportText: reportText,
+                plate: plate),
             reviewedDigest: reviewed)
     }
 
