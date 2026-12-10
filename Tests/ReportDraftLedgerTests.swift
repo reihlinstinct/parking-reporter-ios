@@ -1,0 +1,220 @@
+import XCTest
+import UIKit
+@testable import ParkingReporter
+
+/// Issue #84: restart/reopen, duplicate import, stale revision, failed
+/// save, missing or substituted original, migration and explicit deletion,
+/// all over isolated synthetic fixtures in temporary directories.
+final class ReportDraftLedgerTests: XCTestCase {
+    private func bytes(_ color: UIColor = .blue) throws -> Data {
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 6), format: format).image {
+            color.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 8, height: 6))
+        }
+        return try XCTUnwrap(image.jpegData(compressionQuality: 1))
+    }
+    private func isolated(_ body: (URL, PhotoEvidenceStore, FileReportDraftLedger) throws -> Void) throws {
+        let parent = FileManager.default.temporaryDirectory.appendingPathComponent("draft-ledger-test-"+UUID().uuidString)
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: parent) }
+        try body(parent,
+                 PhotoEvidenceStore(directory: parent.appendingPathComponent("evidence")),
+                 FileReportDraftLedger(directory: parent.appendingPathComponent("drafts"),
+                                       evidence: PhotoEvidenceStore(directory: parent.appendingPathComponent("evidence"))))
+    }
+
+    func testSaveAndReopenAcrossInstances() throws {
+        try isolated { parent, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            let saved = try ledger.saveNew(draft: ReportDraft(subject: "1144", address: "Herzl 1", reportText: "on the sidewalk", plate: "1234567"), photo: photo)
+            XCTAssertEqual(saved.revision, 1)
+            // A fresh instance over the same directory is the restart/reopen path.
+            let reopened = FileReportDraftLedger(directory: parent.appendingPathComponent("drafts"), evidence: evidence)
+            XCTAssertEqual(try reopened.inventory(), [saved])
+            let records = try reopened.records()
+            XCTAssertEqual(records.count, 1)
+            XCTAssertEqual(records[0].stableId, saved.stableId)
+            XCTAssertNil(records[0].reviewedDigest)
+            let decoded = try XCTUnwrap(decodeLedgerDraft(records[0].draftJson))
+            XCTAssertEqual(decoded.subject, "1144")
+            XCTAssertEqual(decoded.address, "Herzl 1")
+        }
+    }
+
+    func testReviewedDigestMarksReadyToSend() throws {
+        try isolated { _, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            let saved = try ledger.saveNew(draft: ReportDraft(), photo: photo)
+            let reviewed = try ledger.save(stableId: saved.stableId, draft: ReportDraft(subject: "1145"),
+                                           expectedRevision: 1, reviewedDigest: "digest-abc")
+            XCTAssertEqual(reviewed.revision, 2)
+            XCTAssertEqual(try ledger.records().first?.reviewedDigest, "digest-abc")
+        }
+    }
+
+    func testDuplicateOriginalHashIsRefused() throws {
+        try isolated { _, evidence, ledger in
+            let data = try bytes()
+            let first = try evidence.importBytes(data)
+            let second = try evidence.importBytes(data) // same bytes, new id
+            _ = try ledger.saveNew(draft: ReportDraft(), photo: first)
+            XCTAssertThrowsError(try ledger.saveNew(draft: ReportDraft(), photo: second)) { error in
+                guard case FileReportDraftLedger.Failure.duplicateEvidence = error else {
+                    return XCTFail("expected duplicateEvidence, got \(error)")
+                }
+            }
+            XCTAssertEqual(try ledger.inventory().count, 1)
+        }
+    }
+
+    func testStaleRevisionIsRefusedAndNothingIsWritten() throws {
+        try isolated { _, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            let saved = try ledger.saveNew(draft: ReportDraft(address: "before"), photo: photo)
+            XCTAssertThrowsError(try ledger.save(stableId: saved.stableId, draft: ReportDraft(address: "after"),
+                                                 expectedRevision: 99)) { error in
+                guard case FileReportDraftLedger.Failure.staleRevision = error else {
+                    return XCTFail("expected staleRevision, got \(error)")
+                }
+            }
+            XCTAssertEqual(try ledger.inventory().first?.draft.address, "before")
+            XCTAssertEqual(try ledger.inventory().first?.revision, 1)
+            let next = try ledger.save(stableId: saved.stableId, draft: ReportDraft(address: "after"),
+                                       expectedRevision: 1)
+            XCTAssertEqual(next.revision, 2)
+            XCTAssertThrowsError(try ledger.save(stableId: saved.stableId, draft: ReportDraft(),
+                                                 expectedRevision: 1))
+        }
+    }
+
+    func testSaveNewNeverOverwritesAnExistingId() throws {
+        try isolated { _, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            let other = try evidence.importBytes(bytes(.red))
+            let saved = try ledger.saveNew(draft: ReportDraft(address: "original"), photo: photo)
+            XCTAssertThrowsError(try ledger.saveNew(draft: ReportDraft(address: "takeover"), photo: other,
+                                                    stableId: saved.stableId)) { error in
+                guard case FileReportDraftLedger.Failure.staleRevision = error else {
+                    return XCTFail("expected staleRevision, got \(error)")
+                }
+            }
+            XCTAssertEqual(try ledger.inventory().first?.draft.address, "original")
+        }
+    }
+
+    func testFailedSaveLeavesNoPartialState() throws {
+        try isolated { parent, evidence, _ in
+            let photo = try evidence.importBytes(bytes())
+            // A drafts root that is a plain file, not a directory, fails every write.
+            let blocked = parent.appendingPathComponent("blocked")
+            try Data("not a directory".utf8).write(to: blocked)
+            let ledger = FileReportDraftLedger(directory: blocked, evidence: evidence)
+            XCTAssertThrowsError(try ledger.saveNew(draft: ReportDraft(), photo: photo)) { error in
+                guard case FileReportDraftLedger.Failure.unsafeDirectory = error else {
+                    return XCTFail("expected unsafeDirectory, got \(error)")
+                }
+            }
+            // The imported original survives untouched; nothing was written anywhere.
+            XCTAssertEqual(try evidence.load(id: photo.evidence.id, expectedSHA256: photo.evidence.originalSHA256), photo)
+        }
+    }
+
+    func testMissingOriginalIsAnErrorNeverASilentDrop() throws {
+        try isolated { _, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            _ = try ledger.saveNew(draft: ReportDraft(), photo: photo)
+            try FileManager.default.removeItem(at: photo.originalURL)
+            XCTAssertThrowsError(try ledger.inventory())
+            XCTAssertThrowsError(try ledger.records())
+        }
+    }
+
+    func testSubstitutedOriginalIsAnError() throws {
+        try isolated { _, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            _ = try ledger.saveNew(draft: ReportDraft(), photo: photo)
+            try FileManager.default.removeItem(at: photo.originalURL)
+            try bytes(.red).write(to: photo.originalURL)
+            XCTAssertThrowsError(try ledger.inventory()) { error in
+                guard case PhotoEvidenceStore.Failure.evidenceMismatch = error else {
+                    return XCTFail("expected evidenceMismatch, got \(error)")
+                }
+            }
+        }
+    }
+
+    func testUnsupportedEncodingVersionIsAnErrorAndTheFileIsUntouched() throws {
+        try isolated { parent, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            _ = try ledger.saveNew(draft: ReportDraft(), photo: photo)
+            let root = parent.appendingPathComponent("drafts")
+            let future = root.appendingPathComponent("future-record.json")
+            let body = #"{"version":2,"stableId":"future-record","revision":1,"photoId":"\#(photo.evidence.id.uuidString.lowercased())","photoSHA256":"\#(photo.evidence.originalSHA256)","draft":{"subject":"","address":"","reportText":"","plate":""},"reviewedDigest":null}"#
+            try Data(body.utf8).write(to: future)
+            XCTAssertThrowsError(try ledger.inventory()) { error in
+                guard case FileReportDraftLedger.Failure.unsupportedVersion = error else {
+                    return XCTFail("expected unsupportedVersion, got \(error)")
+                }
+            }
+            XCTAssertEqual(try String(decoding: Data(contentsOf: future), as: UTF8.self), body)
+        }
+    }
+
+    func testCorruptRecordIsAnError() throws {
+        try isolated { parent, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            _ = try ledger.saveNew(draft: ReportDraft(), photo: photo)
+            try Data("this is not json".utf8).write(to: parent.appendingPathComponent("drafts/broken.json"))
+            XCTAssertThrowsError(try ledger.inventory()) { error in
+                guard case FileReportDraftLedger.Failure.corruptRecord = error else {
+                    return XCTFail("expected corruptRecord, got \(error)")
+                }
+            }
+        }
+    }
+
+    func testInvalidStableIdIsRefusedBeforeAnyWrite() throws {
+        try isolated { _, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            XCTAssertThrowsError(try ledger.saveNew(draft: ReportDraft(), photo: photo, stableId: "../escape")) { error in
+                guard case FileReportDraftLedger.Failure.invalidStableId = error else {
+                    return XCTFail("expected invalidStableId, got \(error)")
+                }
+            }
+            XCTAssertEqual(try ledger.inventory().count, 0)
+        }
+    }
+
+    func testExplicitDeletionRemovesRecordAndOriginal() throws {
+        try isolated { _, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            let saved = try ledger.saveNew(draft: ReportDraft(), photo: photo)
+            XCTAssertThrowsError(try ledger.delete(stableId: saved.stableId, expectedRevision: 99)) { error in
+                guard case FileReportDraftLedger.Failure.staleRevision = error else {
+                    return XCTFail("expected staleRevision, got \(error)")
+                }
+            }
+            XCTAssertEqual(try ledger.inventory().count, 1)
+            try ledger.delete(stableId: saved.stableId, expectedRevision: 1)
+            XCTAssertEqual(try ledger.inventory().count, 0)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: photo.originalURL.path))
+            XCTAssertThrowsError(try ledger.delete(stableId: saved.stableId, expectedRevision: 1)) { error in
+                guard case FileReportDraftLedger.Failure.missingRecord = error else {
+                    return XCTFail("expected missingRecord, got \(error)")
+                }
+            }
+        }
+    }
+
+    func testSweepRemovesOnlyOrphanOriginals() throws {
+        try isolated { _, evidence, ledger in
+            let referenced = try evidence.importBytes(bytes())
+            let orphan = try evidence.importBytes(bytes(.red))
+            _ = try ledger.saveNew(draft: ReportDraft(), photo: referenced)
+            try ledger.sweepUnreferencedOriginals()
+            XCTAssertTrue(FileManager.default.fileExists(atPath: referenced.originalURL.path))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: orphan.originalURL.path))
+            XCTAssertEqual(try ledger.inventory().count, 1)
+        }
+    }
+}
