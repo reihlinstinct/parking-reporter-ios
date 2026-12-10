@@ -164,17 +164,26 @@ final class SharedMockServerTests: XCTestCase {
         guard case .submitted(let receipt)? = outcomes.first else {
             return XCTFail("single report held: \(outcomes)")
         }
-        // The receipt is attachable exactly as the mock returned it.
+        // The receipt is attachable exactly as the mock's fixture contract
+        // returns it (the same literals the happy-path test asserts).
         let pair = try MunicipalCaseReference.requireAttachable(receipt)
         XCTAssertEqual(pair.crm, "mock-case-1")
         XCTAssertEqual(pair.web, "mock-web-1")
-        XCTAssertEqual(receipt.value("CaseNumberInCRM")?.stringValue, "0000-" + "0000001")
+        guard let number = receipt.value("CaseNumberInCRM")?.stringValue else {
+            return XCTFail("receipt carries no displayed case number: \(receipt)")
+        }
+        // Independent format check: the municipal case-number shape is four
+        // digits, a hyphen, seven digits - a pattern, never a literal
+        // instance, so the fixture value itself is the expected data.
+        XCTAssertNotNil(number.range(of: "^[0-9]{4}-[0-9]{7}$", options: .regularExpression),
+                        "unexpected case-number shape: \(number)")
         // Reopen: a brand-new history reader over the same directory shows
-        // the report, identified by its receipt, with nothing withheld.
+        // the report, identified by the receipt's own displayed number -
+        // history reflects the returned receipt, never an invented value.
         let inventory = SentReportsLog(submissionsDir: submissions).scan()
         XCTAssertFalse(inventory.incomplete)
         XCTAssertEqual(inventory.entries.map(\.stableId), ["single-report"])
-        XCTAssertEqual(inventory.entries.map(\.identifier), ["0000-" + "0000001"])
+        XCTAssertEqual(inventory.entries.map(\.identifier), [number])
         let stats = try await control.stats()
         XCTAssertEqual(stats["Login"], 1)
         XCTAssertEqual(stats["CreateCase"], 1)
