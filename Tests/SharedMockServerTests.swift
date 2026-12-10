@@ -146,6 +146,50 @@ final class SharedMockServerTests: XCTestCase {
         XCTAssertEqual(stats["AddFileToCase"], 1)
     }
 
+    /// Single-report acceptance, the simulator CI E2E milestone: one vehicle
+    /// through the production wiring (BatchSubmitter.live over a real file
+    /// store) against the loopback mock, then the history read path. A fresh
+    /// SentReportsLog over the same submissions directory must surface the
+    /// report identified by its receipt, proving the receipt persists across
+    /// a reopen. Synthetic values only; the mock never talks to the real city.
+    func testSingleReportThroughReceiptAndHistory() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let submissions = dir.appendingPathComponent("submissions", isDirectory: true)
+        let submitter = BatchSubmitter.live(client: client) { name in
+            try! FileSubmissionStateStore.forReport(submissionsDir: submissions, stableId: name)
+        }
+        let vehicle = BatchVehicle(journalName: "single-report", contact: contact, report: report, jpeg: jpeg)
+        let outcomes = await submitter.run(vehicles: [vehicle])
+        guard case .submitted(let receipt)? = outcomes.first else {
+            return XCTFail("single report held: \(outcomes)")
+        }
+        // The receipt is attachable exactly as the mock's fixture contract
+        // returns it (the same literals the happy-path test asserts).
+        let pair = try MunicipalCaseReference.requireAttachable(receipt)
+        XCTAssertEqual(pair.crm, "mock-case-1")
+        XCTAssertEqual(pair.web, "mock-web-1")
+        guard let number = receipt.value("CaseNumberInCRM")?.stringValue else {
+            return XCTFail("receipt carries no displayed case number: \(receipt)")
+        }
+        // Independent format check: the municipal case-number shape is four
+        // digits, a hyphen, seven digits - a pattern, never a literal
+        // instance, so the fixture value itself is the expected data.
+        XCTAssertNotNil(number.range(of: "^[0-9]{4}-[0-9]{7}$", options: .regularExpression),
+                        "unexpected case-number shape: \(number)")
+        // Reopen: a brand-new history reader over the same directory shows
+        // the report, identified by the receipt's own displayed number -
+        // history reflects the returned receipt, never an invented value.
+        let inventory = SentReportsLog(submissionsDir: submissions).scan()
+        XCTAssertFalse(inventory.incomplete)
+        XCTAssertEqual(inventory.entries.map(\.stableId), ["single-report"])
+        XCTAssertEqual(inventory.entries.map(\.identifier), [number])
+        let stats = try await control.stats()
+        XCTAssertEqual(stats["Login"], 1)
+        XCTAssertEqual(stats["CreateCase"], 1)
+        XCTAssertEqual(stats["AddFileToCase"], 1)
+    }
+
     func testSubjectCatalogOverRealHTTP() async throws {
         let token = try await client.login()
         let subjects = try await client.subjectCategories(token: token)
