@@ -92,7 +92,17 @@ not general README or app correctness.
 
 ## CI
 
-Every workflow ends with a `Run summary` job that writes a summary to the top of the run page: which jobs ran, their result and duration, what was skipped and why, the commits and files the run changed, and which checks cover those changes (`.github/ci-coverage-map.json` declares the coverage; files matching no mapping are flagged). The script is `scripts/ci/run_summary.py`.
+Open a workflow run to see its jobs, check results and logs. Not every
+workflow has a dedicated `Run summary` job.
+
+- `signing-safety.yml` and `manual-gpg-signing.yml` use the shared
+  `scripts/ci/run_summary.py` script to report job outcomes, changed files
+  and which checks cover them. `.github/ci-coverage-map.json` defines those
+  mappings; unmatched files are flagged.
+- The preview job in `ios.yml` writes its own runner and outcome note when
+  it starts on a runner. A job canceled before a runner is assigned has no note.
+- For workflows without a custom summary, use the job results and logs on
+  the run page.
 
 ## Contributing
 
