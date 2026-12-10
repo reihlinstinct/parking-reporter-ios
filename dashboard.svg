@@ -3,23 +3,23 @@
 <rect width="900" height="650" rx="12" fill="#ffffff"/>
 <g font-family="Arial, sans-serif">
 <text x="28" y="38" font-size="24" fill="#251f21" font-weight="600">Repository dashboard / IOS</text>
-<text x="28" y="64" font-size="14" fill="#585254" font-weight="400">Main 2d2cdc3095 | Snapshot 2026-12-09 17:55:23Z</text>
+<text x="28" y="64" font-size="14" fill="#585254" font-weight="400">Main 54102c0b4d | Snapshot 2026-12-10 12:44:05Z</text>
 <path d="M28 82H872" stroke="#eae9ea"/>
 <text x="28" y="112" font-size="18" fill="#251f21" font-weight="600">Source size</text>
 <text x="28" y="145" font-size="22" fill="#251f21" font-weight="600">8,626 production code lines</text>
-<text x="28" y="170" font-size="14" fill="#585254" font-weight="400">7,611 test lines</text>
+<text x="28" y="170" font-size="14" fill="#585254" font-weight="400">7,640 test lines</text>
 <text x="28" y="194" font-size="13" fill="#585254" font-weight="400">cloc 2.08: excludes blank lines and comment-only lines.</text>
 <text x="28" y="214" font-size="13" fill="#585254" font-weight="400">Sources Swift only; excludes data, tools and extensions.</text>
 <text x="28" y="250" font-size="18" fill="#251f21" font-weight="600">Source trend</text>
 <path d="M70 275V375H825" stroke="#eae9ea" fill="none"/>
-<polyline fill="none" stroke="#251f21" stroke-width="3" points="70.0,343.7 117.2,338.8 164.4,338.8 211.6,338.8 258.8,338.8 305.9,338.8 353.1,338.8 400.3,338.8 447.5,338.6 494.7,338.6 541.9,333.8 589.1,333.7 636.2,333.6 683.4,333.5 730.6,322.5 777.8,322.2 825.0,321.9"/>
-<circle cx="825.0" cy="321.9" r="4" fill="#251f21"/>
-<polyline fill="none" stroke="#73a89a" stroke-width="3" points="70.0,347.5 117.2,343.5 164.4,342.2 211.6,342.2 258.8,342.2 305.9,342.2 353.1,342.2 400.3,342.2 447.5,341.9 494.7,341.9 541.9,338.2 589.1,337.6 636.2,337.0 683.4,336.5 730.6,329.4 777.8,328.7 825.0,328.1"/>
-<circle cx="825.0" cy="328.1" r="4" fill="#73a89a"/>
-<text x="28" y="283" font-size="11" fill="#585254" font-weight="400">16,237</text>
+<polyline fill="none" stroke="#251f21" stroke-width="3" points="70.0,343.8 114.4,338.9 158.8,338.9 203.2,338.9 247.6,338.9 292.1,338.9 336.5,338.9 380.9,338.9 425.3,338.7 469.7,338.7 514.1,333.9 558.5,333.8 602.9,333.7 647.4,333.6 691.8,322.6 736.2,322.3 780.6,322.0 825.0,322.0"/>
+<circle cx="825.0" cy="322.0" r="4" fill="#251f21"/>
+<polyline fill="none" stroke="#73a89a" stroke-width="3" points="70.0,347.6 114.4,343.6 158.8,342.3 203.2,342.3 247.6,342.3 292.1,342.3 336.5,342.3 380.9,342.3 425.3,341.9 469.7,341.9 514.1,338.3 558.5,337.7 602.9,337.1 647.4,336.5 691.8,329.4 736.2,328.8 780.6,328.2 825.0,328.0"/>
+<circle cx="825.0" cy="328.0" r="4" fill="#73a89a"/>
+<text x="28" y="283" font-size="11" fill="#585254" font-weight="400">16,266</text>
 <text x="49" y="379" font-size="11" fill="#585254" font-weight="400">0</text>
 <text x="70" y="398" font-size="12" fill="#585254" font-weight="400">2026-11-23</text>
-<text x="730" y="398" font-size="12" fill="#585254" font-weight="400">2026-12-09</text>
+<text x="730" y="398" font-size="12" fill="#585254" font-weight="400">2026-12-10</text>
 <text x="70" y="422" font-size="13" fill="#251f21" font-weight="400">Production</text>
 <text x="190" y="422" font-size="13" fill="#588577" font-weight="400">Tests</text>
 <text x="260" y="422" font-size="13" fill="#585254" font-weight="400">Daily snapshots; history begins at first collection.</text>
@@ -29,10 +29,10 @@
 <text x="28" y="536" font-size="13" fill="#585254" font-weight="400">No verified line-coverage report available.</text>
 <text x="28" y="558" font-size="13" fill="#585254" font-weight="400">Not 0%. Test counts do not measure coverage.</text>
 <text x="560" y="472" font-size="18" fill="#251f21" font-weight="600">Issues / excludes pull requests</text>
-<text x="560" y="510" font-size="24" fill="#251f21" font-weight="600">72 open</text>
+<text x="560" y="510" font-size="24" fill="#251f21" font-weight="600">73 open</text>
 <text x="720" y="510" font-size="24" fill="#251f21" font-weight="600">45 closed</text>
 <rect x="560" y="526" width="300" height="12" rx="4" fill="#eae9ea"/>
-<rect x="560" y="526" width="115.4" height="12" rx="4" fill="#73a89a"/>
+<rect x="560" y="526" width="114.4" height="12" rx="4" fill="#73a89a"/>
 <text x="560" y="564" font-size="13" fill="#585254" font-weight="400">Current state, not a release-readiness score.</text>
 <text x="28" y="638" font-size="12" fill="#585254" font-weight="400">Automatic snapshots from main and existing reports. No app tests or live reports are started.</text>
 </g></svg>
