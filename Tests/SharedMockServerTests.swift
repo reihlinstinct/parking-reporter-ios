@@ -68,7 +68,8 @@ final class SharedMockServerTests: XCTestCase {
         /// Per-endpoint request counts, to assert "no retry".
         func stats() async throws -> [String: Int] {
             let object = try await call("GET", "/__mock/stats")
-            return (object["requests"] as? [String: Int]) ?? [:]
+            return try XCTUnwrap(object["requests"] as? [String: Int],
+                                 "Mock stats did not contain request counters")
         }
     }
 
@@ -213,8 +214,10 @@ final class SharedMockServerTests: XCTestCase {
         let vehicle = BatchVehicle(journalName: stableID, contact: contact, report: report, jpeg: jpeg)
         try coordinator.prepare([vehicle])
         let beforeConfirm = try await control.stats()
-        XCTAssertEqual(beforeConfirm["CreateCase", default: 0], 0)
-        XCTAssertEqual(beforeConfirm["Login", default: 0], 0)
+        // The control endpoint is not counted; every recorded municipal
+        // endpoint must be idle, including endpoints added to the mock later.
+        XCTAssertTrue(beforeConfirm.values.allSatisfy { $0 == 0 },
+                      "Preparing must not make any municipal request")
         let outcomes = try await coordinator.confirm()
         guard case .submitted(let receipt)? = outcomes.first else {
             return XCTFail("Queued receipt did not complete same-case attachment")
