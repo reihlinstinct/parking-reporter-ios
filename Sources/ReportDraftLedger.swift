@@ -190,6 +190,15 @@ final class FileReportDraftLedger: ReportLedgerProviding {
         }
     }
 
+    /// One record by stable id, evidence-verified: the reopen path reads
+    /// through this. nil only when no such record exists; any corruption or
+    /// mismatch throws.
+    func record(stableId: String) throws -> StoredDraftRecord? {
+        guard let record = try read(stableId) else { return nil }
+        try verifyEvidence(record)
+        return record
+    }
+
     // MARK: - Writes (compare-and-save)
 
     /// Saves a new draft. The photo must come from PhotoEvidenceStore: its

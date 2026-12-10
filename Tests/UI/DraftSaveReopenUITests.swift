@@ -1,0 +1,70 @@
+import XCTest
+
+/// Issue #84 wiring: save a draft from the review screen, see it in My
+/// reports, reopen it with its content, and re-save. Both stores run in the
+/// scratch directory of `--preview-draft-store`, never the real ones; the
+/// shared photo is the synthetic --preview-entry-share fixture. Nothing
+/// municipal is contacted.
+final class DraftSaveReopenUITests: XCTestCase {
+    private func launch(_ arguments: [String]) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = arguments
+        app.launch()
+        return app
+    }
+
+    private func importSharedPhotoIntoReview(_ app: XCUIApplication) {
+        XCTAssertTrue(app.alerts["Shared photo waiting"].waitForExistence(timeout: 20))
+        app.alerts.buttons["Import and start a new report"].tap()
+        XCTAssertTrue(app.navigationBars["Review report"].waitForExistence(timeout: 30))
+    }
+
+    func testSaveReopenAndResaveDraft() {
+        let app = launch(["--preview-en", "--preview-entry-share", "--preview-draft-store"])
+        importSharedPhotoIntoReview(app)
+
+        let editor = app.textViews["report-text-editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        // The editor starts empty here, which is what focusForTyping is scoped to (#155).
+        guard focusForTyping(editor, in: app) else { return }
+        editor.typeText("Saved draft words.")
+        waitForTypedValue("Saved draft words.", in: editor)
+
+        let save = app.buttons["save-draft"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        save.tap()
+        XCTAssertTrue(app.staticTexts["Draft saved on this device"].waitForExistence(timeout: 10))
+
+        app.tabBars.firstMatch.buttons["My reports"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Open draft'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+
+        // The reopen lands on the report tab with the saved content restored.
+        XCTAssertTrue(app.navigationBars["Review report"].waitForExistence(timeout: 10))
+        let reopened = app.textViews["report-text-editor"]
+        XCTAssertTrue(reopened.waitForExistence(timeout: 10))
+        waitForTypedValue("Saved draft words.", in: reopened)
+
+        // A re-save from the reopened screen takes the compare-and-save path.
+        let saveAgain = app.buttons["save-draft"]
+        XCTAssertTrue(saveAgain.waitForExistence(timeout: 10))
+        saveAgain.tap()
+        XCTAssertTrue(app.staticTexts["Draft saved on this device"].waitForExistence(timeout: 10))
+    }
+
+    func testSavedDraftSurvivesRelaunch() {
+        var app = launch(["--preview-en", "--preview-entry-share", "--preview-draft-store"])
+        importSharedPhotoIntoReview(app)
+        let save = app.buttons["save-draft"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        save.tap()
+        XCTAssertTrue(app.staticTexts["Draft saved on this device"].waitForExistence(timeout: 10))
+        app.terminate()
+
+        app = launch(["--preview-en", "--preview-draft-store"])
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
+        app.tabBars.firstMatch.buttons["My reports"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Open draft'")).firstMatch.waitForExistence(timeout: 10))
+    }
+}
