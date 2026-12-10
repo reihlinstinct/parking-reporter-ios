@@ -20,7 +20,8 @@ final class DraftSaveReopenUITests: XCTestCase {
     }
 
     func testSaveReopenAndResaveDraft() {
-        let app = launch(["--preview-en", "--preview-entry-share", "--preview-draft-store"])
+        let store = "--preview-draft-store=\(UUID().uuidString)"
+        let app = launch(["--preview-en", "--preview-entry-share", store])
         importSharedPhotoIntoReview(app)
 
         let editor = app.textViews["report-text-editor"]
@@ -33,7 +34,13 @@ final class DraftSaveReopenUITests: XCTestCase {
         let save = app.buttons["save-draft"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         save.tap()
-        XCTAssertTrue(app.staticTexts["Draft saved on this device"].waitForExistence(timeout: 10))
+        guard app.staticTexts["Draft saved on this device"].waitForExistence(timeout: 10) else {
+            return XCTFail("Save did not succeed before switching tabs")
+        }
+        let keyboardGone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.keyboards.firstMatch)
+        guard XCTWaiter.wait(for: [keyboardGone], timeout: 5) == .completed else {
+            return XCTFail("Report text keyboard still blocks the tab bar after saving")
+        }
 
         app.tabBars.firstMatch.buttons["My reports"].tap()
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Open draft'")).firstMatch
@@ -54,7 +61,8 @@ final class DraftSaveReopenUITests: XCTestCase {
     }
 
     func testSavedDraftSurvivesRelaunch() {
-        var app = launch(["--preview-en", "--preview-entry-share", "--preview-draft-store"])
+        let store = "--preview-draft-store=\(UUID().uuidString)"
+        var app = launch(["--preview-en", "--preview-entry-share", store])
         importSharedPhotoIntoReview(app)
         let save = app.buttons["save-draft"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
@@ -62,7 +70,7 @@ final class DraftSaveReopenUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Draft saved on this device"].waitForExistence(timeout: 10))
         app.terminate()
 
-        app = launch(["--preview-en", "--preview-draft-store"])
+        app = launch(["--preview-en", store])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
         app.tabBars.firstMatch.buttons["My reports"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Open draft'")).firstMatch.waitForExistence(timeout: 10))

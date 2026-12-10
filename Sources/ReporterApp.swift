@@ -28,6 +28,7 @@ struct ContentView: View {
     @State private var recognition: PlateRecognition
     @State private var plate: String
     @State private var status = ""
+    @FocusState private var reportTextFocused: Bool
     @State private var picker: PhotoPickerSession?
     @State private var pickerGeneration = UUID()
     @State private var permissionGeneration = UUID()
@@ -350,6 +351,7 @@ struct ContentView: View {
                             .frame(minHeight: 96)
                             .padding(4)
                             .background(Color(.secondarySystemGroupedBackground)).cornerRadius(10)
+                            .focused($reportTextFocused)
                             .accessibilityIdentifier("report-text-editor")
                         if templateNeedsReview {
                             Text(language.text("הקטגוריה השתנתה אצל העירייה; הנוסח לא הוחלף.", "The category changed at the municipality; the text was not replaced."))
@@ -368,7 +370,10 @@ struct ContentView: View {
                         Label(language.text("דיווח נוסף", "Add another report"), systemImage: "plus.circle")
                     }.frame(minHeight: 44).accessibilityIdentifier("add-another-report")
                     if storedOriginal != nil {
-                        Button { saveDraft() } label: {
+                        Button {
+                            reportTextFocused = false
+                            saveDraft()
+                        } label: {
                             Label(language.text("שמירת טיוטה", "Save draft"), systemImage: "square.and.arrow.down")
                         }.frame(minHeight: 44).accessibilityIdentifier("save-draft")
                     }

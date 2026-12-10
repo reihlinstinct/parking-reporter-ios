@@ -39,11 +39,19 @@ struct RootTabView: View {
         let provider: DeviceAuthenticating = arguments.contains("--preview-no-passcode")
             ? PreviewNoPasscodeAuthentication() : authentication
         _authGate = StateObject(wrappedValue: AuthenticationGate(provider: provider))
-        let scratchDrafts = arguments.contains("--preview-draft-store")
-            ? FileManager.default.temporaryDirectory.appendingPathComponent("preview-draft-store", isDirectory: true) : nil
+        // Each test owns an isolated directory; relaunch uses the same UUID.
+        let prefix = "--preview-draft-store="
+        let testStoreID = arguments.first { $0.hasPrefix(prefix) }
+            .flatMap { UUID(uuidString: String($0.dropFirst(prefix.count))) }
+        let scratchDrafts = testStoreID.map {
+            FileManager.default.temporaryDirectory
+                .appendingPathComponent("preview-draft-stores", isDirectory: true)
+                .appendingPathComponent($0.uuidString, isDirectory: true)
+        }
+        let evidence = PhotoEvidenceStore(directory: scratchDrafts.map { $0.appendingPathComponent("evidence", isDirectory: true) })
+        photoStore = evidence
         draftLedger = FileReportDraftLedger(directory: scratchDrafts.map { $0.appendingPathComponent("drafts", isDirectory: true) },
-                                            evidence: PhotoEvidenceStore(directory: scratchDrafts.map { $0.appendingPathComponent("evidence", isDirectory: true) }))
-        photoStore = PhotoEvidenceStore(directory: scratchDrafts.map { $0.appendingPathComponent("evidence", isDirectory: true) })
+                                            evidence: evidence)
         seedSyntheticBatchHistoryIfRequested()
     }
     var body: some View {
