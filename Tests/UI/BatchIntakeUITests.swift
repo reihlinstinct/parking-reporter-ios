@@ -14,10 +14,15 @@ final class BatchIntakeUITests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["batch-vehicle-2"].exists, "three drafts, one per photo")
         XCTAssertFalse(app.buttons["batch-merge"].isEnabled, "merge needs two selected")
-        first.tap()
-        app.buttons["batch-vehicle-1"].tap()
-        XCTAssertTrue(app.buttons["batch-merge"].isEnabled)
-        app.buttons["batch-merge"].tap()
+        let second = app.buttons["batch-vehicle-1"]
+        guard selectOnce(first, named: "Vehicle 1"), selectOnce(second, named: "Vehicle 2") else { return }
+        XCTAssertTrue(first.isSelected, "Selecting Vehicle 2 must not deselect Vehicle 1")
+        let merge = app.buttons["batch-merge"]
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: merge)
+        guard XCTWaiter.wait(for: [enabled], timeout: 5) == .completed else {
+            return XCTFail("Both vehicle rows show selected, but Merge did not become enabled")
+        }
+        merge.tap()
         XCTAssertTrue(app.buttons["batch-vehicle-1"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["batch-vehicle-2"].exists, "two drafts remain after the merge")
         app.buttons["batch-review"].tap()
@@ -25,4 +30,24 @@ final class BatchIntakeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Needs details"].exists)
         XCTAssertTrue(app.buttons["Next"].isEnabled)
     }
+
+    /// One tap only: a blind repeat could toggle a valid selection off.
+    private func selectOnce(_ row: XCUIElement, named name: String) -> Bool {
+        guard row.exists && row.isHittable && !row.isSelected else {
+            XCTFail("\(name) must start as a hittable, unselected row")
+            return false
+        }
+        row.tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: row)
+        guard XCTWaiter.wait(for: [selected], timeout: 5) == .completed else {
+            let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            screenshot.name = "First batch selection failure: \(name)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            XCTFail("\(name) did not report selected after one tap")
+            return false
+        }
+        return true
+    }
+
 }
