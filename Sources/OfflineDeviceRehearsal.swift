@@ -3,6 +3,8 @@ import SwiftUI
 import AVFoundation
 import UIKit
 
+private enum OfflineRehearsalFailure: Error { case invalidReceipt, invalidAttachment }
+
 /// In-process fixture. No HTTP client, endpoint, profile, Keychain or live root is constructed.
 final class OfflineRehearsalClient: MunicipalClient {
     private(set) var caseCalls = 0
@@ -22,7 +24,7 @@ final class OfflineRehearsalClient: MunicipalClient {
     }
     func attachPhoto(token: String, caseIdInCRM: String, webCaseIdInCRM: String,
                      fileName: String, jpeg: [UInt8]) async throws {
-        guard webCaseIdInCRM == Self.reference, !jpeg.isEmpty else { throw CocoaError(.fileCorruptFile) }
+        guard webCaseIdInCRM == Self.reference, !jpeg.isEmpty else { throw OfflineRehearsalFailure.invalidAttachment }
         totalCalls += 1; attachmentCalls += 1
     }
 }
@@ -42,12 +44,12 @@ final class OfflineRehearsalClient: MunicipalClient {
         guard let state = try journal().read() else { return nil }
         guard state.value("status")?.stringValue == "complete",
               state.value("case")?.value("WebCaseIdInCRM")?.stringValue == OfflineRehearsalClient.reference else {
-            throw CocoaError(.fileCorruptFile)
+            throw OfflineRehearsalFailure.invalidReceipt
         }
         let inventory = SentReportsLog(submissionsDir: journalDir).scan()
         guard !inventory.incomplete, inventory.entries.count == 1,
               inventory.entries.first?.identifier == OfflineRehearsalClient.reference else {
-            throw CocoaError(.fileCorruptFile)
+            throw OfflineRehearsalFailure.invalidReceipt
         }
         return inventory.entries.first?.identifier
     }
