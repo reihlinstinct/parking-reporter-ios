@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 
 /// A hint tap is an explicit user choice through the same typed draft transition as the picker:
@@ -9,15 +10,8 @@ final class CategorySuggestionUITests: XCTestCase {
         app.launch()
         return app
     }
-    /// Taps a suggestion hint and verifies the tap took effect: the hint leaves the list.
-    /// The review screen's Send button sits in a bottom safeAreaInset that overlaps the
-    /// ScrollView's tail. At the initial scroll position a hint's frame can lie under the inset;
-    /// on iOS 18 it still reports hittable, but the tap lands on the disabled inset and no-ops
-    /// (macos-15 runners, three cycles), while iOS 26 hit-tests the inset correctly and the first
-    /// tap lands (macos-26 runners). Frame math cannot tell the two apart: pre-scrolling by frame
-    /// overshot on iOS 26 and pushed the hint off screen. So the check is the effect, not the
-    /// geometry: one bounded swipe + re-tap if the hint is still listed, the same bounded-retry
-    /// pattern as focusForTyping.
+    /// The user-edited case begins at the text editor with the keyboard up.
+    /// Verify the real tap took effect and allow one bounded scroll/re-tap.
     private func tapHint(_ code: String, in app: XCUIApplication,
                          file: StaticString = #filePath, line: UInt = #line) {
         let hint = app.buttons["suggestion-\(code)"]
@@ -44,13 +38,58 @@ final class CategorySuggestionUITests: XCTestCase {
         // The chosen hint leaves the list, and the template never clobbers user-edited text.
         XCTAssertEqual(editor.value as? String, "My own words.")
     }
+    /// `exists` and even `isHittable` can be true under the bottom Send inset. Use
+    /// short drags starting inside the review scroll view, not an app-wide swipe
+    /// that can start on the inset. Do not synthesize a tap until the row clears it.
+    private func revealPlateHint(_ hint: XCUIElement, in app: XCUIApplication) -> Bool {
+        let scroll = app.scrollViews.firstMatch
+        let send = app.buttons["Send"]
+        guard scroll.waitForExistence(timeout: 10), send.exists else { return false }
+        for attempt in 0...8 {
+            let viewport = scroll.frame
+            let top = viewport.minY + 16
+            let bottom = min(viewport.maxY, send.frame.minY) - 16
+            guard viewport.width > 0, bottom - top > 112 else { return false }
+            let row = hint.frame
+            if hint.exists && hint.isHittable && row.height > 0 && row.minY >= top && row.maxY <= bottom {
+                return true
+            }
+            guard attempt < 8 else { break }
+            let delta: CGFloat = row.height > 0 && row.minY < top ? 80 : -80
+            let center = scroll.coordinate(withNormalizedOffset: .zero).withOffset(
+                CGVector(dx: viewport.width / 2, dy: (top + bottom) / 2 - viewport.minY))
+            center.withOffset(CGVector(dx: 0, dy: -delta / 2)).press(forDuration: 0.1,
+                thenDragTo: center.withOffset(CGVector(dx: 0, dy: delta / 2)))
+        }
+        return false
+    }
+
     func testPlateRequiredHintMatchesPickerTransition() {
         // --preview-en alone seeds sidewalk parking (1145), and visible() never hints the code
         // already chosen; the crosswalk seed leaves the plate-required hint visible.
         let app = launch(["--preview-en", "--preview-crosswalk"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
         // 1145 (sidewalk parking) requires a plate; the preview recognizes one.
-        tapHint("1145", in: app)
+        let oldCategory = app.staticTexts["Faded crosswalk"]
+        XCTAssertTrue(oldCategory.waitForExistence(timeout: 5))
+        let hint = app.buttons["suggestion-1145"]
+        guard revealPlateHint(hint, in: app) else {
+            let evidence = XCTAttachment(screenshot: app.screenshot())
+            evidence.name = "synthetic-sidewalk-hint-not-clear-of-send-inset"
+            evidence.lifetime = .keepAlways
+            add(evidence)
+            XCTFail("Sidewalk hint did not come into view above Send")
+            return
+        }
+        let subject = hint.label
+        hint.tap()
+        let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: hint)
+        guard XCTWaiter.wait(for: [removed], timeout: 5) == .completed else {
+            XCTFail("Sidewalk hint still listed after tapping it above Send")
+            return
+        }
+        XCTAssertFalse(oldCategory.exists, "The review still shows the old category")
+        XCTAssertTrue(app.staticTexts[subject].exists, "The review did not select the sidewalk category")
         let editor = app.textViews["report-text-editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         // The template applies on the render pass after the tap; wait for it instead of reading once.

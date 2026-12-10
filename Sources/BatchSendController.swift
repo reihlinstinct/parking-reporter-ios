@@ -28,6 +28,10 @@ final class BatchSendController: ObservableObject {
     }
 
     @Published private(set) var failure: PrepareFailure?
+    /// An unexpected error out of confirm(). Today's only throw is the
+    /// intended no-second-send refusal, which is swallowed on purpose; this
+    /// flag exists so a future throw site can never vanish into try?.
+    @Published private(set) var sendFailed = false
     @Published private(set) var summaries: [Summary] = []
     @Published private(set) var preparing = false
     @Published private(set) var confirming = false
@@ -43,6 +47,7 @@ final class BatchSendController: ObservableObject {
         guard !preparing else { return }
         preparing = true
         failure = nil
+        sendFailed = false
         defer { preparing = false }
         do {
             let staged = try await stage()
@@ -58,10 +63,20 @@ final class BatchSendController: ObservableObject {
     func confirm() async {
         guard !confirming else { return }
         confirming = true
+        sendFailed = false
         defer { confirming = false }
-        _ = try? await coordinator.confirm()
+        do {
+            _ = try await coordinator.confirm()
+        } catch LiveSendCoordinator.Failure.notAwaitingConfirmation {
+            // Intended no-second-send: a repeated tap or re-entry changes
+            // nothing and the first run's outcomes stay on screen.
+        } catch {
+            // Unreachable today (confirm throws nothing else); surfaces any
+            // future throw site instead of swallowing it.
+            sendFailed = true
+        }
     }
-    func cancel() { coordinator.discard(); summaries = [] }
+    func cancel() { coordinator.discard(); summaries = []; sendFailed = false }
 }
 
 /// Production and preview staging for a `BatchIntakeModel`.
