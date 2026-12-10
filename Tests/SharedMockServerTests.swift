@@ -77,6 +77,7 @@ final class SharedMockServerTests: XCTestCase {
     private var control: SharedMockControl!
     private var client: URLSessionMunicipalClient!
 
+    /// Both source channels are validated as loopback before any request.
     /// The env var wins when set (local runs). In the preview workflow the mock
     /// step records its URL in a ready file, and that file is the reliable channel:
     /// SIMCTL_CHILD_ variables never reached the simulator test process, so this
@@ -91,9 +92,16 @@ final class SharedMockServerTests: XCTestCase {
     }
 
     override func setUp() async throws {
-        guard let base = mockBaseURL(),
-              let control = SharedMockControl(baseURL: base) else {
+        guard let base = mockBaseURL() else {
             throw XCTSkip("shared municipal mock not running (MOCK_MUNICIPAL_BASE_URL unset and no ready file)")
+        }
+        let loopback = "127.0.0.1"
+        guard let url = URLComponents(string: base), url.scheme == "http", url.host == loopback,
+              let port = url.port, (1...65535).contains(port),
+              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
+              let control = SharedMockControl(baseURL: base) else {
+            XCTFail("Shared municipal mock requires the pinned local loopback origin")
+            throw URLError(.badURL)
         }
         self.control = control
         // protocolClasses: [] means no URLProtocol stubs: real networking
@@ -188,6 +196,59 @@ final class SharedMockServerTests: XCTestCase {
         XCTAssertEqual(stats["Login"], 1)
         XCTAssertEqual(stats["CreateCase"], 1)
         XCTAssertEqual(stats["AddFileToCase"], 1)
+    }
+
+    /// A queued receipt is accepted without a display number. Exercise the
+    /// confirm boundary, exact same-case attachment, durable history fallback
+    /// and no second HTTP request, all against the pinned loopback mock.
+    @MainActor
+    func testQueuedReceiptSurvivesReopenWithoutAnotherSubmission() async throws {
+        try await control.scenario("queued_case", endpoint: "CreateCase", count: 1)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let stableID = "synthetic-queued-report"
+        let initialStore = try FileSubmissionStateStore.forReport(submissionsDir: directory, stableId: stableID)
+        let submitter = BatchSubmitter.live(client: client) { _ in initialStore }
+        let coordinator = LiveSendCoordinator(submitter: submitter)
+        let vehicle = BatchVehicle(journalName: stableID, contact: contact, report: report, jpeg: jpeg)
+        try coordinator.prepare([vehicle])
+        let beforeConfirm = try await control.stats()
+        XCTAssertEqual(beforeConfirm["CreateCase", default: 0], 0)
+        XCTAssertEqual(beforeConfirm["Login", default: 0], 0)
+        let outcomes = try await coordinator.confirm()
+        guard case .submitted(let receipt)? = outcomes.first else {
+            return XCTFail("Queued receipt did not complete same-case attachment")
+        }
+        XCTAssertEqual(outcomes.count, 1)
+        let reference = try MunicipalCaseReference.requireAttachable(receipt)
+        XCTAssertNotEqual(reference.crm, reference.web)
+        XCTAssertTrue(reference.web.hasPrefix("mock-web-"))
+        XCTAssertNil(receipt.value("CaseNumberInCRM")?.stringValue)
+
+        // New readers over the existing directory, not the returned outcome.
+        let store = try FileSubmissionStateStore.forReport(submissionsDir: directory, stableId: stableID)
+        let state = try XCTUnwrap(try store.read())
+        XCTAssertEqual(state.value("status")?.stringValue, "complete")
+        let persisted = try XCTUnwrap(state.value("case"))
+        for field in ["CaseIdInCRM", "WebCaseIdInCRM", "CaseNumberInCRM"] {
+            XCTAssertEqual(persisted.value(field), receipt.value(field))
+        }
+        let history = SentReportsLog(submissionsDir: directory).scan()
+        XCTAssertFalse(history.incomplete)
+        XCTAssertEqual(history.entries.map(\.stableId), [stableID])
+        XCTAssertEqual(history.entries.map(\.identifier), [reference.web])
+
+        let completed = try await control.stats()
+        XCTAssertEqual(completed["Login"], 1)
+        XCTAssertEqual(completed["createupdatecontact"], 1)
+        XCTAssertEqual(completed["CreateCase"], 1)
+        XCTAssertEqual(completed["AddFileToCase"], 1)
+        let reopened = LiveSendCoordinator(submitter: .live(client: client) { _ in store })
+        try reopened.prepare([vehicle])
+        let repeated = try await reopened.confirm()
+        XCTAssertEqual(repeated, [.alreadySubmitted(persisted)])
+        let afterReopen = try await control.stats()
+        XCTAssertEqual(afterReopen, completed, "The durable receipt must prevent every network call on reopen")
     }
 
     func testSubjectCatalogOverRealHTTP() async throws {
