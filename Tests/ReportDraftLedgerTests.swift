@@ -41,14 +41,67 @@ final class ReportDraftLedgerTests: XCTestCase {
         }
     }
 
-    func testReviewedDigestMarksReadyToSend() throws {
-        try isolated { _, evidence, ledger in
+    func testOnlyTheReviewedRevisionIsReadyAfterContentChanges() throws {
+        try isolated { parent, evidence, ledger in
             let photo = try evidence.importBytes(bytes())
-            let saved = try ledger.saveNew(draft: ReportDraft(), photo: photo)
-            let reviewed = try ledger.save(stableId: saved.stableId, draft: ReportDraft(subject: "1145"),
-                                           expectedRevision: 1, reviewedDigest: "digest-abc")
-            XCTAssertEqual(reviewed.revision, 2)
-            XCTAssertEqual(try ledger.records().first?.reviewedDigest, "digest-abc")
+            let content = ReportDraft(subject: "1145", reportText: "Caf\u{00E9}")
+            let saved = try ledger.saveNew(draft: content, photo: photo)
+            let reviewed = try ledger.markReviewed(stableId: saved.stableId, expectedRevision: saved.revision,
+                                                   digest: "original-review")
+            let unchanged = try ledger.save(stableId: saved.stableId, draft: content, expectedRevision: reviewed.revision)
+            XCTAssertEqual(unchanged.reviewedDigest, "original-review")
+            let reopened = FileReportDraftLedger(directory: parent.appendingPathComponent("drafts"), evidence: evidence)
+            func ready() throws -> [LedgerRecord] {
+                readyReports(try reopened.records(), sentStableIds: [], sentInventoryComplete: true)
+            }
+            XCTAssertEqual(try ready().map(\.stableId), [saved.stableId])
+            // Equivalent under Swift equality, but a different reviewed byte sequence.
+            var edit = content
+            edit.reportText = "Cafe\u{0301}"
+            XCTAssertEqual(edit, content)
+            let changed = try ledger.save(stableId: saved.stableId, draft: edit, expectedRevision: unchanged.revision)
+            XCTAssertNil(changed.reviewedDigest)
+            XCTAssertTrue(try ready().isEmpty)
+            XCTAssertThrowsError(try ledger.markReviewed(stableId: saved.stableId, expectedRevision: unchanged.revision,
+                                                        digest: "stale-review")) { error in
+                guard case FileReportDraftLedger.Failure.staleRevision = error else {
+                    return XCTFail("expected staleRevision, got \(error)")
+                }
+            }
+            XCTAssertTrue(try ready().isEmpty)
+            _ = try ledger.markReviewed(stableId: saved.stableId, expectedRevision: changed.revision, digest: "new-review")
+            XCTAssertEqual(try ready().first?.reviewedDigest, "new-review")
+        }
+    }
+
+    func testFilenameIDMismatchRefusesUpdatesAndLeavesBothFilesUnchanged() throws {
+        try isolated { parent, evidence, ledger in
+            let a = try evidence.importBytes(bytes())
+            let b = try evidence.importBytes(bytes(.red))
+            _ = try ledger.saveNew(draft: ReportDraft(address: "first"), photo: a, stableId: "draft-a")
+            _ = try ledger.saveNew(draft: ReportDraft(address: "second"), photo: b, stableId: "draft-b")
+            let aURL = parent.appendingPathComponent("drafts/draft-a.json")
+            let bURL = parent.appendingPathComponent("drafts/draft-b.json")
+            let aOriginal = try Data(contentsOf: aURL)
+            let bOriginal = try Data(contentsOf: bURL)
+            let parsed = try PythonJson.loads(String(decoding: aOriginal, as: UTF8.self))
+            let mismatched = Data(PythonJson.dumps(parsed.setting("stableId", .string("draft-b"))).utf8)
+            try mismatched.write(to: aURL)
+            func assertCorrupt<T>(_ operation: @autoclosure () throws -> T) {
+                XCTAssertThrowsError(try operation()) { error in
+                    guard case FileReportDraftLedger.Failure.corruptRecord = error else {
+                        return XCTFail("expected corruptRecord, got \(error)")
+                    }
+                }
+            }
+            assertCorrupt(try ledger.inventory())
+            assertCorrupt(try ledger.save(stableId: "draft-a", draft: ReportDraft(address: "edit"), expectedRevision: 1))
+            assertCorrupt(try ledger.markReviewed(stableId: "draft-a", expectedRevision: 1, digest: "review"))
+            assertCorrupt(try ledger.delete(stableId: "draft-a", expectedRevision: 1))
+            XCTAssertEqual(try Data(contentsOf: aURL), mismatched)
+            XCTAssertEqual(try Data(contentsOf: bURL), bOriginal)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: a.originalURL.path))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: b.originalURL.path))
         }
     }
 

@@ -161,7 +161,9 @@ final class FileReportDraftLedger: ReportLedgerProviding {
         guard let parsed = try? PythonJson.loads(String(decoding: Data(contentsOf: url), as: UTF8.self)) else {
             throw Failure.corruptRecord
         }
-        return try decode(parsed)
+        let record = try decode(parsed)
+        guard record.stableId == stableId else { throw Failure.corruptRecord }
+        return record
     }
 
     /// Re-verifies that the referenced original still holds exactly these
@@ -223,17 +225,37 @@ final class FileReportDraftLedger: ReportLedgerProviding {
         return record
     }
 
-    /// Re-saves content under compare-and-save: the expected revision must
-    /// be the one on disk, and the evidence identity is immutable (edits
-    /// change content, never the original).
-    func save(stableId: String, draft: ReportDraft, expectedRevision: Int64,
-              reviewedDigest: String? = nil) throws -> StoredDraftRecord {
+    /// Compare-and-save: preserve a review only if every field is byte-for-byte
+    /// unchanged. Swift String equality alone allows canonical equivalents.
+    /// Content edits and marking a revision reviewed are separate operations.
+    func save(stableId: String, draft: ReportDraft, expectedRevision: Int64) throws -> StoredDraftRecord {
+        let existing = try readForUpdate(stableId, expectedRevision: expectedRevision)
+        let unchanged = existing.draft.subject.utf8.elementsEqual(draft.subject.utf8)
+            && existing.draft.address.utf8.elementsEqual(draft.address.utf8)
+            && existing.draft.reportText.utf8.elementsEqual(draft.reportText.utf8)
+            && existing.draft.plate.utf8.elementsEqual(draft.plate.utf8)
+        return try writeNextRevision(existing, draft: draft, reviewedDigest: unchanged ? existing.reviewedDigest : nil)
+    }
+
+    /// Marks the exact stored revision as reviewed without editing its content.
+    /// The caller must obtain the digest from review of that revision.
+    func markReviewed(stableId: String, expectedRevision: Int64, digest: String) throws -> StoredDraftRecord {
+        let existing = try readForUpdate(stableId, expectedRevision: expectedRevision)
+        return try writeNextRevision(existing, draft: existing.draft, reviewedDigest: digest)
+    }
+
+    private func readForUpdate(_ stableId: String, expectedRevision: Int64) throws -> StoredDraftRecord {
         guard let existing = try read(stableId) else { throw Failure.missingRecord }
         guard existing.revision == expectedRevision else { throw Failure.staleRevision }
-        let record = StoredDraftRecord(stableId: stableId, revision: existing.revision + 1,
+        return existing
+    }
+
+    private func writeNextRevision(_ existing: StoredDraftRecord, draft: ReportDraft,
+                                   reviewedDigest: String?) throws -> StoredDraftRecord {
+        guard existing.revision < Int64.max else { throw Failure.corruptRecord }
+        let record = StoredDraftRecord(stableId: existing.stableId, revision: existing.revision + 1,
                                        photoId: existing.photoId, photoSHA256: existing.photoSHA256,
-                                       draft: draft,
-                                       reviewedDigest: reviewedDigest ?? existing.reviewedDigest)
+                                       draft: draft, reviewedDigest: reviewedDigest)
         try verifyEvidence(record)
         try write(record)
         return record
