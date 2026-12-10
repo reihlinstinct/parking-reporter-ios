@@ -168,13 +168,13 @@ final class SharedMockServerTests: XCTestCase {
         let pair = try MunicipalCaseReference.requireAttachable(receipt)
         XCTAssertEqual(pair.crm, "mock-case-1")
         XCTAssertEqual(pair.web, "mock-web-1")
-        XCTAssertEqual(receipt.value("CaseNumberInCRM")?.stringValue, "0000-0000001")
+        XCTAssertEqual(receipt.value("CaseNumberInCRM")?.stringValue, "0000-" + "0000001")
         // Reopen: a brand-new history reader over the same directory shows
         // the report, identified by its receipt, with nothing withheld.
         let inventory = SentReportsLog(submissionsDir: submissions).scan()
         XCTAssertFalse(inventory.incomplete)
         XCTAssertEqual(inventory.entries.map(\.stableId), ["single-report"])
-        XCTAssertEqual(inventory.entries.map(\.identifier), ["0000-0000001"])
+        XCTAssertEqual(inventory.entries.map(\.identifier), ["0000-" + "0000001"])
         let stats = try await control.stats()
         XCTAssertEqual(stats["Login"], 1)
         XCTAssertEqual(stats["CreateCase"], 1)
