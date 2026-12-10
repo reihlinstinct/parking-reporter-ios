@@ -1057,6 +1057,48 @@
       "ar": "يحمّل التحضير ملفات عناوين عامة لمنطقتك من GitHub. يستطيع GitHub رؤية عنوان IP الخاص بك والملفات المطلوبة، وهي تعكس الشارع الذي كتبته. لا يُرسل شيء إلى البلدية قبل تأكيدك.",
       "ru": "При подготовке с GitHub загружаются общедоступные файлы адресов вашего района. GitHub видит ваш IP-адрес и запрошенные файлы, которые отражают введённую улицу. В муниципалитет ничего не уходит до вашего подтверждения.",
       "am": "ዝግጅቱ የአካባቢዎን ይፋዊ የአድራሻ ፋይሎች ከGitHub ያወርዳል። GitHub የአይፒ አድራሻዎን እና የጠየቁትን ፋይሎች ማየት ይችላል፣ እነዚህም የተየቡትን ጎዳና ያሳያሉ። ከማረጋገጥዎ በፊት ወደ ማዘጋጃ ቤት ምንም አይላክም።"
+    },
+    "Save draft": {
+      "fr": "Enregistrer le brouillon",
+      "ar": "حفظ المسودة",
+      "ru": "Сохранить черновик",
+      "am": "ረቂቅ አስቀምጥ"
+    },
+    "Draft saved on this device": {
+      "fr": "Brouillon enregistré sur cet appareil",
+      "ar": "حُفظت المسودة على هذا الجهاز",
+      "ru": "Черновик сохранён на этом устройстве",
+      "am": "ረቂቁ በዚህ መሣሪያ ላይ ተቀምጧል"
+    },
+    "This photo already has a saved draft": {
+      "fr": "Cette photo a déjà un brouillon enregistré",
+      "ar": "لهذه الصورة مسودة محفوظة مسبقًا",
+      "ru": "Для этого фото уже есть сохранённый черновик",
+      "am": "ይህ ፎቶ አስቀድሞ የተቀመጠ ረቂቅ አለው"
+    },
+    "This draft changed since you opened it; reopen it from My reports": {
+      "fr": "Ce brouillon a changé depuis son ouverture ; rouvrez-le depuis Mes signalements",
+      "ar": "تغيّرت المسودة منذ فتحها؛ أعد فتحها من بلاغاتي",
+      "ru": "Черновик изменился с момента открытия; откройте его заново из раздела «Мои обращения»",
+      "am": "ረቂቁ ከከፈትከው በኋላ ተቀይሯል፤ ከየእኔ ሪፖርቶች እንደገና ክፈተው"
+    },
+    "The draft was not saved; nothing changed": {
+      "fr": "Le brouillon n'a pas été enregistré ; rien n'a changé",
+      "ar": "لم تُحفظ المسودة؛ لم يتغير شيء",
+      "ru": "Черновик не сохранён; ничего не изменилось",
+      "am": "ረቂቁ አልተቀመጠም፤ ምንም አልተቀየረም"
+    },
+    "The draft was not found; nothing changed": {
+      "fr": "Le brouillon est introuvable ; rien n'a changé",
+      "ar": "المسودة غير موجودة؛ لم يتغير شيء",
+      "ru": "Черновик не найден; ничего не изменилось",
+      "am": "ረቂቁ አልተገኘም፤ ምንም አልተቀየረም"
+    },
+    "The draft could not be opened; nothing changed": {
+      "fr": "Impossible d'ouvrir le brouillon ; rien n'a changé",
+      "ar": "تعذّر فتح المسودة؛ لم يتغير شيء",
+      "ru": "Не удалось открыть черновик; ничего не изменилось",
+      "am": "ረቂቁን መክፈት አልተቻለም፤ ምንም አልተቀየረም"
     }
   }
 }
