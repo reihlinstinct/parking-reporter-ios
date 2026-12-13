@@ -101,7 +101,11 @@ struct RootTabView: View {
             ("standalone-1", complete("2000-0000103", "web-103")),
         ]
         for (name, state) in files {
-            _ = try? FileSubmissionStateStore(file: dir.appendingPathComponent("\(name).json")).write(state)
+            do {
+                try FileSubmissionStateStore(file: dir.appendingPathComponent("\(name).json")).write(state)
+            } catch {
+                preconditionFailure("Could not write synthetic batch-history fixture: \(name)")
+            }
         }
     }
     private func seedSyntheticShareIfRequested() {
