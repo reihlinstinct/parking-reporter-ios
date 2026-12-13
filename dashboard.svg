@@ -3,7 +3,7 @@
 <rect width="900" height="650" rx="12" fill="#ffffff"/>
 <g font-family="Arial, sans-serif">
 <text x="28" y="38" font-size="24" fill="#251f21" font-weight="600">Repository dashboard / IOS</text>
-<text x="28" y="64" font-size="14" fill="#585254" font-weight="400">Main 4e6d2f1d26 | Snapshot 2026-12-12 19:40:02Z</text>
+<text x="28" y="64" font-size="14" fill="#585254" font-weight="400">Main 4e6d2f1d26 | Snapshot 2026-12-13 19:04:58Z</text>
 <path d="M28 82H872" stroke="#eae9ea"/>
 <text x="28" y="112" font-size="18" fill="#251f21" font-weight="600">Source size</text>
 <text x="28" y="145" font-size="22" fill="#251f21" font-weight="600">8,627 production code lines</text>
@@ -12,14 +12,14 @@
 <text x="28" y="214" font-size="13" fill="#585254" font-weight="400">Sources Swift only; excludes data, tools and extensions.</text>
 <text x="28" y="250" font-size="18" fill="#251f21" font-weight="600">Source trend</text>
 <path d="M70 275V375H825" stroke="#eae9ea" fill="none"/>
-<polyline fill="none" stroke="#251f21" stroke-width="3" points="70.0,343.8 109.7,339.0 149.5,339.0 189.2,339.0 228.9,339.0 268.7,339.0 308.4,339.0 348.2,339.0 387.9,338.8 427.6,338.8 467.4,334.0 507.1,333.9 546.8,333.8 586.6,333.6 626.3,322.6 666.1,322.4 705.8,322.0 745.5,322.0 785.3,322.0 825.0,322.0"/>
+<polyline fill="none" stroke="#251f21" stroke-width="3" points="70.0,343.8 107.8,339.0 145.5,339.0 183.2,339.0 221.0,339.0 258.8,339.0 296.5,339.0 334.2,339.0 372.0,338.8 409.8,338.8 447.5,334.0 485.2,333.9 523.0,333.8 560.8,333.6 598.5,322.6 636.2,322.4 674.0,322.0 711.8,322.0 749.5,322.0 787.2,322.0 825.0,322.0"/>
 <circle cx="825.0" cy="322.0" r="4" fill="#251f21"/>
-<polyline fill="none" stroke="#73a89a" stroke-width="3" points="70.0,347.6 109.7,343.6 149.5,342.3 189.2,342.3 228.9,342.3 268.7,342.3 308.4,342.3 348.2,342.3 387.9,342.0 427.6,342.0 467.4,338.3 507.1,337.7 546.8,337.2 586.6,336.6 626.3,329.5 666.1,328.9 705.8,328.3 745.5,328.0 785.3,328.0 825.0,328.0"/>
+<polyline fill="none" stroke="#73a89a" stroke-width="3" points="70.0,347.6 107.8,343.6 145.5,342.3 183.2,342.3 221.0,342.3 258.8,342.3 296.5,342.3 334.2,342.3 372.0,342.0 409.8,342.0 447.5,338.3 485.2,337.7 523.0,337.2 560.8,336.6 598.5,329.5 636.2,328.9 674.0,328.3 711.8,328.0 749.5,328.0 787.2,328.0 825.0,328.0"/>
 <circle cx="825.0" cy="328.0" r="4" fill="#73a89a"/>
 <text x="28" y="283" font-size="11" fill="#585254" font-weight="400">16,289</text>
 <text x="49" y="379" font-size="11" fill="#585254" font-weight="400">0</text>
 <text x="70" y="398" font-size="12" fill="#585254" font-weight="400">2026-11-23</text>
-<text x="730" y="398" font-size="12" fill="#585254" font-weight="400">2026-12-12</text>
+<text x="730" y="398" font-size="12" fill="#585254" font-weight="400">2026-12-13</text>
 <text x="70" y="422" font-size="13" fill="#251f21" font-weight="400">Production</text>
 <text x="190" y="422" font-size="13" fill="#588577" font-weight="400">Tests</text>
 <text x="260" y="422" font-size="13" fill="#585254" font-weight="400">Daily snapshots; history begins at first collection.</text>
