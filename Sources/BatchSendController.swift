@@ -95,6 +95,19 @@ extension BatchIntakeModel {
         }
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    func syntheticHistoryStaging(batchID: UUID) -> () async throws -> BatchSendController.Staged {
+        { [self] in
+            let inputs = try plan(batchID: batchID)
+            let vehicles = inputs.map {
+                BatchVehicle(journalName: $0.journalName, contact: .object([]), report: .object([]),
+                             jpeg: $0.jpeg, photoSha256: $0.photoSha256)
+            }
+            return .init(vehicles: vehicles, summaries: summaries(inputs))
+        }
+    }
+    #endif
+
     /// Production staging: stored profile, pinned address directory, the
     /// user's own photos. Builds payloads only; sending needs the confirm.
     func liveStaging(batchID: UUID = UUID()) -> () async throws -> BatchSendController.Staged {

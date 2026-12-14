@@ -4,6 +4,22 @@ import AVFoundation
 
 @main struct ReporterApp: App {
     var body: some Scene { WindowGroup {
+        appRoot
+    } }
+
+    @ViewBuilder private var appRoot: some View {
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--synthetic-batch-history-flow") {
+            SyntheticBatchHistoryRoot(arguments: ProcessInfo.processInfo.arguments)
+        } else {
+            regularRoot
+        }
+        #else
+        regularRoot
+        #endif
+    }
+
+    @ViewBuilder private var regularRoot: some View {
         if ProcessInfo.processInfo.arguments.contains("--preview-history-detail") {
             let language = ReviewLanguage.resolve(arguments: ProcessInfo.processInfo.arguments, preferred: Locale.preferredLanguages)
             // Synthetic detail-only capture. No journal/profile reads or writes, authentication or network.
@@ -20,7 +36,7 @@ import AVFoundation
             // record alike); see ProfileView.preview.
             NavigationView { ProfileView.preview(language: language) }.environment(\.layoutDirection, language.direction)
         } else { RootTabView() }
-    } }
+    }
 }
 struct ContentView: View {
     private let language: ReviewLanguage

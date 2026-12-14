@@ -230,7 +230,10 @@ struct HistoryView: View {
                         // Partial or unavailable journal data is stated as
                         // such; it never reads as "no reports sent".
                         Text(language.text("לא ניתן לקרוא את כל רשומות השליחה; הרשימה עשויה להיות חלקית.", "Some submission records could not be read; this list may be incomplete.")).font(.caption)
-                    } else if sent.isEmpty { Text(t("reports.history.empty")).font(.caption) }
+                    } else if sent.isEmpty {
+                        Text(t("reports.history.empty")).font(.caption)
+                            .accessibilityIdentifier("history-empty")
+                    }
                     // A batch is one entry: its sent vehicles in order, each with the receipt
                     // the city returned (docs/MULTI_SUBMISSION_2026_12.md, "History"). Reports
                     // sent outside a batch keep the flat rows below.

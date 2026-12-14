@@ -98,12 +98,15 @@ struct BatchIntakeView: View {
     @State private var reviewing = false
     @State private var sending = false
     private let autoOpenSend: Bool
+    private let allowsPhotoImport: Bool
     /// Set when shown from the review screen's "Add another report"; adds a Close button.
     private let onClose: (() -> Void)?
     @StateObject private var sendController: BatchSendController
 
     init(language: ReviewLanguage, arguments: [String] = [],
-         seed: ((BatchIntakeModel) -> Void)? = nil, onClose: (() -> Void)? = nil) {
+         seed: ((BatchIntakeModel) -> Void)? = nil,
+         makeSyntheticController: ((BatchIntakeModel) -> BatchSendController)? = nil,
+         onClose: (() -> Void)? = nil) {
         self.language = language
         self.onClose = onClose
         // The preview/stub submitter exists only in debug builds; a release binary ignores the flag.
@@ -112,29 +115,37 @@ struct BatchIntakeView: View {
         #else
         let preview = false
         #endif
+        #if DEBUG && targetEnvironment(simulator)
+        let fixtureController = makeSyntheticController
+        #else
+        let fixtureController: ((BatchIntakeModel) -> BatchSendController)? = nil
+        #endif
+        allowsPhotoImport = fixtureController == nil
         // Screenshot-only state: opens the send sheet and stages it (stub submitter, no network).
         autoOpenSend = preview && arguments.contains("--preview-batch-send")
-        let model = preview ? BatchIntakeModel(syntheticPhotos: 3) : BatchIntakeModel()
+        let model = preview ? BatchIntakeModel(syntheticPhotos: fixtureController == nil ? 3 : 1) : BatchIntakeModel()
         if preview && arguments.contains("--preview-batch-ready") { model.seedReadyReviews() }
         seed?(model)
         _model = StateObject(wrappedValue: model)
         // Preview: stub submitter (second vehicle held), synthetic staging, no network.
         // Production: the stored-credential client, built only when staging succeeds.
-        _sendController = StateObject(wrappedValue: preview
+        _sendController = StateObject(wrappedValue: fixtureController?(model) ?? (preview
             ? BatchSendController(
                 coordinator: LiveSendCoordinator(submitter: BatchSubmitter { vehicle in
                     if vehicle.journalName.hasSuffix("-1") { throw MunicipalError.reviewNeeded("preview") }
                     return .submitted(.object([]))
                 }),
                 stage: model.previewStaging())
-            : BatchSendController(coordinator: LiveSendCoordinator.deferredLive(), stage: model.liveStaging()))
+            : BatchSendController(coordinator: LiveSendCoordinator.deferredLive(), stage: model.liveStaging())))
     }
 
     var body: some View {
         List {
-            Section {
-                Button(language.text("בחירת תמונות", "Choose photos")) { picking = true }
-                    .accessibilityIdentifier("batch-choose-photos")
+            if allowsPhotoImport {
+                Section {
+                    Button(language.text("בחירת תמונות", "Choose photos")) { picking = true }
+                        .accessibilityIdentifier("batch-choose-photos")
+                }
             }
             if !model.assembly.drafts.isEmpty {
                 Section(header: Text(language.text("רכבים", "Vehicles"))) {
@@ -192,7 +203,9 @@ struct BatchIntakeView: View {
             }
         })
         .sheet(isPresented: $picking) {
-            BatchPhotoPicker { results in picking = false; model.receive(results) }
+            if allowsPhotoImport {
+                BatchPhotoPicker { results in picking = false; model.receive(results) }
+            }
         }
         .sheet(isPresented: $sending) {
             NavigationView { BatchSendView(language: language, controller: sendController, autoPrepare: autoOpenSend) }.environment(\.layoutDirection, language.direction)
