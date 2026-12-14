@@ -3,6 +3,8 @@ validation, anchor rendering and failure classification. No network, no
 sudo, no plist writes."""
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import socket
 import subprocess
 import unittest
@@ -67,11 +69,103 @@ class FailureClassTest(unittest.TestCase):
 
 
 class StatusSummaryTest(unittest.TestCase):
+    def test_readiness_records_known_transitions_without_raw_details(self):
+        with patch.dict(l2tp_macos.READINESS, clear=True):
+            l2tp_macos.record_readiness(1, 'Connecting: private host and profile')
+            l2tp_macos.record_readiness(2, 'Disconnected (Authentication failure)')
+            l2tp_macos.record_readiness(3, '')
+            self.assertEqual(l2tp_macos.READINESS, {
+                'checks': 3, 'last_classes': [],
+                'observed_classes': ['authentication_hint', 'connecting', 'disconnected'],
+            })
+
+    def test_connect_wait_failures_have_distinct_safe_labels(self):
+        for message, label in [
+            ('VPN client disconnected during bring-up', 'client_disconnected_during_bringup'),
+            ('VPN PPP did not become ready', 'ppp_not_ready'),
+        ]:
+            with self.subTest(label=label):
+                self.assertEqual(l2tp_macos.safe_failure(l2tp_macos.TunnelError(message)), label)
+
+    def test_authentication_text_is_only_a_hint(self):
+        for message in [
+            'Connecting (Authentication method: Shared Secret)',
+            'Disconnected (Authentication failure)',
+        ]:
+            with self.subTest(message=message):
+                classes = l2tp_macos.summarize_status(message)['classes']
+                self.assertIn('authentication_hint', classes)
+                self.assertNotIn('authentication_failed', classes)
+        self.assertNotIn('authentication_hint',
+                         l2tp_macos.summarize_status('Disconnected')['classes'])
+
     def test_classes_are_fixed(self):
         self.assertEqual(l2tp_macos.summarize_status('Connected')['classes'], ['connected'])
         self.assertIn('disconnected', l2tp_macos.summarize_status('Disconnected')['classes'])
-        self.assertIn('authentication_failed',
+        self.assertIn('authentication_hint',
                       l2tp_macos.summarize_status('Disconnected (Authentication failure)')['classes'])
+
+
+class ConnectReadinessTest(unittest.TestCase):
+    def setUp(self):
+        for field in ('READINESS', 'DIAGNOSTICS'):
+            ctx = patch.dict(getattr(l2tp_macos, field), clear=True)
+            ctx.start()
+            self.addCleanup(ctx.stop)
+        ctx = patch.object(l2tp_macos.time, 'sleep')
+        self.sleep = ctx.start()
+        self.addCleanup(ctx.stop)
+        ctx = patch.object(l2tp_macos, 'nc_status')
+        self.status = ctx.start()
+        self.addCleanup(ctx.stop)
+        ctx = patch.object(l2tp_macos, 'ppp_interfaces')
+        self.interfaces = ctx.start()
+        self.addCleanup(ctx.stop)
+        ctx = patch.object(l2tp_macos, 'interface_has_inet')
+        self.has_inet = ctx.start()
+        self.addCleanup(ctx.stop)
+
+    def test_idle_first_four_samples_can_precede_valid_connection(self):
+        self.status.side_effect = ['Disconnected'] * 4 + ['Connecting', 'Connected']
+        self.interfaces.return_value = {'ppp0', 'ppp1'}
+        self.has_inet.return_value = True
+        self.assertEqual(l2tp_macos.wait_for_connected_ppp({'ppp0'}), 'ppp1')
+        self.has_inet.assert_called_once_with('ppp1')
+        self.assertEqual(l2tp_macos.READINESS['checks'], 6)
+
+    def test_negotiation_that_disconnects_holds_immediately(self):
+        self.status.side_effect = ['Connecting', 'Disconnected\nAuthentication failure']
+        with self.assertRaisesRegex(l2tp_macos.TunnelError, 'disconnected during bring-up'):
+            l2tp_macos.wait_for_connected_ppp(set())
+        self.assertEqual(l2tp_macos.DIAGNOSTICS['sample'], 'last_readiness_poll')
+        self.interfaces.assert_not_called()
+
+    def test_idle_timeout_never_accepts_connection_in_diagnostic_read(self):
+        self.status.side_effect = ['Disconnected'] * 30 + ['Connected']
+        with self.assertRaisesRegex(l2tp_macos.TunnelError, 'PPP did not become ready'):
+            l2tp_macos.wait_for_connected_ppp(set())
+        self.assertEqual(l2tp_macos.READINESS['checks'], 30)
+        self.assertEqual(l2tp_macos.DIAGNOSTICS['sample'], 'post_timeout_read')
+        self.interfaces.assert_not_called()
+        self.assertEqual(self.sleep.call_count, 29)
+
+    def test_second_new_interface_cannot_override_first_candidate(self):
+        self.status.return_value = 'Connected'
+        self.interfaces.return_value = {'ppp0', 'ppp1', 'ppp2'}
+        self.has_inet.side_effect = lambda iface: iface == 'ppp2'
+        with self.assertRaisesRegex(l2tp_macos.TunnelError, 'PPP did not become ready'):
+            l2tp_macos.wait_for_connected_ppp({'ppp0'})
+        self.assertEqual(self.has_inet.call_count, 30)
+        self.assertEqual({call.args for call in self.has_inet.call_args_list}, {('ppp1',)})
+
+    def test_connected_with_only_old_or_unnumbered_interfaces_is_not_ready(self):
+        self.status.return_value = 'Connected'
+        self.interfaces.return_value = {'ppp0', 'ppp1'}
+        self.has_inet.return_value = False
+        with self.assertRaisesRegex(l2tp_macos.TunnelError, 'PPP did not become ready'):
+            l2tp_macos.wait_for_connected_ppp({'ppp0'})
+        self.assertEqual(self.has_inet.call_count, 30)
+        self.assertEqual({call.args for call in self.has_inet.call_args_list}, {('ppp1',)})
 
 
 class PfAndSecretsTest(unittest.TestCase):
