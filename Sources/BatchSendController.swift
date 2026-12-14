@@ -96,14 +96,29 @@ extension BatchIntakeModel {
     }
 
     #if DEBUG && targetEnvironment(simulator)
-    func syntheticHistoryStaging(batchID: UUID) -> () async throws -> BatchSendController.Staged {
+    func syntheticHistoryStaging(batchID: UUID, reviewed: SyntheticReviewedHandoff? = nil)
+        -> () async throws -> BatchSendController.Staged {
         { [self] in
             let inputs = try plan(batchID: batchID)
+            let views = summaries(inputs)
+            var reviewedKey: String?
+            if let reviewed = reviewed {
+                guard inputs.count == 1, let input = inputs.first, let view = views.first,
+                      let photoID = assembly.drafts.first?.photoIDs.first,
+                      let photo = stored[photoID]?.evidence else { throw SyntheticReviewedHandoff.Failure.mismatchedFixture }
+                let fields = SyntheticReviewedHandoff.Fields(street: input.street, house: input.house,
+                    category: view.category.rawValue + ":" + input.subjectCode,
+                    description: input.description, reporter: "synthetic-reporter")
+                let prepared = try OutgoingEvidencePreparer.prepare(photo)
+                guard input.photoSha256 == prepared.outgoingSHA256,
+                      Data(input.jpeg) == prepared.jpegForReview() else { throw SyntheticReviewedHandoff.Failure.mismatchedFixture }
+                reviewedKey = try reviewed.journalKey(original: photo, prepared: prepared, fields: fields)
+            }
             let vehicles = inputs.map {
-                BatchVehicle(journalName: $0.journalName, contact: .object([]), report: .object([]),
+                BatchVehicle(journalName: reviewedKey ?? $0.journalName, contact: .object([]), report: .object([]),
                              jpeg: $0.jpeg, photoSha256: $0.photoSha256)
             }
-            return .init(vehicles: vehicles, summaries: summaries(inputs))
+            return .init(vehicles: vehicles, summaries: views)
         }
     }
     #endif
