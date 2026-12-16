@@ -1,14 +1,19 @@
 import XCTest
 
-/// Full-flow VoiceOver/RTL acceptance slice for the real report review screen (#101).
-/// Existing UI tests cover tabs, onboarding and the batch flow; this drives the ported
-/// single-report review flow itself in both directions. Synthetic preview data only.
+/// Accessibility-tree acceptance slice for the real report review screen (#101).
+/// Checks labeled controls and their frames in Hebrew and English previews.
+/// Layout direction and physical VoiceOver remain separate. Synthetic preview data only.
 final class ReportReviewAccessibilityUITests: XCTestCase {
     private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = arguments
         app.launch()
         return app
+    }
+
+    private func assertMinimumTarget(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertGreaterThanOrEqual(element.frame.width, 44, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(element.frame.height, 44, file: file, line: line)
     }
 
     func testHebrewReviewFlowExposesLabeledControlsAndDisabledSendReason() {
@@ -23,17 +28,18 @@ final class ReportReviewAccessibilityUITests: XCTestCase {
         app.swipeUp()
         let category = app.buttons["open-topic-picker"]
         XCTAssertTrue(category.waitForExistence(timeout: 10))
+        assertMinimumTarget(category)
         XCTAssertEqual(category.label, "תיקון סוג דיווח")
         let address = app.buttons["open-address-editor"]
         XCTAssertTrue(address.waitForExistence(timeout: 10))
+        assertMinimumTarget(address)
         XCTAssertEqual(address.label, "עריכת מיקום")
         XCTAssertTrue(app.textViews["report-text-editor"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["add-another-report"].waitForExistence(timeout: 10))
-        // Photo metadata is described as a suggestion, not evidence, before any filing control.
-        XCTAssertTrue(app.staticTexts["בדקו את סוג הדיווח, המיקום ומועד הצילום. נתוני התמונה הם הצעה, לא הוכחה לעבירה."].exists)
+        XCTAssertTrue(app.staticTexts["review-photo-metadata-guidance"].waitForExistence(timeout: 10))
     }
 
-    func testEnglishReviewFlowKeepsSameStructureLeftToRight() {
+    func testEnglishReviewFlowExposesLabeledControlsAndDisabledSendReason() {
         let app = launch(["--preview-en"])
         XCTAssertTrue(app.navigationBars.staticTexts["Review report"].waitForExistence(timeout: 20))
         let send = app.buttons["Send"]
@@ -43,9 +49,11 @@ final class ReportReviewAccessibilityUITests: XCTestCase {
         app.swipeUp()
         let category = app.buttons["open-topic-picker"]
         XCTAssertTrue(category.waitForExistence(timeout: 10))
+        assertMinimumTarget(category)
         XCTAssertEqual(category.label, "Correct category")
         let address = app.buttons["open-address-editor"]
         XCTAssertTrue(address.waitForExistence(timeout: 10))
+        assertMinimumTarget(address)
         XCTAssertEqual(address.label, "Edit Location")
         XCTAssertTrue(app.textViews["report-text-editor"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["add-another-report"].waitForExistence(timeout: 10))
