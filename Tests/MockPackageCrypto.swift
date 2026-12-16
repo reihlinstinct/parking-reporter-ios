@@ -18,7 +18,7 @@ final class MockPackageCrypto: PackageCrypto {
     }
 
     func decrypt(ciphertext: Data, context: Data) throws -> Data {
-        guard ciphertext.count > 40, ciphertext.prefix(8) == Data("MOCKENC1".utf8) else {
+        guard ciphertext.count >= 40, ciphertext.prefix(8) == Data("MOCKENC1".utf8) else {
             throw PackageCryptoError(message: "Bad frame")
         }
         let body = ciphertext.subdata(in: 40..<ciphertext.count)

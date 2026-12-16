@@ -48,6 +48,16 @@ final class EncryptedPackageTests: XCTestCase {
                                          crypto: crypto)
     }
 
+    func testMockCryptoRoundTripsEmptyPlaintextAndRejectsShortFrame() throws {
+        let crypto = MockPackageCrypto()
+        let context = Data("synthetic empty frame".utf8)
+        let ciphertext = try crypto.encrypt(plaintext: Data(), context: context)
+        XCTAssertEqual(ciphertext.count, 40)
+        XCTAssertEqual(try crypto.decrypt(ciphertext: ciphertext, context: context), Data())
+        XCTAssertThrowsError(try crypto.decrypt(ciphertext: Data(ciphertext.dropLast()), context: context))
+        XCTAssertThrowsError(try crypto.decrypt(ciphertext: ciphertext, context: Data()))
+    }
+
     func testGoldenVectorMatchesAndroidSenderAndReceiver() throws {
         // Photo fixture (prefix ffd8, fill 04 x 68000, suffix ffd9).
         XCTAssertEqual(photo.count, 68_004)

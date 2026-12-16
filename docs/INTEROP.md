@@ -26,7 +26,7 @@ A production `PackageCrypto` backend therefore remains a follow-up: adapt the pi
 
 ## Golden vectors
 
-The shared vectors in `parking-reporter-app` `docs/prpkg2-spec/golden.json` (canonical object order, escaping, 11 numeric edge cases, canonical report, approval/header/plaintext digests and sizes) are asserted in `Tests/EncryptedPackageTests.swift`. Duplicate-key rejection, noncanonical ordering, wrong receiver/issue, tampered chunk data and oversized chunks/images are covered by receiver tests. Known limit: Java `Double.toString` is approximated via shortest round-trip digits; the asserted vectors pin every difference we know of.
+The shared vectors in `parking-reporter-app` `docs/prpkg2-spec/golden.json` (canonical object order, escaping, 11 numeric edge cases, canonical report, approval/header/plaintext digests and sizes) are copied by hand as pinned literals in `Tests/EncryptedPackageTests.swift`. This suite does not read the Android file or detect upstream drift automatically; update both sets when the shared contract changes. Duplicate-key rejection, noncanonical ordering, wrong receiver/issue, tampered chunk data and oversized chunks/images are covered by receiver tests. Known limit: Java `Double.toString` is approximated via shortest round-trip digits; the asserted vectors pin every difference we know of.
 
 ## Not ported
 
