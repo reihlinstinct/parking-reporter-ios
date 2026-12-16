@@ -134,6 +134,15 @@ final class EncryptedPackageTests: XCTestCase {
         XCTAssertEqual(EncryptedPackage.orgJsonQuote(input), "\"a/b<\\/c\\\"d\\\\e\\n\\u0001\\u2028\\u0085é\"")
     }
 
+    func testCanonicalWriterRejectsNonFiniteNumericValues() throws {
+        for number in [Double.infinity, -Double.infinity, Double.nan] {
+            XCTAssertThrowsError(try EncryptedPackage.canonical(.double(number))) { error in
+                XCTAssertEqual(error as? PackageError, PackageError.rejected("Non-finite canonical number"))
+            }
+        }
+        XCTAssertEqual(try EncryptedPackage.canonical(.double(0.5)), "0.5")
+    }
+
     func testNumberVectors() throws {
         let vectors: [(Double, String)] = [
             (7.0, "7.0"), (31.0, "31.0"), (0.1, "0.1"), (1e-07, "1.0E-7"),

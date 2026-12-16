@@ -311,7 +311,10 @@ enum EncryptedPackage {
             return out
         case .string(let s): return orgJsonQuote(s)
         case .bool(let b): return b ? "true" : "false"
-        case .int, .double: return javaNumber(value)
+        case .int: return javaNumber(value)
+        case .double(let number):
+            guard number.isFinite else { throw PackageError.rejected("Non-finite canonical number") }
+            return javaDouble(number)
         case .null: return "null"
         case .array: throw PackageError.rejected("Unsupported canonical value")
         }
