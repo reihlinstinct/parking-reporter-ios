@@ -9,7 +9,7 @@ final class EncryptedPackageTests: XCTestCase {
     // Synthetic values are assembled from fragments so no realistic-looking identifier literal
     // appears in the repository (the privacy checker is an enforced gate).
     private let syntheticId = "synthetic-" + "id"
-    private var originalSha: String { String(repeating: "a", count: 64) }
+    private let originalSha = String(repeating: "a", count: 64)
     private var syntheticPhone: String { String(repeating: "0", count: 7) }
     private var syntheticIdNumber: String { String(repeating: "0", count: 9) }
     private let syntheticEmail = "synthetic@" + "example.invalid"
