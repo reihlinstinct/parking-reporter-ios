@@ -4,6 +4,16 @@ import XCTest
 /// AddressRepository against a mock shard fetcher: no network, only fixed
 /// region identifiers, and the pinned-index contract. Synthetic data only.
 final class AddressRepositoryTests: XCTestCase {
+    func testPreviewAddressFetcherNeverTouchesTheNetwork() {
+        // The demo/preview repository must answer from the bundled index and cache only (refs #233).
+        let fetcher = ContentView.previewAddressFetcher()
+        XCTAssertThrowsError(try fetcher("jeru-core")) { error in
+            guard case AddressError.unavailable = error else {
+                return XCTFail("expected AddressError.unavailable, got \(error)")
+            }
+        }
+    }
+
     private var root: URL!
     override func setUpWithError() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("address-repo-test-\(UUID().uuidString)")
