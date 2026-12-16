@@ -317,6 +317,39 @@ final class EncryptedPackageTests: XCTestCase {
         XCTAssertEqual(port.writes, 0)
     }
 
+    func testExactMultipleChunkBoundaries() throws {
+        // Exact multiples of chunkBytes must produce full-size last chunks, never a phantom
+        // empty chunk or an off-by-one count.
+        let twoFull = Data((0..<(2 * EncryptedPackage.chunkBytes)).map { UInt8($0 % 251) })
+        let upload = try SealedUpload(id: "synthetic-exact", receiverKeyId: "synthetic-receiver",
+                                      deviceKeyId: "synthetic-device", approvalDigest: originalSha, data: twoFull)
+        XCTAssertEqual(upload.count, 2)
+        var reassembled = Data()
+        for index in 0..<upload.count {
+            let parsed = try PythonJson.loads(upload.chunk(index: index, issue: 3))
+            guard let encoded = parsed.value("data")?.stringValue, let bytes = Data(base64Encoded: encoded) else {
+                return XCTFail("chunk missing data")
+            }
+            reassembled.append(bytes)
+        }
+        XCTAssertEqual(reassembled, twoFull)
+        XCTAssertEqual(upload.digest, EncryptedPackage.sha256(twoFull))
+        // The 48-chunk cap is exactly 48 * chunkBytes == maxBytes; one byte over is refused.
+        let atCap = try SealedUpload(id: "synthetic-cap", receiverKeyId: "synthetic-receiver",
+                                     deviceKeyId: "synthetic-device", approvalDigest: originalSha,
+                                     data: Data(repeating: 7, count: EncryptedPackage.maxBytes))
+        XCTAssertEqual(atCap.count, 48)
+        XCTAssertThrowsError(try SealedUpload(id: "synthetic-over", receiverKeyId: "synthetic-receiver",
+                                              deviceKeyId: "synthetic-device", approvalDigest: originalSha,
+                                              data: Data(repeating: 7, count: EncryptedPackage.maxBytes + 1)))
+        // A single exact chunk keeps count 1 with no trailing empty chunk.
+        let one = try SealedUpload(id: "synthetic-one", receiverKeyId: "synthetic-receiver",
+                                   deviceKeyId: "synthetic-device", approvalDigest: originalSha,
+                                   data: Data(repeating: 9, count: EncryptedPackage.chunkBytes))
+        XCTAssertEqual(one.count, 1)
+        XCTAssertThrowsError(try one.chunk(index: 1, issue: 3))
+    }
+
     func testFileUploadJournalPersistsAndRejectsDuplicates() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let journal = try FileUploadJournal(directory: directory)
