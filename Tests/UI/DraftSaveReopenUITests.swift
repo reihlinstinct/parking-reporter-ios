@@ -64,6 +64,17 @@ final class DraftSaveReopenUITests: XCTestCase {
         let store = "--preview-draft-store=\(UUID().uuidString)"
         var app = launch(["--preview-en", "--preview-entry-share", store])
         importSharedPhotoIntoReview(app)
+        let initialJPEG = app.buttons["Review outgoing JPEG"]
+        guard initialJPEG.waitForExistence(timeout: 10) else {
+            return XCTFail("Imported photo has no outgoing JPEG to review")
+        }
+        initialJPEG.tap()
+        let initialApproval = app.buttons["I reviewed this JPEG"]
+        guard initialApproval.waitForExistence(timeout: 10) else {
+            return XCTFail("Imported JPEG did not open for review")
+        }
+        initialApproval.tap()
+        XCTAssertTrue(app.buttons["JPEG reviewed"].waitForExistence(timeout: 10))
         let save = app.buttons["save-draft"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         save.tap()
@@ -73,6 +84,32 @@ final class DraftSaveReopenUITests: XCTestCase {
         app = launch(["--preview-en", store])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
         app.tabBars.firstMatch.buttons["My reports"].tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Open draft'")).firstMatch.waitForExistence(timeout: 10))
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Open draft'")).firstMatch
+        guard row.waitForExistence(timeout: 10) else { return XCTFail("Saved draft did not survive relaunch") }
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Review report"].waitForExistence(timeout: 10))
+        let reopenedJPEG = app.buttons["Review outgoing JPEG"]
+        guard reopenedJPEG.waitForExistence(timeout: 20) else {
+            return XCTFail("Reopened draft has no outgoing JPEG to review")
+        }
+        XCTAssertFalse(app.buttons["JPEG reviewed"].exists, "Review must not survive relaunch")
+        let send = app.buttons["Send"]
+        XCTAssertTrue(send.exists)
+        XCTAssertFalse(send.isEnabled)
+
+        reopenedJPEG.tap()
+        let approval = app.buttons["I reviewed this JPEG"]
+        guard approval.waitForExistence(timeout: 10) else {
+            return XCTFail("Regenerated JPEG did not open for review")
+        }
+        XCTAssertTrue(approval.isEnabled)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "synthetic-reopened-draft-outgoing-jpeg"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        approval.tap()
+        XCTAssertTrue(app.buttons["JPEG reviewed"].waitForExistence(timeout: 10))
+        XCTAssertTrue(send.exists)
+        XCTAssertFalse(send.isEnabled)
     }
 }

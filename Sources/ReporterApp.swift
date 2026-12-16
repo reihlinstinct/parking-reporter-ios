@@ -606,6 +606,17 @@ struct ContentView: View {
             savedDraftId = record.stableId
             savedDraftRevision = record.revision
             review = true
+            // Rebuild from the verified original, never from the display preview.
+            // resetReportState cleared the prior approval, even for identical bytes.
+            let token = revision
+            DispatchQueue.global(qos: .userInitiated).async {
+                let prepared = try? OutgoingEvidencePreparer.prepare(loaded.evidence)
+                DispatchQueue.main.async {
+                    guard revision == token else { return }
+                    preparedOutgoing = prepared
+                    outgoingPreparationFailed = prepared == nil
+                }
+            }
         } catch {
             status = language.text("לא ניתן לפתוח את הטיוטה; דבר לא השתנה", "The draft could not be opened; nothing changed")
         }
