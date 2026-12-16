@@ -12,8 +12,12 @@ final class ReportReviewAccessibilityUITests: XCTestCase {
     }
 
     private func assertMinimumTarget(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertGreaterThanOrEqual(element.frame.width, 44, file: file, line: line)
-        XCTAssertGreaterThanOrEqual(element.frame.height, 44, file: file, line: line)
+        let frame = element.frame
+        let minimum: CGFloat = 44
+        // XCUI coordinate conversion can move a 44pt edge by a few representable values.
+        let comparisonMinimum = minimum - 4 * minimum.ulp
+        XCTAssertGreaterThanOrEqual(frame.width, comparisonMinimum, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(frame.height, comparisonMinimum, file: file, line: line)
     }
 
     func testHebrewReviewFlowExposesLabeledControlsAndDisabledSendReason() {
