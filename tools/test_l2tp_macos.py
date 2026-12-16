@@ -75,7 +75,7 @@ class StatusSummaryTest(unittest.TestCase):
             l2tp_macos.record_readiness(2, 'Disconnected (Authentication failure)')
             l2tp_macos.record_readiness(3, '')
             self.assertEqual(l2tp_macos.READINESS, {
-                'checks': 3, 'last_classes': [],
+                'checks': 3, 'last_classes': ['authentication_hint', 'disconnected'],
                 'observed_classes': ['authentication_hint', 'connecting', 'disconnected'],
             })
 
@@ -139,6 +139,35 @@ class ConnectReadinessTest(unittest.TestCase):
             l2tp_macos.wait_for_connected_ppp(set())
         self.assertEqual(l2tp_macos.DIAGNOSTICS['sample'], 'last_readiness_poll')
         self.interfaces.assert_not_called()
+
+    def test_synthetic_parenthesized_connected_uses_first_new_numbered_ppp(self):
+        self.status.side_effect = ['Disconnected (Idle)'] * 4 + ['Connected (Ready)'] * 27
+        self.interfaces.return_value = {'ppp0', 'ppp1', 'ppp2'}
+        self.has_inet.return_value = True
+        self.assertEqual(l2tp_macos.wait_for_connected_ppp({'ppp0'}), 'ppp1')
+        self.has_inet.assert_called_once_with('ppp1')
+        self.assertEqual(self.status.call_count, 5)
+
+    def test_synthetic_parenthesized_progress_then_disconnect_fails_closed(self):
+        self.status.side_effect = (['Connecting (Negotiating)',
+                                    'Disconnected (Authentication failure)'] + [''] * 29)
+        with self.assertRaisesRegex(l2tp_macos.TunnelError, 'disconnected during bring-up'):
+            l2tp_macos.wait_for_connected_ppp(set())
+        self.assertEqual(self.status.call_count, 2)
+        self.assertEqual(l2tp_macos.DIAGNOSTICS, {
+            'classes': ['authentication_hint', 'disconnected'],
+            'sample': 'last_readiness_poll',
+        })
+        self.interfaces.assert_not_called()
+
+    def test_synthetic_unknown_or_contradictory_connected_does_not_probe_ppp(self):
+        for line in ('Connectedness (Ready)', 'Connected (Ready) trailing text',
+                     'Connected (peer disconnected)'):
+            with self.subTest(line=line):
+                self.status.return_value = line
+                with self.assertRaisesRegex(l2tp_macos.TunnelError, 'PPP did not become ready'):
+                    l2tp_macos.wait_for_connected_ppp(set())
+                self.interfaces.assert_not_called()
 
     def test_idle_timeout_never_accepts_connection_in_diagnostic_read(self):
         self.status.side_effect = ['Disconnected'] * 30 + ['Connected']

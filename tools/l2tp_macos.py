@@ -315,9 +315,22 @@ def record_readiness(check: int, status: str) -> None:
     """Keep fixed status classes observed during this attempt, never raw text."""
     classes = summarize_status(status)['classes']
     READINESS['checks'] = check
-    READINESS['last_classes'] = classes
+    if classes or 'last_classes' not in READINESS:
+        READINESS['last_classes'] = classes
     observed = set(READINESS.get('observed_classes', []))
     READINESS['observed_classes'] = sorted(observed.union(classes))
+
+
+def readiness_state(status: str) -> str:
+    """Read only a known first-line state, with an optional parenthesized detail."""
+    first = status.partition('\n')[0].strip()
+    match = re.fullmatch(r'(Connecting|Connected|Disconnected)(?: \(([^()]*)\))?', first)
+    if match is None:
+        return ''
+    state, detail = match.groups()
+    if state != 'Disconnected' and 'disconnected' in (detail or '').lower():
+        return ''
+    return state
 
 
 def wait_for_connected_ppp(before: set[str]) -> str:
@@ -330,7 +343,7 @@ def wait_for_connected_ppp(before: set[str]) -> str:
     for index in range(30):
         status = nc_status()
         record_readiness(index + 1, status)
-        state = status.partition('\n')[0].strip()
+        state = readiness_state(status)
         if state in ('Connecting', 'Connected'):
             began = True
         if state == 'Connected':
