@@ -51,11 +51,22 @@ final class EncryptedPackageTests: XCTestCase {
     func testMockCryptoRoundTripsEmptyPlaintextAndRejectsShortFrame() throws {
         let crypto = MockPackageCrypto()
         let context = Data("synthetic empty frame".utf8)
+        // Independent synthetic frame: MOCKENC1 followed by SHA-256 of the empty body's context.
+        let expected = Data("MOCKENC1".utf8) + Data([
+            0xd3, 0x6f, 0x06, 0x48, 0x8e, 0x23, 0x54, 0x9b,
+            0x86, 0xdb, 0x2d, 0x14, 0x7f, 0x61, 0x21, 0x5a,
+            0x31, 0x53, 0xb1, 0x1a, 0xa7, 0x30, 0xce, 0x72,
+            0x4f, 0xa5, 0x30, 0xaa, 0x93, 0xf7, 0xd3, 0x60
+        ])
         let ciphertext = try crypto.encrypt(plaintext: Data(), context: context)
-        XCTAssertEqual(ciphertext.count, 40)
-        XCTAssertEqual(try crypto.decrypt(ciphertext: ciphertext, context: context), Data())
-        XCTAssertThrowsError(try crypto.decrypt(ciphertext: Data(ciphertext.dropLast()), context: context))
-        XCTAssertThrowsError(try crypto.decrypt(ciphertext: ciphertext, context: Data()))
+        XCTAssertEqual(ciphertext, expected)
+        XCTAssertEqual(try crypto.decrypt(ciphertext: expected, context: context), Data())
+        XCTAssertThrowsError(try crypto.decrypt(ciphertext: Data(expected.dropLast()), context: context)) { error in
+            XCTAssertEqual(error as? PackageCryptoError, PackageCryptoError(message: "Bad frame"))
+        }
+        XCTAssertThrowsError(try crypto.decrypt(ciphertext: expected, context: Data())) { error in
+            XCTAssertEqual(error as? PackageCryptoError, PackageCryptoError(message: "Tampered ciphertext"))
+        }
     }
 
     func testGoldenVectorMatchesAndroidSenderAndReceiver() throws {
@@ -257,33 +268,46 @@ final class EncryptedPackageTests: XCTestCase {
     func testTamperingIsCaughtAtEveryLayer() throws {
         let crypto = MockPackageCrypto()
         let upload = try sealed(crypto: crypto)
-        var chunks = try (0..<upload.count).map { try upload.chunk(index: $0, issue: 7) }
-        // Flip one byte inside the last chunk's data payload.
-        var last = chunks[upload.count - 1]
-        let flipIndex = last.index(last.endIndex, offsetBy: -12)
-        let current = last[flipIndex]
-        last.replaceSubrange(flipIndex...flipIndex, with: current == "A" ? "B" : "A")
-        chunks[upload.count - 1] = last
-        XCTAssertThrowsError(try OfflineReceiver.open(manifestText: upload.manifest(), chunks: chunks,
-                                                      completionText: upload.completion(issue: 7),
-                                                      expectedIssue: 7, expectedReceiver: "synthetic-receiver",
-                                                      expectedDevice: "synthetic-device", crypto: crypto))
-        // A chunk claiming the wrong digest is rejected before assembly.
-        var forged = try PythonJson.loads(chunks[0])
-        forged = forged.setting("sha256", .string(String(repeating: "b", count: 64)))
-        let forgedText = try EncryptedPackage.canonical(forged)
-        var forgedChunks = chunks
-        forgedChunks[0] = forgedText
-        XCTAssertThrowsError(try OfflineReceiver.open(manifestText: upload.manifest(), chunks: forgedChunks,
-                                                      completionText: upload.completion(issue: 7),
-                                                      expectedIssue: 7, expectedReceiver: "synthetic-receiver",
-                                                      expectedDevice: "synthetic-device", crypto: crypto))
-        // Oversized chunk text is rejected without parsing.
-        let huge = String(repeating: " ", count: 48_001)
-        XCTAssertThrowsError(try OfflineReceiver.open(manifestText: upload.manifest(), chunks: [huge],
-                                                      completionText: upload.completion(issue: 7),
-                                                      expectedIssue: 7, expectedReceiver: "synthetic-receiver",
-                                                      expectedDevice: "synthetic-device", crypto: crypto))
+        let originalChunks = try (0..<upload.count).map { try upload.chunk(index: $0, issue: 7) }
+        let manifest = try upload.manifest()
+        let completion = try upload.completion(issue: 7)
+        func open(_ chunks: [String]) throws -> OfflineReceiver.Received {
+            try OfflineReceiver.open(manifestText: manifest, chunks: chunks, completionText: completion,
+                                     expectedIssue: 7, expectedReceiver: "synthetic-receiver",
+                                     expectedDevice: "synthetic-device", crypto: crypto)
+        }
+        XCTAssertEqual(try open(originalChunks).jpeg, photo)
+
+        // Change one decoded byte while preserving the JSON, headers and chunk length.
+        let lastIndex = originalChunks.count - 1
+        let last = try PythonJson.loads(originalChunks[lastIndex])
+        let encoded = try XCTUnwrap(last.value("data")?.stringValue)
+        var bytes = try XCTUnwrap(Data(base64Encoded: encoded))
+        let firstByte = try XCTUnwrap(bytes.first)
+        bytes[bytes.startIndex] = firstByte ^ 1
+        var changedPayload = originalChunks
+        changedPayload[lastIndex] = try EncryptedPackage.canonical(
+            last.setting("data", .string(bytes.base64EncodedString())))
+        XCTAssertThrowsError(try open(changedPayload)) { error in
+            XCTAssertEqual(error as? PackageError, PackageError.rejected("Package digest mismatch"))
+        }
+
+        // Start from the untouched upload each time; change only the chunk header digest.
+        let first = try PythonJson.loads(originalChunks[0])
+        let wrongDigest = String(repeating: "b", count: 64)
+        XCTAssertNotEqual(first.value("sha256")?.stringValue, wrongDigest)
+        var wrongHeader = originalChunks
+        wrongHeader[0] = try EncryptedPackage.canonical(first.setting("sha256", .string(wrongDigest)))
+        XCTAssertThrowsError(try open(wrongHeader)) { error in
+            XCTAssertEqual(error as? PackageError, PackageError.rejected("Bad chunk header"))
+        }
+
+        // Keep the complete chunk array so the manifest-count check does not mask the limit.
+        var oversized = originalChunks
+        oversized[0] = String(repeating: " ", count: 48_001)
+        XCTAssertThrowsError(try open(oversized)) { error in
+            XCTAssertEqual(error as? PackageError, PackageError.rejected("Chunk too large"))
+        }
     }
 
     func testEncryptedChunkTransportCommitsLastAndPrewritesJournal() throws {
