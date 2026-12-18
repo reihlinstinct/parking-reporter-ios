@@ -284,17 +284,19 @@ final class FileReportDraftLedger: ReportLedgerProviding {
         return record
     }
 
-    /// Explicit deletion, revision-checked. The record file is removed
-    /// first; a failed original removal then leaves an orphan that
-    /// sweepUnreferencedOriginals() collects, never a dangling reference.
+    /// Explicit deletion, revision-checked. Prove ownership against the complete
+    /// inventory before changing anything. A legacy shared original must survive
+    /// until the last draft referencing its file is removed.
     func delete(stableId: String, expectedRevision: Int64) throws {
         try withTransaction {
-            guard let existing = try read(stableId) else { throw Failure.missingRecord }
-            guard existing.revision == expectedRevision else { throw Failure.staleRevision }
-            try verifyEvidence(existing)
-            try FileManager.default.removeItem(at: file(stableId))
+            let existing = try readForUpdate(stableId, expectedRevision: expectedRevision)
+            let inventory = try readInventory()
+            let shared = inventory.contains { $0.stableId != stableId && $0.photoId == existing.photoId }
             let original = try evidence.load(id: existing.photoId, expectedSHA256: existing.photoSHA256)
-            try FileManager.default.removeItem(at: original.originalURL)
+            // Removing the record first can leave an orphan after an I/O failure,
+            // but must never leave a remaining record pointing to a deleted file.
+            try FileManager.default.removeItem(at: file(stableId))
+            if !shared { try FileManager.default.removeItem(at: original.originalURL) }
         }
     }
 

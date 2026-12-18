@@ -453,6 +453,54 @@ final class ReportDraftLedgerTests: XCTestCase {
         }
     }
 
+    func testDeletingLegacySharedDraftKeepsOriginalUntilLastReference() throws {
+        try isolated { parent, evidence, ledger in
+            let originalBytes = try bytes()
+            let photo = try evidence.importBytes(originalBytes)
+            _ = try ledger.saveNew(draft: ReportDraft(), photo: photo, stableId: "first")
+            let root = parent.appendingPathComponent("drafts")
+            // Construct pre-existing shared state without weakening saveNew's duplicate check.
+            let first = try Data(contentsOf: root.appendingPathComponent("first.json"))
+            var second = try XCTUnwrap(JSONSerialization.jsonObject(with: first) as? [String: Any])
+            second["stableId"] = "second"
+            let secondBytes = try JSONSerialization.data(withJSONObject: second)
+            let secondFile = root.appendingPathComponent("second.json")
+            try secondBytes.write(to: secondFile)
+            XCTAssertEqual(try ledger.inventory().map(\.stableId), ["first", "second"])
+
+            try ledger.delete(stableId: "first", expectedRevision: 1)
+            XCTAssertEqual(try ledger.inventory().map(\.stableId), ["second"])
+            XCTAssertEqual(try Data(contentsOf: secondFile), secondBytes)
+            XCTAssertEqual(try Data(contentsOf: photo.originalURL), originalBytes)
+            try ledger.delete(stableId: "second", expectedRevision: 1)
+            XCTAssertTrue(try ledger.inventory().isEmpty)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: photo.originalURL.path))
+        }
+    }
+
+    func testDeletionRefusesIncompleteInventoryWithoutMutatingFiles() throws {
+        try isolated { parent, evidence, ledger in
+            let originalBytes = try bytes()
+            let photo = try evidence.importBytes(originalBytes)
+            _ = try ledger.saveNew(draft: ReportDraft(), photo: photo, stableId: "target")
+            let root = parent.appendingPathComponent("drafts")
+            let target = root.appendingPathComponent("target.json")
+            let targetBytes = try Data(contentsOf: target)
+            let unreadable = root.appendingPathComponent("broken.json")
+            let brokenBytes = Data("not a ledger record".utf8)
+            try brokenBytes.write(to: unreadable)
+
+            XCTAssertThrowsError(try ledger.delete(stableId: "target", expectedRevision: 1)) { error in
+                guard case FileReportDraftLedger.Failure.corruptRecord = error else {
+                    return XCTFail("expected corruptRecord, got \(error)")
+                }
+            }
+            XCTAssertEqual(try Data(contentsOf: target), targetBytes)
+            XCTAssertEqual(try Data(contentsOf: unreadable), brokenBytes)
+            XCTAssertEqual(try Data(contentsOf: photo.originalURL), originalBytes)
+        }
+    }
+
     func testSweepRemovesOnlyOrphanOriginals() throws {
         try isolated { _, evidence, ledger in
             let referenced = try evidence.importBytes(bytes())
