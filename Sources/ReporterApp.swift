@@ -118,11 +118,18 @@ struct ContentView: View {
             _captureTime = State(initialValue: wall.string(from: Date()))
         }
     }
+    /// Preview/demo runs (UI tests, screenshots) never touch the network: only the bundled
+    /// index and already-cached shards may answer, so a missing shard reports unavailable.
+    static func previewAddressFetcher() -> AddressShardFetcher {
+        { _ in throw AddressError.unavailable("Preview builds do not fetch address data") }
+    }
+
     private static func makeRepository(preview: Bool) -> AddressRepository? {
         guard let indexData = try? AddressRepository.bundledIndexData(),
               let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
                 .appendingPathComponent("address-cache", isDirectory: true) else { return nil }
-        return try? AddressRepository(directory: dir, indexData: indexData, fetcher: AddressRepository.liveFetcher())
+        return try? AddressRepository(directory: dir, indexData: indexData,
+                                      fetcher: preview ? previewAddressFetcher() : AddressRepository.liveFetcher())
     }
     var body: some View {
         NavigationView {
