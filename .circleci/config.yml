@@ -16,7 +16,7 @@ jobs:
             git -c http.followRedirects=false fetch --depth=1 https://github.com/reihlinstinct/parking-reporter-ios.git "$EXPECTED"
             git checkout -q --detach FETCH_HEAD
             test "$(git rev-parse HEAD)" = "$EXPECTED"
-            git log -1 --format='Exact test source: %H (tree %T)'
+            git --no-pager log -1 --format='Exact test source: %H (tree %T)'
             xcodebuild -version
             xcrun simctl list runtimes
             run_draft_checks() {
