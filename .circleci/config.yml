@@ -1,0 +1,48 @@
+version: 2.1
+jobs:
+  draft-simulator:
+    macos:
+      xcode: '26.5'
+    resource_class: m4pro.medium
+    steps:
+      - run:
+          name: Test the pinned draft review on an installed simulator
+          no_output_timeout: 8m
+          command: |
+            set -euo pipefail
+            EXPECTED=fb40133d25c489ddc525a4769c572ef508ba3418
+            git init -q source
+            cd source
+            git -c http.followRedirects=false fetch --depth=1 https://github.com/reihlinstinct/parking-reporter-ios.git "$EXPECTED"
+            git checkout -q --detach FETCH_HEAD
+            test "$(git rev-parse HEAD)" = "$EXPECTED"
+            git log -1 --format='Exact test source: %H (tree %T)'
+            xcodebuild -version
+            xcrun simctl list runtimes
+            cat > /tmp/circle-draft-test.sh <<'DRAFT_TEST'
+              brew install xcodegen
+              xcodegen generate
+              UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d, reverse=True) if "SimRuntime.iOS" in r for x in d[r] if x["isAvailable"] and x["name"].startswith("iPhone")))')
+              test -n "$UDID"
+              xcrun simctl boot "$UDID" || test "$(xcrun simctl list devices | grep -F "$UDID" | grep -c Booted)" = 1
+              xcrun simctl bootstatus "$UDID" -b
+              xcodebuild -project ParkingReporter.xcodeproj -scheme ParkingReporter -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -resultBundlePath build/DraftSupplemental.xcresult -parallel-testing-enabled NO -only-testing:ParkingReporterUITests/DraftSaveReopenUITests/testSavedDraftSurvivesRelaunch -only-testing:ParkingReporterTests/ReportDraftLedgerTests/testConfirmedDraftDetailsRoundTripAndEditsInvalidateReview -only-testing:ParkingReporterTests/ReportDraftLedgerTests/testLegacyDraftLeavesNewDetailsUnsetAndMalformedPointFailsClosed CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
+            DRAFT_TEST
+            python3 - <<'PYTHON'
+            import os, signal, subprocess
+            task = subprocess.Popen(['bash', '-euo', 'pipefail', '/tmp/circle-draft-test.sh'], start_new_session=True)
+            try:
+                raise SystemExit(task.wait(timeout=28 * 60))
+            except subprocess.TimeoutExpired:
+                os.killpg(task.pid, signal.SIGKILL)
+                task.wait()
+                raise SystemExit('Focused simulator check exceeded the 28-minute limit')
+            PYTHON
+      - store_artifacts:
+          path: source/build/DraftSupplemental.xcresult
+          destination: DraftSupplemental.xcresult
+workflows:
+  draft-supplemental-manual:
+    when: pipeline.event.name == "api"
+    jobs:
+      - draft-simulator
