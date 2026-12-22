@@ -64,6 +64,19 @@ final class DraftSaveReopenUITests: XCTestCase {
         let store = "--preview-draft-store=\(UUID().uuidString)"
         var app = launch(["--preview-en", "--preview-entry-share", store])
         importSharedPhotoIntoReview(app)
+        // The generated share JPEG carries no EXIF time. Set a report time
+        // through the actual editor, then prove it survives process restart.
+        let manualTime = "2026-12-01 09:07:00"
+        let editTime = app.buttons["Edit Photo time"]
+        guard editTime.waitForExistence(timeout: 10) else { return XCTFail("Photo time editor did not appear") }
+        editTime.tap()
+        let timeField = app.textFields["Photo time"]
+        guard focusForTyping(timeField, in: app) else { return }
+        timeField.typeText(manualTime)
+        waitForTypedValue(manualTime, in: timeField)
+        app.navigationBars["Edit detail"].buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts[manualTime].waitForExistence(timeout: 10))
+
         let initialJPEG = app.buttons["Review outgoing JPEG"]
         guard initialJPEG.waitForExistence(timeout: 10) else {
             return XCTFail("Imported photo has no outgoing JPEG to review")
@@ -88,6 +101,8 @@ final class DraftSaveReopenUITests: XCTestCase {
         guard row.waitForExistence(timeout: 10) else { return XCTFail("Saved draft did not survive relaunch") }
         row.tap()
         XCTAssertTrue(app.navigationBars["Review report"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts[manualTime].waitForExistence(timeout: 10),
+                      "Reopen must use the entered time, not derive it from EXIF")
         let reopenedJPEG = app.buttons["Review outgoing JPEG"]
         guard reopenedJPEG.waitForExistence(timeout: 20) else {
             return XCTFail("Reopened draft has no outgoing JPEG to review")

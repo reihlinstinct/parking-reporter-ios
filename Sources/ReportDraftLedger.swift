@@ -8,6 +8,21 @@ struct ReportDraft: Equatable {
     var address: String = ""      // user-confirmed address text
     var reportText: String = ""   // description body
     var plate: String = ""        // normalized plate
+    var reportTime: String? = nil  // nil for legacy records; empty is an explicit value
+    var confirmedPoint: ConfirmedPoint? = nil
+
+    struct ConfirmedPoint: Equatable {
+        let latitude: Double
+        let longitude: Double
+
+        init?(latitude: Double?, longitude: Double?) {
+            guard let latitude = latitude, let longitude = longitude,
+                  latitude.isFinite, longitude.isFinite,
+                  (-90.0...90.0).contains(latitude), (-180.0...180.0).contains(longitude) else { return nil }
+            self.latitude = latitude
+            self.longitude = longitude
+        }
+    }
 }
 
 /// One stored draft as the ledger persists it: the stable id the future
@@ -50,7 +65,7 @@ final class FileReportDraftLedger: ReportLedgerProviding {
         case duplicateEvidence, unsupportedVersion, corruptRecord
     }
 
-    static let encodingVersion: Int64 = 1
+    static let encodingVersion: Int64 = 2
 
     // The ledger lives in the app container; the share extension only writes
     // to SharedInbox. One process-wide lock covers all ledger instances and
@@ -117,6 +132,10 @@ final class FileReportDraftLedger: ReportLedgerProviding {
                 ("address", .string(record.draft.address)),
                 ("reportText", .string(record.draft.reportText)),
                 ("plate", .string(record.draft.plate)),
+                ("reportTime", record.draft.reportTime.map(PyValue.string) ?? .null),
+                ("confirmedPoint", record.draft.confirmedPoint.map {
+                    PyValue.object([("latitude", .double($0.latitude)), ("longitude", .double($0.longitude))])
+                } ?? .null),
             ])),
             ("reviewedDigest", record.reviewedDigest.map { PyValue.string($0) } ?? .null),
         ])
@@ -124,8 +143,8 @@ final class FileReportDraftLedger: ReportLedgerProviding {
 
     private func decode(_ parsed: PyValue) throws -> StoredDraftRecord {
         guard case .object = parsed,
-              parsed.value("version")?.intValue != nil else { throw Failure.corruptRecord }
-        guard parsed.value("version")?.intValue == Self.encodingVersion else { throw Failure.unsupportedVersion }
+              case .int(let version)? = parsed.value("version") else { throw Failure.corruptRecord }
+        guard version == 1 || version == Self.encodingVersion else { throw Failure.unsupportedVersion }
         guard let stableId = parsed.value("stableId")?.stringValue,
               let revision = parsed.value("revision")?.intValue, revision >= 1,
               let photoIdRaw = parsed.value("photoId")?.stringValue,
@@ -147,6 +166,30 @@ final class FileReportDraftLedger: ReportLedgerProviding {
               let address = draft.value("address")?.stringValue,
               let reportText = draft.value("reportText")?.stringValue,
               let plate = draft.value("plate")?.stringValue else { throw Failure.corruptRecord }
+        let reportTime: String?
+        let confirmedPoint: ReportDraft.ConfirmedPoint?
+        if version == 1 {
+            // Old drafts never had a confirmed location or an entered time.
+            reportTime = nil
+            confirmedPoint = nil
+        } else {
+            switch draft.value("reportTime") {
+            case .some(.null): reportTime = nil
+            case .some(.string(let value)): reportTime = value
+            default: throw Failure.corruptRecord
+            }
+            switch draft.value("confirmedPoint") {
+            case .some(.null): confirmedPoint = nil
+            case .some(.object(let entries)):
+                let point = PyValue.object(entries)
+                guard let valid = ReportDraft.ConfirmedPoint(latitude: draftNumber(point.value("latitude")),
+                                                            longitude: draftNumber(point.value("longitude"))) else {
+                    throw Failure.corruptRecord
+                }
+                confirmedPoint = valid
+            default: throw Failure.corruptRecord
+            }
+        }
         return StoredDraftRecord(
             stableId: stableId, revision: revision,
             photoId: photoId, photoSHA256: photoSHA256,
@@ -154,8 +197,18 @@ final class FileReportDraftLedger: ReportLedgerProviding {
                 subject: subject,
                 address: address,
                 reportText: reportText,
-                plate: plate),
+                plate: plate,
+                reportTime: reportTime,
+                confirmedPoint: confirmedPoint),
             reviewedDigest: reviewed)
+    }
+
+    private func draftNumber(_ value: PyValue?) -> Double? {
+        switch value {
+        case .some(.int(let int)): return Double(int)
+        case .some(.double(let number)): return number
+        default: return nil
+        }
     }
 
     private func write(_ record: StoredDraftRecord) throws {
@@ -263,6 +316,9 @@ final class FileReportDraftLedger: ReportLedgerProviding {
                 && existing.draft.address.utf8.elementsEqual(draft.address.utf8)
                 && existing.draft.reportText.utf8.elementsEqual(draft.reportText.utf8)
                 && existing.draft.plate.utf8.elementsEqual(draft.plate.utf8)
+                && existing.draft.reportTime.map { Array($0.utf8) } == draft.reportTime.map { Array($0.utf8) }
+                && existing.draft.confirmedPoint?.latitude.bitPattern == draft.confirmedPoint?.latitude.bitPattern
+                && existing.draft.confirmedPoint?.longitude.bitPattern == draft.confirmedPoint?.longitude.bitPattern
             return try writeNextRevision(existing, draft: draft, reviewedDigest: unchanged ? existing.reviewedDigest : nil)
         }
     }

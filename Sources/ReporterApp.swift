@@ -226,7 +226,13 @@ struct ContentView: View {
             .sheet(item: $detailEditor) { field in
                 NavigationView {
                     Form {
-                        if field == .location { TextField(language.text("מיקום", "Location"), text: $location) }
+                        if field == .location {
+                            TextField(language.text("מיקום", "Location"), text: Binding(
+                                get: { location }, set: { value in
+                                    if !location.utf8.elementsEqual(value.utf8) { draft.beginManualLocation() }
+                                    location = value
+                                }))
+                        }
                         if field == .time { TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime) }
                     }.navigationTitle(language.text("עריכת פרט", "Edit detail")).toolbar { Button(language.text("סיום", "Done")) { detailEditor = nil } }
                 }.environment(\.layoutDirection, language.direction)
@@ -553,7 +559,10 @@ struct ContentView: View {
     private func saveDraft() {
         guard let original = storedOriginal else { return }
         let content = ReportDraft(subject: draft.subjectCode ?? (category == .unknown ? "" : category.rawValue),
-                                  address: location, reportText: draft.description, plate: plate)
+                                  address: location, reportText: draft.description, plate: plate,
+                                  reportTime: reportTime,
+                                  confirmedPoint: ReportDraft.ConfirmedPoint(latitude: draft.confirmedLatitude,
+                                                                             longitude: draft.confirmedLongitude))
         do {
             let saved: StoredDraftRecord
             if let id = savedDraftId, let revision = savedDraftRevision {
@@ -585,7 +594,12 @@ struct ContentView: View {
             resetReportState()
             storedOriginal = loaded
             image = preview
-            reportTime = loaded.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ") ?? ""
+            reportTime = record.draft.reportTime
+                ?? loaded.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ")
+                ?? ""
+            draft.confirmedTime = reportTime
+            draft.confirmedLatitude = record.draft.confirmedPoint?.latitude
+            draft.confirmedLongitude = record.draft.confirmedPoint?.longitude
             captureTime = loaded.evidence.capturedWallTime ?? ""
             if !record.draft.plate.isEmpty {
                 recognition = PlateRecognition(candidates: [record.draft.plate], confidence: 1)
