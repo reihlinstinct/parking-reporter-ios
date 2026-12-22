@@ -19,7 +19,7 @@ jobs:
             git log -1 --format='Exact test source: %H (tree %T)'
             xcodebuild -version
             xcrun simctl list runtimes
-            cat > /tmp/circle-draft-test.sh <<'DRAFT_TEST'
+            run_draft_checks() {
               brew install xcodegen
               xcodegen generate
               UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d, reverse=True) if "SimRuntime.iOS" in r for x in d[r] if x["isAvailable"] and x["name"].startswith("iPhone")))')
@@ -27,17 +27,17 @@ jobs:
               xcrun simctl boot "$UDID" || test "$(xcrun simctl list devices | grep -F "$UDID" | grep -c Booted)" = 1
               xcrun simctl bootstatus "$UDID" -b
               xcodebuild -project ParkingReporter.xcodeproj -scheme ParkingReporter -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -resultBundlePath build/DraftSupplemental.xcresult -parallel-testing-enabled NO -only-testing:ParkingReporterUITests/DraftSaveReopenUITests/testSavedDraftSurvivesRelaunch -only-testing:ParkingReporterTests/ReportDraftLedgerTests/testConfirmedDraftDetailsRoundTripAndEditsInvalidateReview -only-testing:ParkingReporterTests/ReportDraftLedgerTests/testLegacyDraftLeavesNewDetailsUnsetAndMalformedPointFailsClosed CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
-            DRAFT_TEST
-            python3 - <<'PYTHON'
-            import os, signal, subprocess
-            task = subprocess.Popen(['bash', '-euo', 'pipefail', '/tmp/circle-draft-test.sh'], start_new_session=True)
+            }
+            python3 -c '
+            import os, signal, subprocess, sys
+            task = subprocess.Popen(["bash", "-euo", "pipefail", "-c", sys.argv[1] + "\nrun_draft_checks"], start_new_session=True)
             try:
                 raise SystemExit(task.wait(timeout=28 * 60))
             except subprocess.TimeoutExpired:
                 os.killpg(task.pid, signal.SIGKILL)
                 task.wait()
-                raise SystemExit('Focused simulator check exceeded the 28-minute limit')
-            PYTHON
+                raise SystemExit("Focused simulator check exceeded the 28-minute limit")
+            ' "$(declare -f run_draft_checks)"
       - store_artifacts:
           path: source/build/DraftSupplemental.xcresult
           destination: DraftSupplemental.xcresult
