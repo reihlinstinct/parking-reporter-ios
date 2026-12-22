@@ -162,6 +162,26 @@ final class AddressReviewModelTests: XCTestCase {
         XCTAssertEqual(model.address, "")
         XCTAssertEqual(AddressApply.location(existing: "הרצל 5", model: model), "הרצל 5")
     }
+    func testHouseWritebackPreservesFallbackButActualEditInvalidatesLookup() {
+        var model = AddressReviewModel(photoLatitude: nil, photoLongitude: nil)
+        model.updateHouse("1")
+        let token = model.lookupToken()
+        XCTAssertTrue(model.deliver(token: token, result: .failure(AddressError.noCoverage)))
+        XCTAssertTrue(model.lookupUnsupported)
+
+        // A same-value writeback from the binding must behave like refocus.
+        model.updateHouse("1")
+        XCTAssertTrue(model.lookupUnsupported)
+        XCTAssertTrue(model.isCurrent(token))
+
+        model.updateHouse("2")
+        XCTAssertEqual(model.house, "2")
+        XCTAssertFalse(model.lookupUnsupported)
+        XCTAssertFalse(model.isCurrent(token))
+        XCTAssertFalse(model.deliver(token: token, result: .failure(AddressError.noCoverage)))
+        XCTAssertFalse(model.lookupUnsupported)
+    }
+
     func testNoCoverageIsReportedAsCoverageGapNotTypo() {
         var model = AddressReviewModel(photoLatitude: nil, photoLongitude: nil)
         let token = model.lookupToken()

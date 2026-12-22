@@ -303,11 +303,65 @@ def summarize_status(text: str) -> dict[str, object]:
         'connected': ('connected' in low and 'disconnected' not in low),
         'connecting': ('connecting' in low),
         'disconnected': ('disconnected' in low),
-        'authentication_failed': ('authentication' in low or 'shared secret' in low),
+        # A client status mention is a hint, never proof of a credential failure.
+        'authentication_hint': ('authentication' in low or 'shared secret' in low),
         'peer_no_response': ('not responding' in low or 'no response' in low),
         'device_error': ('ppp' in low and 'error' in low),
     }
     return {'classes': sorted(k for k, v in classes.items() if v)}
+
+
+def record_readiness(check: int, status: str) -> None:
+    """Keep fixed status classes observed during this attempt, never raw text."""
+    classes = summarize_status(status)['classes']
+    READINESS['checks'] = check
+    if classes or 'last_classes' not in READINESS:
+        READINESS['last_classes'] = classes
+    observed = set(READINESS.get('observed_classes', []))
+    READINESS['observed_classes'] = sorted(observed.union(classes))
+
+
+def readiness_state(status: str) -> str:
+    """Read only a known first-line state, with an optional parenthesized detail."""
+    first = status.partition('\n')[0].strip()
+    match = re.fullmatch(r'(Connecting|Connected|Disconnected)(?: \(([^()]*)\))?', first)
+    if match is None:
+        return ''
+    state, detail = match.groups()
+    if state != 'Disconnected' and 'disconnected' in (detail or '').lower():
+        return ''
+    return state
+
+
+def wait_for_connected_ppp(before: set[str]) -> str:
+    """Allow initial idle within 30 counted polls, at most 29 sleeps.
+
+    Per-command timeouts are separate from the workflow's 20-minute cap.
+    A final diagnostic-only read cannot make the interface ready.
+    """
+    began = False
+    for index in range(30):
+        status = nc_status()
+        record_readiness(index + 1, status)
+        state = readiness_state(status)
+        if state in ('Connecting', 'Connected'):
+            began = True
+        if state == 'Connected':
+            new = sorted(ppp_interfaces() - before)
+            # Preserve the previous narrow selection: do not try a later
+            # candidate if the first new interface has no IPv4 address.
+            if new and interface_has_inet(new[0]):
+                return new[0]
+        if state == 'Disconnected' and began:
+            DIAGNOSTICS.update(summarize_status(status))
+            DIAGNOSTICS['sample'] = 'last_readiness_poll'
+            raise TunnelError('VPN client disconnected during bring-up')
+        if index < 29:
+            time.sleep(1)
+    # Diagnostic-only read. It cannot admit a connection.
+    DIAGNOSTICS.update(summarize_status(nc_status()))
+    DIAGNOSTICS['sample'] = 'post_timeout_read'
+    raise TunnelError('VPN PPP did not become ready')
 
 
 def ppp_interfaces() -> set[str]:
@@ -530,24 +584,7 @@ def up(env: Mapping[str, str]) -> None:
     before = ppp_interfaces()
     run('scutil', '--nc', 'start', SERVICE_NAME)
     stage('connect_wait')
-    iface = ''
-    for index in range(30):
-        status = nc_status()
-        READINESS.update({'checks': index + 1})
-        READINESS.update(summarize_status(status)['classes'] and
-                         {'last_classes': summarize_status(status)['classes']} or {})
-        if status.startswith('Connected'):
-            new = ppp_interfaces() - before
-            iface = sorted(new)[0] if new else ''
-            if iface and interface_has_inet(iface):
-                break
-        if 'Disconnected' in status and index >= 3:
-            DIAGNOSTICS.update(summarize_status(status))
-            raise TunnelError('VPN client disconnected during bring-up')
-        time.sleep(1)
-    else:
-        DIAGNOSTICS.update(summarize_status(nc_status()))
-        raise TunnelError('VPN PPP did not become ready')
+    iface = wait_for_connected_ppp(before)
     stage('verify_transport_pin')
     # macOS pins the peer host route itself; if it did not, pin it now and
     # refuse to continue when the transport would loop through the tunnel.
@@ -571,6 +608,8 @@ FIXED_CLASSES = {
     'invalid credential characters': 'invalid_credential_characters',
     'VPN credential format unsupported': 'credential_format_unsupported',
     'VPN service not registered with the system': 'service_not_registered',
+    'VPN client disconnected during bring-up': 'client_disconnected_during_bringup',
+    'VPN PPP did not become ready': 'ppp_not_ready',
 }
 
 

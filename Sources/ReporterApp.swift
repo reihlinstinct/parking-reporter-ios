@@ -366,6 +366,7 @@ struct ContentView: View {
                         }
                     }
                     Text(language.text("בדקו את סוג הדיווח, המיקום ומועד הצילום. נתוני התמונה הם הצעה, לא הוכחה לעבירה.", "Check the category, location and photo time. Photo metadata is a suggestion, not proof of an offence.")).font(.caption).foregroundColor(.secondary)
+                        .accessibilityIdentifier("review-photo-metadata-guidance")
                     Button { addAnother = true } label: {
                         Label(language.text("דיווח נוסף", "Add another report"), systemImage: "plus.circle")
                     }.frame(minHeight: 44).accessibilityIdentifier("add-another-report")
@@ -403,7 +404,7 @@ struct ContentView: View {
             if field == .category {
                 Button { topicPicker = true } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel(language.text("תיקון סוג דיווח", "Correct category")).accessibilityIdentifier("open-topic-picker")
             } else if field == .location {
-                Button { addressEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title).accessibilityIdentifier("open-address-editor")
+                Button { addressEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ") + language.text("מיקום", "Location")).accessibilityIdentifier("open-address-editor")
             } else {
                 Button { detailEditor = field } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title)
             }
