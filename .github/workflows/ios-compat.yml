@@ -7,6 +7,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   compat:
+    # Required status contexts must not follow physical runner label changes.
+    name: ${{ matrix.check_name }}
     if: github.event.repository.private == false
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -16,9 +18,23 @@ jobs:
         include:
           # Only simulator runtimes that are preinstalled on the runner image are used. Nothing is
           # downloaded, so there is no unpinned runtime fetch. A missing runtime fails the job.
-          - { runner: macos-15, pick: oldest, label: macos15-oldest }
-          - { runner: macos-15, pick: newest, label: macos15-newest }
-          - { runner: macos-26, pick: newest, label: macos26-newest }
+          # Match the oldest available iOS and preferred device on the ARM image.
+          # The December 15 Intel and ARM macOS 15 images both list iOS 18.5.
+          - runner: macos-15-intel
+            pick: oldest
+            label: macos15-oldest
+            check_name: compat (macos-15, oldest, macos15-oldest)
+            expected_runtime: '18.5'
+          - runner: macos-15
+            pick: newest
+            label: macos15-newest
+            check_name: compat (macos-15, newest, macos15-newest)
+            expected_runtime: ''
+          - runner: macos-26
+            pick: newest
+            label: macos26-newest
+            check_name: compat (macos-26, newest, macos26-newest)
+            expected_runtime: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
@@ -26,20 +42,28 @@ jobs:
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: Select an installed simulator runtime
+        env:
+          EXPECTED_RUNTIME: ${{ matrix.expected_runtime }}
         run: |
           xcodebuild -version
           xcrun simctl list runtimes
           xcrun simctl list runtimes -j > /tmp/runtimes.json
           python3 - "${{ matrix.pick }}" <<'PY' > /tmp/sim.env
-          import json, sys
+          import json, os, sys
           pick = sys.argv[1]
           rts = [r for r in json.load(open('/tmp/runtimes.json'))['runtimes'] if r['name'].startswith('iOS') and r['isAvailable']]
           if not rts:
               raise SystemExit('no iOS simulator runtime installed on this image')
           rts.sort(key=lambda r: [int(x) for x in r['version'].split('.')])
           rt = rts[0] if pick == 'oldest' else rts[-1]
+          expected = os.environ['EXPECTED_RUNTIME']
+          if expected and rt['version'] != expected:
+              raise SystemExit(f'expected {pick} iOS {expected}, found {rt["version"]}')
           types = [t for t in rt['supportedDeviceTypes'] if t['name'].startswith('iPhone')]
-          choice = next((t for t in types if t['name'].startswith('iPhone SE (3rd')), types[0])
+          preferred = next((t for t in types if t['name'].startswith('iPhone SE (3rd')), None)
+          if expected and preferred is None:
+              raise SystemExit(f'expected iPhone SE (3rd generation) on iOS {expected}')
+          choice = preferred or types[0]
           print('RT=%s' % rt['identifier']); print('TYPE=%s' % choice['identifier']); print('RTVER=%s' % rt['version'])
           PY
           cat /tmp/sim.env
