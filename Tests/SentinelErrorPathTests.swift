@@ -38,8 +38,7 @@ final class SentinelErrorPathTests: XCTestCase {
                         municipalSubscriptionKey: keySentinel, municipalUsername: userSentinel, municipalPassword: passSentinel)
     }
 
-    private func assertNoSentinel(_ bytes: Data?, _ label: String) {
-        guard let bytes else { return }
+    private func assertNoSentinel(_ bytes: Data, _ label: String) {
         // Name the leaked field, never the value: failure logs must not carry
         // the sentinel itself (#138). Safe today only because values are synthetic.
         for (field, sentinel) in [("subscription key", keySentinel), ("username", userSentinel), ("password", passSentinel)] {
@@ -56,7 +55,7 @@ final class SentinelErrorPathTests: XCTestCase {
     /// message carry the fixed IDs, never credential values.
     func testRecordAndSendUnavailableMessageCarryIDsNotSentinels() throws {
         try pipeline.save(sentinelProfile(), touchedMunicipal: ["subscription_key", "api_username", "api_password"])
-        assertNoSentinel(try? Data(contentsOf: missing.fileURL()), "missing-field record")
+        assertNoSentinel(try Data(contentsOf: missing.fileURL()), "missing-field record")
 
         // Partly blank profile: the message lists the blank fields' fixed IDs only.
         var partial = sentinelProfile()
@@ -86,6 +85,8 @@ final class SentinelErrorPathTests: XCTestCase {
     /// testFailedWriteRestoresPreviousRecordWithoutSentinel below.
     func testFailedSaveLeavesNoSentinelInRecordOrError() throws {
         try pipeline.save(sentinelProfile(), touchedMunicipal: ["subscription_key", "api_username", "api_password"])
+        let recordBefore = try Data(contentsOf: missing.fileURL())
+        let profileBefore = try Data(contentsOf: store.fileURL())
         SecItemDelete([kSecClass as String: kSecClassGenericPassword,
                        kSecAttrService as String: "org.sidewalks.ParkingReporter.tests.sentinel.\(id)",
                        kSecAttrAccount as String: "sentinel-\(id)",
@@ -94,8 +95,12 @@ final class SentinelErrorPathTests: XCTestCase {
             assertNoSentinel(String(describing: error), "thrown error description")
             assertNoSentinel(error.localizedDescription, "thrown error localizedDescription")
         }
-        assertNoSentinel(try? Data(contentsOf: missing.fileURL()), "missing-field record after failed save")
-        assertNoSentinel(try? Data(contentsOf: store.fileURL()), "profile file after failed save")
+        let recordAfter = try Data(contentsOf: missing.fileURL())
+        let profileAfter = try Data(contentsOf: store.fileURL())
+        XCTAssertTrue(recordAfter == recordBefore, "failed fresh read must leave the record unchanged")
+        XCTAssertTrue(profileAfter == profileBefore, "failed fresh read must leave the profile unchanged")
+        assertNoSentinel(recordAfter, "missing-field record after failed save")
+        assertNoSentinel(profileAfter, "profile file after failed save")
     }
 
     /// Failure path: corrupt storage makes the merge's fresh read throw; the error
@@ -108,7 +113,8 @@ final class SentinelErrorPathTests: XCTestCase {
             assertNoSentinel(String(describing: error), "corrupt-storage error description")
             assertNoSentinel(error.localizedDescription, "corrupt-storage error localizedDescription")
         }
-        assertNoSentinel(try? Data(contentsOf: missing.fileURL()), "missing-field record after corrupt read")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try missing.fileURL().path),
+                       "corrupt fresh read must not create a missing-field record")
     }
 
     /// Failure path: the encrypted write itself fails while the fresh read still
@@ -164,7 +170,7 @@ final class SentinelErrorPathTests: XCTestCase {
         let stored = try store.load()
         XCTAssertEqual(stored.municipalUsername, userSentinel, "stored profile must be unchanged after the failed write")
         XCTAssertEqual(stored.municipalPassword, passSentinel)
-        assertNoSentinel(try? Data(contentsOf: record.fileURL()), "missing-field record after failed write")
+        assertNoSentinel(try Data(contentsOf: record.fileURL()), "missing-field record after failed write")
     }
 
     /// Failure record poisoning: a record file whose raw contents were replaced by
@@ -175,6 +181,6 @@ final class SentinelErrorPathTests: XCTestCase {
         try JSONEncoder().encode(poisoned).write(to: missing.fileURL())
         XCTAssertEqual(missing.load(), [], "sentinel-shaped IDs are not known field IDs and must be dropped")
         try pipeline.save(sentinelProfile(), touchedMunicipal: ["subscription_key", "api_username", "api_password"])
-        assertNoSentinel(try? Data(contentsOf: missing.fileURL()), "missing-field record after rewrite")
+        assertNoSentinel(try Data(contentsOf: missing.fileURL()), "missing-field record after rewrite")
     }
 }
