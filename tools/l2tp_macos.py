@@ -160,7 +160,9 @@ def current_set_key(prefs: dict) -> str | None:
 def add_service(prefs: dict, uuid: str, server: str, user: str) -> dict:
     service = {
         'UserDefinedName': SERVICE_NAME,
-        'Interface': {'Type': 'IPSec', 'SubType': 'L2TP'},
+        # SystemConfiguration chooses L2TP in the PPP interface branch.
+        # The separate IPSec entity below supplies L2TP's transport settings.
+        'Interface': {'Type': 'PPP', 'SubType': 'L2TP'},
         'IPSec': {
             'AuthenticationMethod': 'SharedSecret',
             'LocalIdentifier': '',
