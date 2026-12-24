@@ -28,6 +28,7 @@ struct ContentView: View {
     @State private var recognition: PlateRecognition
     @State private var plate: String
     @State private var status = ""
+    @FocusState private var reportTextFocused: Bool
     @State private var picker: PhotoPickerSession?
     @State private var pickerGeneration = UUID()
     @State private var permissionGeneration = UUID()
@@ -78,10 +79,26 @@ struct ContentView: View {
     struct PhotoPickerSession: Identifiable { let id: UUID; let kind: PickerKind }
     let entry: Binding<EntrySignal?>
     private let sharedContainer: URL?
+    /// The drafts ledger (#84) and the photo-evidence store it binds to. RootTabView
+    /// injects the same instances the history screen reads; under `--preview-draft-store`
+    /// they point at a scratch directory so UI tests never touch the real stores.
+    private let draftLedger: FileReportDraftLedger
+    private let photoStore: PhotoEvidenceStore
+    /// Reopen requests from the history screen's drafts section; consumed once.
+    let draftReopen: Binding<DraftReopenSignal?>
+    /// Identity of the saved draft currently on screen (nil = a new, unsaved report).
+    @State private var savedDraftId: String?
+    @State private var savedDraftRevision: Int64?
     init(language: ReviewLanguage, entry: Binding<EntrySignal?> = .constant(nil),
-         sharedContainer: URL? = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter")) {
+         sharedContainer: URL? = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.org.sidewalks.ParkingReporter"),
+         draftLedger: FileReportDraftLedger = FileReportDraftLedger(),
+         photoStore: PhotoEvidenceStore = PhotoEvidenceStore(),
+         draftReopen: Binding<DraftReopenSignal?> = .constant(nil)) {
         self.sharedContainer = sharedContainer
         self.entry = entry
+        self.draftLedger = draftLedger
+        self.photoStore = photoStore
+        self.draftReopen = draftReopen
         let args = ProcessInfo.processInfo.arguments
         self.language = language
         let demo = ReviewLanguage.allCases.contains { args.contains("--preview-\($0.rawValue)") }
@@ -209,7 +226,13 @@ struct ContentView: View {
             .sheet(item: $detailEditor) { field in
                 NavigationView {
                     Form {
-                        if field == .location { TextField(language.text("מיקום", "Location"), text: $location) }
+                        if field == .location {
+                            TextField(language.text("מיקום", "Location"), text: Binding(
+                                get: { location }, set: { value in
+                                    if !location.utf8.elementsEqual(value.utf8) { draft.beginManualLocation() }
+                                    location = value
+                                }))
+                        }
                         if field == .time { TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime) }
                     }.navigationTitle(language.text("עריכת פרט", "Edit detail")).toolbar { Button(language.text("סיום", "Done")) { detailEditor = nil } }
                 }.environment(\.layoutDirection, language.direction)
@@ -217,6 +240,11 @@ struct ContentView: View {
         }.navigationViewStyle(.stack).accentColor(accent).environment(\.layoutDirection, language.direction)
         .onAppear { handleEntry(entry.wrappedValue) }
         .onChange(of: entry.wrappedValue) { signal in handleEntry(signal) }
+        .onChange(of: draftReopen.wrappedValue) { signal in
+            guard let signal = signal else { return }
+            draftReopen.wrappedValue = nil
+            reopenDraft(signal)
+        }
         .onChange(of: category) { value in
             guard value != .unknown else { return }
             draft.select(value, screenPlate: plate)
@@ -329,6 +357,7 @@ struct ContentView: View {
                             .frame(minHeight: 96)
                             .padding(4)
                             .background(Color(.secondarySystemGroupedBackground)).cornerRadius(10)
+                            .focused($reportTextFocused)
                             .accessibilityIdentifier("report-text-editor")
                         if templateNeedsReview {
                             Text(language.text("הקטגוריה השתנתה אצל העירייה; הנוסח לא הוחלף.", "The category changed at the municipality; the text was not replaced."))
@@ -347,6 +376,14 @@ struct ContentView: View {
                     Button { addAnother = true } label: {
                         Label(language.text("דיווח נוסף", "Add another report"), systemImage: "plus.circle")
                     }.frame(minHeight: 44).accessibilityIdentifier("add-another-report")
+                    if storedOriginal != nil {
+                        Button {
+                            reportTextFocused = false
+                            saveDraft()
+                        } label: {
+                            Label(language.text("שמירת טיוטה", "Save draft"), systemImage: "square.and.arrow.down")
+                        }.frame(minHeight: 44).accessibilityIdentifier("save-draft")
+                    }
                     Button(language.text("צילום מחדש", "Retake photo")) { review = false }.frame(minHeight: 44)
                     Text(language.text("התמונה והזיהוי נשארים במכשיר. הפרופיל מוצפן מקומית.", "Photo and recognition stay on-device. Profile is encrypted locally.")).font(.caption).foregroundColor(Color(.secondaryLabel))
                 }.padding(16)
@@ -468,19 +505,7 @@ struct ContentView: View {
         guard let signal = signal else { return }
         entry.wrappedValue = nil
         entryHint.replace(with: signal.request)
-        revision = UUID(); permissionGeneration = UUID(); pickerGeneration = UUID()
-        picker = nil; pickerDismissed = true; detailEditor = nil; privacy = false
-        addressEditor = false; typeLocationByHand = false
-        topicPicker = false; showOutgoingReview = false; askPhotoLocation = false
-        needsPhotoLocationChoice = false; confirmedPhotoCoordinates = nil
-        preparedOutgoing = nil; reviewedOutgoingSHA256 = nil; outgoingPreparationFailed = false
-        if let previous = storedOriginal { discardImport(previous) }
-        storedOriginal = nil; previewEvidence = nil; image = nil
-        plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
-        busy = false; status = ""; category = .unknown; draft = CategoryReviewDraft()
-        subjectLabel = ""; subjectPath = ""; location = ""; reportTime = ""; captureTime = ""
-        templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
-        review = false; editing = false
+        resetReportState()
         switch signal.request {
         case .newReport: break
         case .newReportInCategory(let code):
@@ -492,7 +517,7 @@ struct ContentView: View {
                 let result: PhotoImportResult
                 do {
                     guard let bytes = SharedInbox.read(filename: name, container: sharedContainer) else { throw SharedInboxError.unavailable }
-                    let photo = try PhotoEvidenceStore().importBytes(bytes)
+                    let photo = try photoStore.importBytes(bytes)
                     result = .success(photo)
                 } catch { result = .failure(error) }
                 DispatchQueue.main.async {
@@ -506,9 +531,114 @@ struct ContentView: View {
             }
         }
     }
+    /// Every piece of per-report state returns to its fresh-capture value.
+    /// Saved-draft identity goes too: after a reset the screen is a new report,
+    /// never a silent continuation of the previous draft.
+    private func resetReportState() {
+        revision = UUID(); permissionGeneration = UUID(); pickerGeneration = UUID()
+        picker = nil; pickerDismissed = true; detailEditor = nil; privacy = false
+        addressEditor = false; typeLocationByHand = false
+        topicPicker = false; showOutgoingReview = false; askPhotoLocation = false
+        needsPhotoLocationChoice = false; confirmedPhotoCoordinates = nil
+        preparedOutgoing = nil; reviewedOutgoingSHA256 = nil; outgoingPreparationFailed = false
+        // An original a saved draft references belongs to the ledger; discarding
+        // it here would corrupt that draft. Only unreferenced imports are discarded.
+        if savedDraftId == nil, let previous = storedOriginal { discardImport(previous) }
+        storedOriginal = nil; previewEvidence = nil; image = nil
+        plate = ""; recognition = PlateRecognition(candidates: [], confidence: 0)
+        busy = false; status = ""; category = .unknown; draft = CategoryReviewDraft()
+        subjectLabel = ""; subjectPath = ""; location = ""; reportTime = ""; captureTime = ""
+        templateState = TemplateSession.State(); templateNeedsReview = false; userEditedDescription = false
+        review = false; editing = false
+        savedDraftId = nil; savedDraftRevision = nil
+    }
+    /// Saves the on-screen report as a draft (#84): purely local, no municipal
+    /// credentials or network. The original's evidence identity binds the draft;
+    /// a re-save of a reopened draft is compare-and-saved on the revision read
+    /// at reopen, so a stale screen loses instead of overwriting.
+    private func saveDraft() {
+        guard let original = storedOriginal else { return }
+        let content = ReportDraft(subject: draft.subjectCode ?? (category == .unknown ? "" : category.rawValue),
+                                  address: location, reportText: draft.description, plate: plate,
+                                  reportTime: reportTime,
+                                  confirmedPoint: ReportDraft.ConfirmedPoint(latitude: draft.confirmedLatitude,
+                                                                             longitude: draft.confirmedLongitude))
+        do {
+            let saved: StoredDraftRecord
+            if let id = savedDraftId, let revision = savedDraftRevision {
+                saved = try draftLedger.save(stableId: id, draft: content, expectedRevision: revision)
+            } else {
+                saved = try draftLedger.saveNew(draft: content, photo: original)
+            }
+            savedDraftId = saved.stableId; savedDraftRevision = saved.revision
+            status = language.text("הטיוטה נשמרה במכשיר", "Draft saved on this device")
+        } catch FileReportDraftLedger.Failure.duplicateEvidence {
+            status = language.text("לתמונה הזו כבר יש טיוטה שמורה", "This photo already has a saved draft")
+        } catch FileReportDraftLedger.Failure.staleRevision {
+            status = language.text("הטיוטה השתנתה מאז שנפתחה; פתחו אותה מחדש מהדיווחים שלי", "This draft changed since you opened it; reopen it from My reports")
+        } catch {
+            status = language.text("הטיוטה לא נשמרה; דבר לא השתנה", "The draft was not saved; nothing changed")
+        }
+    }
+    /// Reopens a saved draft from the history screen. The ledger and the
+    /// evidence store verify the record and its original before anything on
+    /// screen changes; any failure leaves the current report untouched.
+    private func reopenDraft(_ signal: DraftReopenSignal) {
+        do {
+            guard let record = try draftLedger.record(stableId: signal.stableId) else {
+                status = language.text("הטיוטה לא נמצאה; דבר לא השתנה", "The draft was not found; nothing changed")
+                return
+            }
+            let loaded = try photoStore.load(id: record.photoId, expectedSHA256: record.photoSHA256)
+            let preview = try PhotoEvidenceImage.preview(loaded.evidence)
+            resetReportState()
+            storedOriginal = loaded
+            image = preview
+            reportTime = record.draft.reportTime
+                ?? loaded.evidence.capturedWallTime?.replacingOccurrences(of: "T", with: " ")
+                ?? ""
+            draft.confirmedTime = reportTime
+            draft.confirmedLatitude = record.draft.confirmedPoint?.latitude
+            draft.confirmedLongitude = record.draft.confirmedPoint?.longitude
+            captureTime = loaded.evidence.capturedWallTime ?? ""
+            if !record.draft.plate.isEmpty {
+                recognition = PlateRecognition(candidates: [record.draft.plate], confidence: 1)
+            }
+            // State assignments drive the existing onChange handlers, exactly like
+            // user edits: category selection, plate correction and template rules
+            // all rerun on the reopened values.
+            if let mapped = ReportCategory(rawValue: record.draft.subject) {
+                category = mapped
+            } else if !record.draft.subject.isEmpty {
+                let requires = (try? MunicipalPlatePolicy.required(code: record.draft.subject, topics: catalog?.subjects ?? [])) ?? false
+                draft.selectSubject(code: record.draft.subject, requiresPlate: requires, screenPlate: record.draft.plate)
+            }
+            plate = record.draft.plate
+            location = record.draft.address
+            // The saved text wins over any template the category change applied.
+            draft.applyUserEdit(record.draft.reportText)
+            userEditedDescription = !record.draft.reportText.isEmpty
+            savedDraftId = record.stableId
+            savedDraftRevision = record.revision
+            review = true
+            // Rebuild from the verified original, never from the display preview.
+            // resetReportState cleared the prior approval, even for identical bytes.
+            let token = revision
+            DispatchQueue.global(qos: .userInitiated).async {
+                let prepared = try? OutgoingEvidencePreparer.prepare(loaded.evidence)
+                DispatchQueue.main.async {
+                    guard revision == token else { return }
+                    preparedOutgoing = prepared
+                    outgoingPreparationFailed = prepared == nil
+                }
+            }
+        } catch {
+            status = language.text("לא ניתן לפתוח את הטיוטה; דבר לא השתנה", "The draft could not be opened; nothing changed")
+        }
+    }
     private func discardImport(_ photo: StoredPhotoEvidence) {
         DispatchQueue.global(qos: .utility).async {
-            do { try PhotoEvidenceStore().discardUnreferencedImport(photo) }
+            do { try photoStore.discardUnreferencedImport(photo) }
             catch { DispatchQueue.main.async { cleanupFailed = true } }
         }
     }
@@ -594,7 +724,10 @@ struct ContentView: View {
                     confirmedPhotoCoordinates = nil
                     needsPhotoLocationChoice = photo.evidence.photoCoordinates != nil
                     reapplyTemplate()
-                    if let previous = previous, previous.evidence.id != photo.evidence.id { discardImport(previous) }
+                    // A newly accepted photo starts a new report; a previous original that a
+                    // saved draft references stays with the ledger, never discarded here.
+                    if savedDraftId == nil, let previous = previous, previous.evidence.id != photo.evidence.id { discardImport(previous) }
+                    savedDraftId = nil; savedDraftRevision = nil
                     recognize(preview, token: token)
                 })
             }

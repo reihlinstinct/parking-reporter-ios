@@ -41,6 +41,56 @@ final class ReportDraftLedgerTests: XCTestCase {
         }
     }
 
+    func testConfirmedDraftDetailsRoundTripAndEditsInvalidateReview() throws {
+        try isolated { parent, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            let point = try XCTUnwrap(ReportDraft.ConfirmedPoint(latitude: 31.78, longitude: 35.21))
+            let content = ReportDraft(address: "Synthetic location", reportTime: "2026-12-01 09:07:00", confirmedPoint: point)
+            let saved = try ledger.saveNew(draft: content, photo: photo)
+            let reopened = FileReportDraftLedger(directory: parent.appendingPathComponent("drafts"), evidence: evidence)
+            XCTAssertEqual(try reopened.inventory().first?.draft, content)
+            let reviewed = try reopened.markReviewed(stableId: saved.stableId, expectedRevision: saved.revision, digest: "reviewed")
+            var edited = content
+            edited.reportTime = ""
+            let changedTime = try reopened.save(stableId: saved.stableId, draft: edited, expectedRevision: reviewed.revision)
+            XCTAssertNil(changedTime.reviewedDigest)
+            XCTAssertEqual(try reopened.inventory().first?.draft.reportTime, "")
+            let reviewedAgain = try reopened.markReviewed(stableId: saved.stableId, expectedRevision: changedTime.revision, digest: "reviewed-again")
+            edited.confirmedPoint = nil
+            let clearedPoint = try reopened.save(stableId: saved.stableId, draft: edited, expectedRevision: reviewedAgain.revision)
+            XCTAssertNil(clearedPoint.reviewedDigest)
+            XCTAssertNil(try reopened.inventory().first?.draft.confirmedPoint)
+        }
+    }
+
+    func testLegacyDraftLeavesNewDetailsUnsetAndMalformedPointFailsClosed() throws {
+        try isolated { parent, evidence, ledger in
+            let photo = try evidence.importBytes(bytes())
+            let saved = try ledger.saveNew(draft: ReportDraft(address: "Legacy synthetic location"), photo: photo)
+            let url = parent.appendingPathComponent("drafts/\(saved.stableId).json")
+            let original = try PythonJson.loads(String(decoding: Data(contentsOf: url), as: UTF8.self))
+            let legacy = original.setting("version", .int(1)).setting("draft", .object([
+                ("subject", .string("")), ("address", .string("Legacy synthetic location")),
+                ("reportText", .string("")), ("plate", .string("")),
+            ]))
+            try Data(PythonJson.dumps(legacy).utf8).write(to: url)
+            let legacyDraft = try XCTUnwrap(ledger.inventory().first?.draft)
+            XCTAssertEqual(legacyDraft.address, "Legacy synthetic location")
+            XCTAssertNil(legacyDraft.reportTime)
+            XCTAssertNil(legacyDraft.confirmedPoint)
+            let details = try XCTUnwrap(original.value("draft"))
+            let halfPoint = original.setting("draft", details.setting("confirmedPoint", .object([("latitude", .double(31.78))])))
+            let invalidBytes = Data(PythonJson.dumps(halfPoint).utf8)
+            try invalidBytes.write(to: url)
+            XCTAssertThrowsError(try ledger.save(stableId: saved.stableId, draft: legacyDraft, expectedRevision: 1)) { error in
+                guard case FileReportDraftLedger.Failure.corruptRecord = error else {
+                    return XCTFail("expected corruptRecord, got \(error)")
+                }
+            }
+            XCTAssertEqual(try Data(contentsOf: url), invalidBytes)
+        }
+    }
+
     func testOnlyTheReviewedRevisionIsReadyAfterContentChanges() throws {
         try isolated { parent, evidence, ledger in
             let photo = try evidence.importBytes(bytes())
@@ -333,7 +383,7 @@ final class ReportDraftLedgerTests: XCTestCase {
             _ = try ledger.saveNew(draft: ReportDraft(), photo: photo)
             let root = parent.appendingPathComponent("drafts")
             let future = root.appendingPathComponent("future-record.json")
-            let body = #"{"version":2,"stableId":"future-record","revision":1,"photoId":"\#(photo.evidence.id.uuidString.lowercased())","photoSHA256":"\#(photo.evidence.originalSHA256)","draft":{"subject":"","address":"","reportText":"","plate":""},"reviewedDigest":null}"#
+            let body = #"{"version":3,"stableId":"future-record","revision":1,"photoId":"\#(photo.evidence.id.uuidString.lowercased())","photoSHA256":"\#(photo.evidence.originalSHA256)","draft":{"subject":"","address":"","reportText":"","plate":""},"reviewedDigest":null}"#
             try Data(body.utf8).write(to: future)
             XCTAssertThrowsError(try ledger.inventory()) { error in
                 guard case FileReportDraftLedger.Failure.unsupportedVersion = error else {
