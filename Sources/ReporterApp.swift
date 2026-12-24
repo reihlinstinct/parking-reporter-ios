@@ -4,6 +4,18 @@ import AVFoundation
 
 @main struct ReporterApp: App {
     var body: some Scene { WindowGroup {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--offline-device-rehearsal") {
+            OfflineDeviceRehearsalView()
+        } else {
+            standardRoot
+        }
+        #else
+        standardRoot
+        #endif
+    } }
+
+    @ViewBuilder private var standardRoot: some View {
         if ProcessInfo.processInfo.arguments.contains("--preview-history-detail") {
             let language = ReviewLanguage.resolve(arguments: ProcessInfo.processInfo.arguments, preferred: Locale.preferredLanguages)
             // Synthetic detail-only capture. No journal/profile reads or writes, authentication or network.
@@ -20,7 +32,7 @@ import AVFoundation
             // record alike); see ProfileView.preview.
             NavigationView { ProfileView.preview(language: language) }.environment(\.layoutDirection, language.direction)
         } else { RootTabView() }
-    } }
+    }
 }
 struct ContentView: View {
     private let language: ReviewLanguage
