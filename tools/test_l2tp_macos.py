@@ -207,6 +207,14 @@ class PfAndSecretsTest(unittest.TestCase):
     def test_anchor_is_under_the_stock_com_apple_wildcard(self):
         self.assertTrue(l2tp_macos.ANCHOR_NAME.startswith('com.apple/'))
 
+    def test_l2tp_service_uses_native_ppp_interface_type(self):
+        prefs = {'CurrentSet': '/Sets/A', 'Sets': {'/Sets/A': {}}}
+        l2tp_macos.add_service(prefs, 'UUID-1', '203.0.113.9', 'user1')
+        service = prefs['NetworkServices']['UUID-1']
+        self.assertEqual(service['Interface'], {'Type': 'PPP', 'SubType': 'L2TP'})
+        self.assertEqual(service['PPP']['CommRemoteAddress'], '203.0.113.9')
+        self.assertEqual(service['IPSec']['AuthenticationMethod'], 'SharedSecret')
+
     def test_plist_service_holds_no_secret_values(self):
         prefs = {'CurrentSet': '/Sets/A', 'Sets': {'/Sets/A': {}}}
         l2tp_macos.add_service(prefs, 'UUID-1', '203.0.113.9', 'user1')
