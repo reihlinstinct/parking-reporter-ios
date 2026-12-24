@@ -787,4 +787,28 @@ final class SubmissionJournalTests: XCTestCase {
             try FileSubmissionStateStore.withDeletionClaim(submissionsDir: dir, stableId: "../escape") { _ in }
         )
     }
+
+    /// #190 follow-up: after a finished batch the coordinator deliberately
+    /// lets the same vehicle be staged again, and re-send safety belongs to
+    /// the journal. This proves the production wiring (BatchSubmitter.live
+    /// over a real file store) answers alreadySubmitted for the same vehicle
+    /// and makes zero network calls on the second run.
+    func testSecondRunOfSameVehicleIsAlreadySubmittedWithZeroNetwork() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try FileSubmissionStateStore.forReport(submissionsDir: dir, stableId: "synthetic-report")
+        let submitter = BatchSubmitter.live(client: client()) { _ in store }
+        let vehicle = BatchVehicle(journalName: "synthetic-report", contact: contact, report: report, jpeg: jpeg)
+        enqueueHappyPath()
+        let first = await submitter.run(vehicles: [vehicle])
+        guard case .submitted(let receipt)? = first.first else {
+            return XCTFail("first run held: \(first)")
+        }
+        let requestsAfterFirst = MockMunicipalServer.recordedCount
+        XCTAssertGreaterThan(requestsAfterFirst, 0)
+        let second = await submitter.run(vehicles: [vehicle])
+        XCTAssertEqual(second, [.alreadySubmitted(receipt)])
+        XCTAssertEqual(MockMunicipalServer.recordedCount, requestsAfterFirst,
+                       "a finished report must never touch the network again")
+    }
 }
