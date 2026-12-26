@@ -64,10 +64,22 @@ final class CategorySuggestionUITests: XCTestCase {
         return false
     }
 
-    func testPlateRequiredHintMatchesPickerTransition() {
+    private func appliedPlateTemplate(in app: XCUIApplication,
+                                      file: StaticString = #filePath, line: UInt = #line) throws -> String {
+        let editor = app.textViews["report-text-editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), file: file, line: line)
+        // The preview plate is synthetic. Wait for the generated template without pinning its copy.
+        let applied = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@", "1234567"), object: editor)
+        XCTAssertEqual(XCTWaiter.wait(for: [applied], timeout: 10), .completed, file: file, line: line)
+        return try XCTUnwrap(editor.value as? String, file: file, line: line)
+    }
+
+    func testPlateRequiredHintMatchesPickerTransition() throws {
         // --preview-en alone seeds sidewalk parking (1145), and visible() never hints the code
         // already chosen; the crosswalk seed leaves the plate-required hint visible.
-        let app = launch(["--preview-en", "--preview-crosswalk"])
+        let arguments = ["--preview-en", "--preview-crosswalk"]
+        let app = launch(arguments)
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
         // 1145 (sidewalk parking) requires a plate; the preview recognizes one.
         let oldCategory = app.staticTexts["Faded crosswalk"]
@@ -90,15 +102,22 @@ final class CategorySuggestionUITests: XCTestCase {
         }
         XCTAssertFalse(oldCategory.exists, "The review still shows the old category")
         XCTAssertTrue(app.staticTexts[subject].exists, "The review did not select the sidewalk category")
-        let editor = app.textViews["report-text-editor"]
-        XCTAssertTrue(editor.waitForExistence(timeout: 10))
-        // The template applies on the render pass after the tap; wait for it instead of reading once.
-        let applied = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "value CONTAINS %@", "חונה על המדרכה"), object: editor)
-        XCTAssertEqual(XCTWaiter.wait(for: [applied], timeout: 10), .completed)
-        let text = editor.value as? String ?? ""
-        // The same template transition as the picker (ReportTextUITests): subject text, with plate.
-        XCTAssertTrue(text.contains("חונה על המדרכה"), text)
-        XCTAssertTrue(text.contains("מספר רישוי 1234567"), text)
+        let hintedText = try appliedPlateTemplate(in: app)
+        app.terminate()
+
+        // Choose the same category through the picker from the same offline seed.
+        // Report text and the display language are separate; compare the two generated values.
+        let pickerApp = launch(arguments)
+        XCTAssertTrue(pickerApp.tabBars.firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(pickerApp.staticTexts["Faded crosswalk"].waitForExistence(timeout: 5))
+        let picker = pickerApp.buttons["open-topic-picker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        picker.tap()
+        let row = pickerApp.buttons["picker-row-1145"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        XCTAssertTrue(pickerApp.staticTexts[subject].waitForExistence(timeout: 10))
+        let pickedText = try appliedPlateTemplate(in: pickerApp)
+        XCTAssertEqual(hintedText, pickedText, "Hint and picker should produce the same report template")
     }
 }
