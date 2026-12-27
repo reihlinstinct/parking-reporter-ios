@@ -16,9 +16,10 @@ final class ContinuousFlowDemoUITests: XCTestCase {
         app.launchArguments = ["--preview-he", "--preview-onboarding", "--preview-capture"]
         app.launch()
 
-        // Onboarding welcome (agreed branding + current-version limitation note).
+        // Onboarding welcome. The build-limitation note now lives on the capture
+        // page, so the welcome screen is checked for its title and intro copy.
         XCTAssertTrue(app.staticTexts["ברוכים הבאים לדיווח ל-106 עיריית ירושלים"].waitForExistence(timeout: 20))
-        XCTAssertTrue(app.staticTexts["בגרסת הפיתוח הנוכחית אין שליחה לעירייה ואין קבלת מספר תיק."].exists)
+        XCTAssertTrue(app.staticTexts["הדיווחים והפרטים שלכם נשמרים במכשיר ונשלחים לעירייה רק כשאתם מאשרים ושולחים דיווח."].exists)
         pause(3)
         app.buttons["מתחילים"].tap()
         XCTAssertTrue(app.navigationBars["הגדרות בסיסיות"].waitForExistence(timeout: 10))
@@ -79,7 +80,8 @@ final class ContinuousFlowDemoUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(app.staticTexts["חנייה אסורה - חנייה על מדרכה"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["שלח"].isEnabled)
-        XCTAssertTrue(app.staticTexts["אין שליחת דיווח בגרסת הפיתוח"].exists)
+        // This build cannot send, so the review page carries the development-preview badge.
+        XCTAssertTrue(app.staticTexts["תצוגת פיתוח"].exists)
         pause(3)
 
         // History tab.
