@@ -108,6 +108,10 @@ final class SentinelErrorPathTests: XCTestCase {
     /// Same load-throw boundary as the destroyed-key test: the write itself never
     /// starts here, so the catch's restore/clear branch is not what this asserts.
     func testCorruptStorageErrorCarriesNoSentinel() throws {
+        // Absent before the failed save, so the assertion below pins "never created" and not
+        // "not created by this call".
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try missing.fileURL().path),
+                       "missing-field record must not exist before the corrupt-storage save")
         try Data(repeating: 0x41, count: 64).write(to: store.fileURL())
         XCTAssertThrowsError(try pipeline.save(sentinelProfile(), touchedMunicipal: [])) { error in
             assertNoSentinel(String(describing: error), "corrupt-storage error description")
