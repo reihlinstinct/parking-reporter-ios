@@ -86,8 +86,10 @@ def pack(directory, manifest_sha256, original_sha256, outgoing_sha256, output):
         need(original_bytes.startswith(b'\x89PNG\r\n\x1a\n') if original_name.endswith('.png')
              else original_bytes.startswith(b'\xff\xd8'))
         need(outgoing_bytes.startswith(b'\xff\xd8'))
-        # Two photo members here, always under the shared five-photo admission cap.
-        need(2 <= MAX_PHOTOS_PER_CASE)
+        # The two photo members are the exact inventory admitted above; count them
+        # against the shared admission cap instead of comparing a literal with it.
+        photo_members = len(os.listdir(originals)) + len(os.listdir(photos))
+        need(0 < photo_members <= MAX_PHOTOS_PER_CASE)
         need(len(raw) + len(original_bytes) + len(outgoing_bytes) <= MAX_EXPANDED_BYTES)
     finally:
         for fd in (photos, originals, root):

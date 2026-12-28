@@ -67,6 +67,9 @@ jobs:
           set -euo pipefail
           test "$GITHUB_REF" = refs/heads/main
           [[ "$EVIDENCE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          case "$EVIDENCE_REPO" in
+            ./*|../*|*/.|*/..) echo "evidence repo must not contain . or .. segments"; exit 1 ;;
+          esac
           [[ "$EVIDENCE_REF" =~ ^[0-9a-f]{40}$ ]]
           [[ "$EVIDENCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
           case "$EVIDENCE_PATH" in
@@ -164,9 +167,19 @@ jobs:
           test -n "${EVIDENCE_TOKEN:-}" || { echo "WORKFLOW_EVIDENCE_TOKEN is not configured"; exit 1; }
           STAGE_PATH="workflow-exports/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/package-${OUTER_SHA}.zip"
           ENCODED=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$STAGE_PATH")
-          jq -n --arg message "iOS workflow export ${GITHUB_RUN_ID} (${OUTER_SHA})" \
-                --arg content "$(base64 < "$RUNNER_TEMP/package.zip" | tr -d '\n')" \
-                --arg branch main '{message:$message, content:$content, branch:$branch}' > "$RUNNER_TEMP/stage.json"
+          # Build the request body from the zip on disk. The package can be tens of
+          # megabytes, and macOS caps argv plus environment at about 1 MiB, so the
+          # base64 payload must never travel as a shell argument or an env var.
+          python3 - "$RUNNER_TEMP/package.zip" "$RUNNER_TEMP/stage.json" <<'PY'
+          import base64, json, os, pathlib, sys
+          package, out = sys.argv[1], sys.argv[2]
+          payload = {
+              'message': 'iOS workflow export %s (%s)' % (os.environ['GITHUB_RUN_ID'], os.environ['OUTER_SHA']),
+              'content': base64.b64encode(pathlib.Path(package).read_bytes()).decode('ascii'),
+              'branch': 'main',
+          }
+          pathlib.Path(out).write_text(json.dumps(payload), encoding='utf-8')
+          PY
           code=$(curl -sS -o "$RUNNER_TEMP/stage-out.json" -w '%{http_code}' -X PUT \
             -H "Authorization: Bearer $EVIDENCE_TOKEN" \
             -H 'Accept: application/vnd.github+json' \
