@@ -88,6 +88,11 @@ struct WorkflowReceiptImporter {
               runID == expected.runID else { throw WorkflowBridgeError.invalidReceipt }
         let record = try Self.strictJSON(bytes)
         let manifest = try Self.strictJSON(manifestData)
+        // The receipt is preserved exactly in history and re-compared on a later import.
+        // PythonJson renders an exactly-integral double as an integer, so a float anywhere
+        // in the record would be rewritten on write and then fail the idempotent re-read.
+        // The pinned runner writes integers only; refuse the float instead of rewriting it.
+        try Self.requireNoDoubles(record)
         let required: Set<String> = ["schemaVersion", "manifest", "runId", "state", "noReplay", "photos",
                                       "case", "municipalCreateAccepted", "photosAttached"]
         guard case .object(let fields) = record,
@@ -179,6 +184,22 @@ struct WorkflowReceiptImporter {
         let value = try PythonJson.loads(text)
         try unique(value)
         return value
+    }
+    /// Iterative, budgeted walk: an exactly-integral float anywhere in a receipt would be
+    /// rendered back as an integer, so it can never be preserved exactly. Refuse it.
+    private static func requireNoDoubles(_ value: PyValue) throws {
+        var pending: [PyValue] = [value]
+        var budget = maximumComparedPairs
+        while let next = pending.popLast() {
+            budget -= 1
+            guard budget >= 0 else { throw WorkflowBridgeError.invalidReceipt }
+            switch next {
+            case .double: throw WorkflowBridgeError.invalidReceipt
+            case .object(let fields): for (_, child) in fields { pending.append(child) }
+            case .array(let children): pending.append(contentsOf: children)
+            default: break
+            }
+        }
     }
     private static func unique(_ value: PyValue) throws {
         if case .object(let fields) = value {

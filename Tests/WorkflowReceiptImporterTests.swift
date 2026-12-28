@@ -210,6 +210,27 @@ final class WorkflowReceiptImporterTests: XCTestCase {
         XCTAssertFalse(WorkflowReceiptImporter.same(nested(33), nested(33)))
     }
 
+    func testExactlyIntegralFloatInTheReceiptIsRefusedRatherThanRewritten() throws {
+        let review = try review(), root = try directory()
+        let caseValue: PyValue = .object([("CaseIdInCRM", .string("synthetic-crm")),
+            ("WebCaseIdInCRM", .string("synthetic-web")),
+            ("CaseNumberInCRM", .string("synthetic-returned-number")),
+            ("weight", .int(1))])
+        // The runner writes the float itself; the app's own writer would render 1.0 as 1,
+        // so the receipt bytes are what carry it.
+        let text = PythonJson.dumps(try record(review).setting("case", caseValue))
+            .replacingOccurrences(of: "\"weight\": 1", with: "\"weight\": 1.0")
+        let claim = Data(text.utf8)
+        XCTAssertThrowsError(try WorkflowReceiptImporter(submissionsDirectory: root)
+            .importCompleted(review: review, runID: "7",
+                             source: SyntheticSource(bytes: claim, expectedDigest: review.manifestSHA256))) { error in
+            guard case WorkflowBridgeError.invalidReceipt = error else {
+                return XCTFail("A float in the receipt must refuse, got \(error)")
+            }
+        }
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
+    }
+
     func testComparisonStackIsBoundedForWideCollections() {
         // Depth alone would let a wide collection at the depth limit grow the stack without
         // bound, so the pair budget bounds it instead.
