@@ -41,7 +41,7 @@
       "fr": "Suggestions",
       "ar": "اقتراحات",
       "ru": "Подсказки",
-      "am": "ጥሆሞች"
+      "am": "ጥቆማዎች"
     },
     "Use current location": {
       "fr": "Utiliser la position actuelle",
@@ -1057,6 +1057,30 @@
       "ar": "يحمّل التحضير ملفات عناوين عامة لمنطقتك من GitHub. يستطيع GitHub رؤية عنوان IP الخاص بك والملفات المطلوبة، وهي تعكس الشارع الذي كتبته. لا يُرسل شيء إلى البلدية قبل تأكيدك.",
       "ru": "При подготовке с GitHub загружаются общедоступные файлы адресов вашего района. GitHub видит ваш IP-адрес и запрошенные файлы, которые отражают введённую улицу. В муниципалитет ничего не уходит до вашего подтверждения.",
       "am": "ዝግጅቱ የአካባቢዎን ይፋዊ የአድራሻ ፋይሎች ከGitHub ያወርዳል። GitHub የአይፒ አድራሻዎን እና የጠየቁትን ፋይሎች ማየት ይችላል፣ እነዚህም የተየቡትን ጎዳና ያሳያሉ። ከማረጋገጥዎ በፊት ወደ ማዘጋጃ ቤት ምንም አይላክም።"
+    },
+    "Review for local export only. No report will be sent.": {
+      "fr": "Vérification pour un export local uniquement. Aucun rapport ne sera envoyé.",
+      "ar": "مراجعة للتصدير المحلي فقط. لن يُرسل أي تقرير.",
+      "ru": "Проверка только для локального экспорта. Отчёт не будет отправлен.",
+      "am": "ለአካባቢ መላኪያ ብቻ የሚደረግ ግምገማ። ምንም ሪፖርት አይላክም።"
+    },
+    "Review full report": {
+      "fr": "Vérifier le rapport complet",
+      "ar": "مراجعة التقرير الكامل",
+      "ru": "Проверить полный отчёт",
+      "am": "ሙሉውን ሪፖርት ገምግም"
+    },
+    "Reviewed, save locally": {
+      "fr": "Vérifié, enregistrer localement",
+      "ar": "تمت المراجعة، احفظ محليًا",
+      "ru": "Проверено, сохранить локально",
+      "am": "ተገምግሟል፣ በአካባቢ አስቀምጥ"
+    },
+    "Reporter identity, filing approval and duplicate protection must be checked separately in the existing workflow. Export does not mean the municipality received a report.": {
+      "fr": "L'identité du déclarant, l'approbation du dépôt et la protection contre les doublons sont vérifiées séparément dans le flux existant. Un export ne signifie pas que la municipalité a reçu un rapport.",
+      "ar": "تُفحص هوية المُبلِّغ وموافقة التقديم والحماية من التكرار بشكل منفصل في سير العمل القائم. التصدير لا يعني أن البلدية استلمت تقريرًا.",
+      "ru": "Личность заявителя, разрешение на подачу и защита от дублей проверяются отдельно в существующем процессе. Экспорт не означает, что муниципалитет получил отчёт.",
+      "am": "የአቅራቢው ማንነት፣ የማቅረቢያ ፈቃድ እና የተደጋጋሚነት መከላከያ በነባሩ የሥራ ሂደት ውስጥ ለየብቻ መረጋገጥ አለባቸው። መላክ ማለት ከተማው ሪፖርቱን ተቀብሏል ማለት አይደለም።"
     },
     "Save draft": {
       "fr": "Enregistrer le brouillon",
