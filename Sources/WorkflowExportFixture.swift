@@ -15,12 +15,19 @@ enum WorkflowExportFixture {
     static let reportArgument = "--workflow-report"
     static let photoArgument = "--workflow-photo"
 
+    /// Which of the fixture's two inputs a failure is about. A photo failure must name the
+    /// photo and a report failure the report: pointing a reader at the other artifact costs a
+    /// triage round.
+    enum Input: String {
+        case report, photo
+    }
+
     enum Failure: Error, CustomStringConvertible {
-        case missingArgument(String), unreadableInput(String), malformedReport
+        case missingArgument(String), unreadableInput(Input, String), malformedReport
         var description: String {
             switch self {
             case .missingArgument(let name): return "missing \(name)"
-            case .unreadableInput(let path): return "unreadable input at \(path)"
+            case .unreadableInput(let input, let path): return "unreadable \(input.rawValue) at \(path)"
             case .malformedReport: return "report JSON does not match the reviewed field contract"
             }
         }
@@ -42,9 +49,11 @@ enum WorkflowExportFixture {
         guard let photoPath = value(of: photoArgument, in: arguments) else {
             throw Failure.missingArgument(photoArgument)
         }
-        guard let reportData = FileManager.default.contents(atPath: reportPath),
-              let photoBytes = FileManager.default.contents(atPath: photoPath) else {
-            throw Failure.unreadableInput(reportPath)
+        guard let reportData = FileManager.default.contents(atPath: reportPath) else {
+            throw Failure.unreadableInput(.report, reportPath)
+        }
+        guard let photoBytes = FileManager.default.contents(atPath: photoPath) else {
+            throw Failure.unreadableInput(.photo, photoPath)
         }
         let fields = try fields(from: reportData)
 
