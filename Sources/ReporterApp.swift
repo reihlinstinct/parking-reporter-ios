@@ -118,11 +118,25 @@ struct ContentView: View {
             _captureTime = State(initialValue: wall.string(from: Date()))
         }
     }
+    /// Preview/demo runs (UI tests, screenshots) never touch the network: only the bundled
+    /// index and already-cached shards may answer, so a missing shard reports unavailable.
+    static func previewAddressFetcher() -> AddressShardFetcher {
+        { _ in throw AddressError.unavailable("Preview builds do not fetch address data") }
+    }
+
+    /// The one place that decides which fetcher a launch gets. Kept separate from
+    /// `makeRepository` so a test can assert the preview selection through a repository
+    /// instead of trusting a private call path.
+    static func addressFetcher(preview: Bool) -> AddressShardFetcher {
+        preview ? previewAddressFetcher() : AddressRepository.liveFetcher()
+    }
+
     private static func makeRepository(preview: Bool) -> AddressRepository? {
         guard let indexData = try? AddressRepository.bundledIndexData(),
               let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
                 .appendingPathComponent("address-cache", isDirectory: true) else { return nil }
-        return try? AddressRepository(directory: dir, indexData: indexData, fetcher: AddressRepository.liveFetcher())
+        return try? AddressRepository(directory: dir, indexData: indexData,
+                                      fetcher: addressFetcher(preview: preview))
     }
     var body: some View {
         NavigationView {

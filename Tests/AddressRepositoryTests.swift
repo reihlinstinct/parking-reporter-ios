@@ -4,6 +4,31 @@ import XCTest
 /// AddressRepository against a mock shard fetcher: no network, only fixed
 /// region identifiers, and the pinned-index contract. Synthetic data only.
 final class AddressRepositoryTests: XCTestCase {
+    /// Preview runs must answer from the bundled index and the verified cache only. Asserted
+    /// through a repository built with the preview selection, so the wiring, not just the
+    /// closure, is what the test pins (refs #233).
+    func testPreviewSelectionRefusesUncachedRegionsWithoutFetching() throws {
+        let fixture = try makeFixture()
+        let selection = ContentView.addressFetcher(preview: true)
+        var asked: [String] = []
+        let repo = try repository(fixture) { id -> Data in
+            asked.append(id)
+            return try selection(id)
+        }
+        // The pinned index still answers suggestions: it is bundled data, not a fetch.
+        XCTAssertEqual(try repo.suggestStreets("הנב"), ["רחוב הנביאים"])
+        // An uncached region surfaces unavailable instead of reaching the network.
+        XCTAssertThrowsError(try repo.loadForStreets(["רחוב הנביאים"])) { error in
+            guard case AddressError.unavailable = error else {
+                return XCTFail("expected AddressError.unavailable, got \(error)")
+            }
+        }
+        XCTAssertEqual(asked, ["a"], "the preview selection must be consulted for the uncached region")
+        // Nothing was cached by the refusal, so the next lookup asks again and still refuses.
+        XCTAssertThrowsError(try repo.loadForStreets(["רחוב הנביאים"]))
+        XCTAssertEqual(asked, ["a", "a"])
+    }
+
     private var root: URL!
     override func setUpWithError() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("address-repo-test-\(UUID().uuidString)")
