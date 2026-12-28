@@ -180,9 +180,11 @@ enum PassportSupport {
 
     /// True only when the reviewed text already carries exactly the disclosure the
     /// payload contract needs for this profile (same lines, any order, no extras).
-    /// Lines are compared after leading whitespace only, the same normalization detection
-    /// uses; stale or extra disclosure lines still fail the exact match. Text carrying any
-    /// bidi control fails outright: it is rejected at admission, not normalized (#132).
+    /// Comparison tolerates leading whitespace only, deliberately narrower than detection,
+    /// which also skips format characters so a stale line behind one is still found. Any
+    /// other invisible prefix on a current line therefore fails closed. Stale or extra
+    /// disclosure lines still fail the exact match, and text carrying any bidi control
+    /// fails outright: it is rejected at admission, not normalized (#132).
     static func hasReviewedDisclosure(_ text: String, _ profile: ReporterProfile) -> Bool {
         guard validProfile(profile), !containsBidiControls(text) else { return false }
         let expected = disclosure(profile).components(separatedBy: "\n").filter { !$0.isEmpty }
