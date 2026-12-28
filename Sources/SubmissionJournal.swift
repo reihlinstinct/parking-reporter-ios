@@ -369,8 +369,24 @@ enum MunicipalCaseReference {
 func historyIdentifier(_ state: PyValue) -> String? {
     guard let status = state.value("status")?.stringValue,
           ["created", "attaching", "complete"].contains(status),
-          let receipt = state.value("case"),
-          let pair = try? MunicipalCaseReference.requireAttachable(receipt) else { return nil }
+          let receipt = state.value("case") else { return nil }
+    if state.value("route")?.stringValue == "github-vpn-approved-report" {
+        // This complete state is written only by the authenticated importer.
+        // History display is not a new attachment: a valid CRM receipt can
+        // omit WebCaseIdInCRM, unlike the strict direct-attachment pair.
+        guard status == "complete", let crm = receipt.value("CaseIdInCRM")?.stringValue,
+              !crm.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let web = receipt.value("WebCaseIdInCRM")?.stringValue ?? ""
+        func usable(_ text: String) -> Bool {
+            !text.trimmingCharacters(in: CharacterSet(charactersIn: "0-").union(.whitespacesAndNewlines)).isEmpty
+        }
+        guard usable(crm) || usable(web) else { return nil }
+        if let number = receipt.value("CaseNumberInCRM")?.stringValue, usable(number) { return number }
+        // Preserve the owner's display contract: number, then web ID.
+        // A CRM object ID alone is not silently presented as a case number.
+        return usable(web) ? web : nil
+    }
+    guard let pair = try? MunicipalCaseReference.requireAttachable(receipt) else { return nil }
     // The same admission the journal applies: a missing or blank
     // (whitespace OR newline) CaseIdInCRM or WebCaseIdInCRM is a corrupt
     // receipt, so the report is withheld from history and the inventory
