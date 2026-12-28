@@ -3,6 +3,23 @@ import Vision
 import AVFoundation
 
 @main struct ReporterApp: App {
+    init() {
+        #if DEBUG
+        // CI export seam for the workflow bridge: the real import, preparation and protected
+        // exporter run, then the process exits before any UI or network. Debug builds only.
+        if WorkflowExportFixture.requestedDirectory() != nil {
+            do {
+                let package = try WorkflowExportFixture.run()
+                print("WORKFLOW_EXPORT_OK \(package.path)")
+                exit(0)
+            } catch {
+                print("WORKFLOW_EXPORT_FAILED \(error)")
+                exit(1)
+            }
+        }
+        #endif
+    }
+
     var body: some Scene { WindowGroup {
         if ProcessInfo.processInfo.arguments.contains("--preview-history-detail") {
             let language = ReviewLanguage.resolve(arguments: ProcessInfo.processInfo.arguments, preferred: Locale.preferredLanguages)

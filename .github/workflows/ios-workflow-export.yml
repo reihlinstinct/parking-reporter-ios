@@ -1,0 +1,159 @@
+name: iOS workflow-bridge export (no city call)
+
+# CI export seam for docs/WORKFLOW_REPORT_BRIDGE.md: run the app in a simulator, export the
+# three-file package for one already-reviewed report, pack it with the offline host packer
+# and upload the artifact. This workflow never contacts the municipality, holds no filing
+# credential and has no VPN. Filing is the protected Android approved-report lane's job.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type EXPORT_ONLY to run. Local package export; no municipal request is sent.'
+        required: true
+        type: string
+      evidence_ref:
+        description: 'Immutable commit in the private evidence repository that holds the photo'
+        required: true
+        type: string
+      evidence_path:
+        description: 'Photo path inside that repository'
+        required: true
+        type: string
+      evidence_sha256:
+        description: 'SHA-256 of that photo file'
+        required: true
+        type: string
+      report_json:
+        description: 'Reviewed report fields as one-line JSON (reportID, text, subjectCode, streetCode, streetName, houseNumber, locationDescription, coordinateX, coordinateY, optional plate/plateClass)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-workflow-export
+  cancel-in-progress: false
+
+jobs:
+  export:
+    if: ${{ github.repository == 'reihlinstinct/parking-reporter-ios' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.event.inputs.confirm == 'EXPORT_ONLY' }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      EVIDENCE_REF: ${{ github.event.inputs.evidence_ref }}
+      EVIDENCE_PATH: ${{ github.event.inputs.evidence_path }}
+      EVIDENCE_SHA256: ${{ github.event.inputs.evidence_sha256 }}
+      REPORT_JSON: ${{ github.event.inputs.report_json }}
+      BUNDLE_ID: org.sidewalks.ParkingReporter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Validate the dispatch boundary before any input is read
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$EVIDENCE_REF" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EVIDENCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          case "$EVIDENCE_PATH" in
+            /*|*..*) echo "evidence path must be a plain relative path"; exit 1 ;;
+          esac
+          # One line only: a multi-line value would smuggle extra keys past the parser.
+          case "$REPORT_JSON" in
+            *$'\n'*) echo "report JSON must be a single line"; exit 1 ;;
+          esac
+          python3 -c 'import json,sys; d=json.loads(sys.argv[1]); need={"reportID","text","subjectCode","streetCode","streetName","houseNumber","locationDescription","coordinateX","coordinateY"}; missing=need-set(d); assert not missing, sorted(missing); assert isinstance(d["coordinateX"],int) and isinstance(d["coordinateY"],int)' "$REPORT_JSON"
+
+      - name: Fetch the reviewed photo from the private evidence repository
+        env:
+          EVIDENCE_TOKEN: ${{ secrets.WORKFLOW_EVIDENCE_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Fail closed: the private evidence repository is the only admitted photo source.
+          test -n "${EVIDENCE_TOKEN:-}" || { echo "WORKFLOW_EVIDENCE_TOKEN is not configured"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/evidence"
+          curl -fsSL \
+            -H "Authorization: Bearer $EVIDENCE_TOKEN" \
+            -H "Accept: application/vnd.github.raw" \
+            "https://api.github.com/repos/reihlinstinct/parking-evidence/contents/$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$EVIDENCE_PATH")?ref=$EVIDENCE_REF" \
+            -o "$RUNNER_TEMP/evidence/photo"
+          printf '%s  %s\n' "$EVIDENCE_SHA256" "$RUNNER_TEMP/evidence/photo" | shasum -a 256 -c -
+          file "$RUNNER_TEMP/evidence/photo"
+
+      - name: Build the app for the simulator
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project ParkingReporter.xcodeproj -scheme ParkingReporter -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build-export \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["udid"] for v in d["devices"].values() for x in v if x["name"].startswith("iPhone")))')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build-export/Build/Products/Debug-iphonesimulator/ParkingReporter.app
+
+      - name: Export the package from the app (no network, no credentials)
+        run: |
+          set -euo pipefail
+          CONTAINER=$(xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data)
+          mkdir -p "$CONTAINER/tmp/workflow"
+          printf '%s' "$REPORT_JSON" > "$CONTAINER/tmp/workflow/report.json"
+          cp "$RUNNER_TEMP/evidence/photo" "$CONTAINER/tmp/workflow/photo"
+          set +e
+          xcrun simctl launch --console-pty "$UDID" "$BUNDLE_ID" \
+            --workflow-export "$CONTAINER/tmp/workflow/export" \
+            --workflow-report "$CONTAINER/tmp/workflow/report.json" \
+            --workflow-photo "$CONTAINER/tmp/workflow/photo" > "$RUNNER_TEMP/export.log" 2>&1
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/export.log"
+          test "$status" = 0 || { echo "export launch exited $status"; exit 1; }
+          grep -q '^WORKFLOW_EXPORT_OK ' "$RUNNER_TEMP/export.log" || { echo "export did not report a package"; exit 1; }
+          PACKAGE=$(sed -n 's/^WORKFLOW_EXPORT_OK //p' "$RUNNER_TEMP/export.log" | tail -1)
+          test -d "$PACKAGE" || { echo "package directory missing"; exit 1; }
+          # Exactly the three owned files: manifest, untouched original, reviewed JPEG.
+          test "$(find "$PACKAGE" -type f | wc -l | tr -d ' ')" = 3
+          cp -R "$PACKAGE" "$RUNNER_TEMP/package"
+          chmod -R u+rwX "$RUNNER_TEMP/package"
+
+      - name: Pack the exact three-file export and record its pins
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/package"
+          MANIFEST=$(shasum -a 256 trial.json | awk '{print $1}')
+          ORIGINAL=$(find originals -type f | head -1)
+          ORIGINAL_SHA=$(shasum -a 256 "$ORIGINAL" | awk '{print $1}')
+          OUTGOING_SHA=$(shasum -a 256 photos/approved-1.jpg | awk '{print $1}')
+          cd "$GITHUB_WORKSPACE"
+          python3 scripts/pack_workflow_export.py \
+            --directory "$RUNNER_TEMP/package" \
+            --manifest-sha256 "$MANIFEST" \
+            --original-sha256 "$ORIGINAL_SHA" \
+            --outgoing-sha256 "$OUTGOING_SHA" \
+            --output "$RUNNER_TEMP/package.zip"
+          shasum -a 256 "$RUNNER_TEMP/package.zip"
+          {
+            echo "### Workflow-bridge export"
+            echo "- package: $(shasum -a 256 "$RUNNER_TEMP/package.zip" | awk '{print $1}')"
+            echo "- manifest: $MANIFEST"
+            echo "- original: $ORIGINAL_SHA"
+            echo "- outgoing: $OUTGOING_SHA"
+            echo "- evidence: $EVIDENCE_REF $EVIDENCE_PATH ($EVIDENCE_SHA256)"
+            echo "- no municipal request, no filing credential, no VPN in this job"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: workflow-export
+          path: |
+            ${{ runner.temp }}/package.zip
+            ${{ runner.temp }}/export.log
+          retention-days: 7
+
+      - name: State the proof limit
+        run: echo IOS_WORKFLOW_EXPORT_IS_NOT_SUBMISSION_OR_RECEIPT_PROOF
