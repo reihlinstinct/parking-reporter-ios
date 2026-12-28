@@ -40,12 +40,24 @@ final class WorkflowHTTPBroker: WorkflowApprovedReportBroker {
     private func matches(_ object: [String: Any], _ binding: WorkflowReportBinding) -> Bool {
         fields(binding).allSatisfy { (object[$0.key] as? String) == ($0.value as? String) }
     }
+    /// Explicit join against a paired base whose own path is empty or "/". The endpoint
+    /// must be a plain relative path, so a leading, trailing or doubled slash, a query,
+    /// a fragment or traversal can never change which companion resource is called.
+    static func endpointURL(base: URL, endpoint: String) -> URL? {
+        guard !endpoint.isEmpty, !endpoint.hasPrefix("/"), !endpoint.hasSuffix("/"),
+              !endpoint.contains("//"), !endpoint.contains(".."),
+              !endpoint.contains("?"), !endpoint.contains("#") else { return nil }
+        return base.appendingPathComponent(endpoint)
+    }
     private func request(_ endpoint: String, _ body: [String: Any]) async throws -> [String: Any] {
         let token = try configuration.bearer()
         guard !token.isEmpty, !token.contains("\n"), !token.contains("\r") else {
             throw WorkflowBridgeError.unavailable
         }
-        var request = URLRequest(url: configuration.baseURL.appendingPathComponent(endpoint))
+        guard let url = Self.endpointURL(base: configuration.baseURL, endpoint: endpoint) else {
+            throw WorkflowBridgeError.unavailable
+        }
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

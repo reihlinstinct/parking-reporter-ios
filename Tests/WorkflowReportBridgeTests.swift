@@ -57,6 +57,20 @@ final class WorkflowReportBridgeTests: XCTestCase {
         }
     }
 
+    func testHouseNumberAdmissionKeepsIsraeliSuffixesAndRefusesFreeText() {
+        func accepts(_ house: String) -> Bool {
+            let value = WorkflowReportFields(reportID: "synthetic-report", text: "דיווח סינתטי בלבד",
+                subjectCode: "9000", streetCode: "9000", streetName: "רחוב סינתטי", houseNumber: house,
+                locationDescription: "רחוב סינתטי 1", coordinateX: 220_000, coordinateY: 630_000,
+                plate: nil, plateClass: nil)
+            return (try? value.validate()) != nil
+        }
+        for good in ["12", "12א", "12/3", "12-3", "12 3"] { XCTAssertTrue(accepts(good), good) }
+        for bad in ["abc", "12_3", "12.3", "א12", "12345678901234567"] { XCTAssertFalse(accepts(bad), bad) }
+        // An empty house number stays allowed: the generic contract admits a confirmed
+        // locationDescription with an empty structured pair.
+        XCTAssertTrue(accepts(""))
+    }
     func testMaterialEditsCannotReuseFullReportApproval() throws {
         let source = try original(), first = try review(source), approval = first.approve()
         let changes = [fields(text: "נוסח שונה"), fields(subject: "9001"), fields(address: "מיקום אחר"),

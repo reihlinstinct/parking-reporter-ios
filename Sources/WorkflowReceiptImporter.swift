@@ -192,10 +192,18 @@ struct WorkflowReceiptImporter {
     /// recursion at all. Parsed receipts are already capped at 32 levels of nesting, and
     /// the same cap applies here to values arriving from any other source.
     static let maximumComparisonDepth = 32
+    /// One compared pair per byte of the 262,144-byte receipt cap, so a value that came
+    /// through strictJSON can never exhaust the budget. It bounds the stack itself for
+    /// values that reached this comparison some other way: depth alone would let a wide
+    /// collection at the depth limit grow the stack without bound.
+    static let maximumComparedPairs = 262_144
     static func same(_ left: PyValue, _ right: PyValue, depth: Int = 0) -> Bool {
         var pending: [(PyValue, PyValue, Int)] = [(left, right, depth)]
+        var budget = maximumComparedPairs
         while let (lhs, rhs, level) = pending.popLast() {
             guard level <= maximumComparisonDepth else { return false }
+            budget -= 1
+            guard budget >= 0 else { return false }
             if case .object(let a) = lhs, case .object(let b) = rhs {
                 guard a.count == b.count else { return false }
                 for (key, value) in a {

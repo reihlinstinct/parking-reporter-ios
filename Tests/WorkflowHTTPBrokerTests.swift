@@ -49,6 +49,18 @@ final class WorkflowHTTPBrokerTests: XCTestCase {
             }
         }
     }
+    func testEndpointJoinRefusesSlashesTraversalAndQueries() throws {
+        let base = try XCTUnwrap(URL(string: "https://example.com"))
+        let slashBase = try XCTUnwrap(URL(string: "https://example.com/"))
+        XCTAssertEqual(WorkflowHTTPBroker.endpointURL(base: base, endpoint: "v1/reports/preflight")?.path,
+                       "/v1/reports/preflight")
+        XCTAssertEqual(WorkflowHTTPBroker.endpointURL(base: slashBase, endpoint: "v1/reports/preflight")?.path,
+                       "/v1/reports/preflight")
+        for bad in ["/v1/reports/preflight", "v1/reports/preflight/", "v1//reports",
+                    "../v1/reports", "v1/reports?x=1", "v1/reports#f", ""] {
+            XCTAssertNil(WorkflowHTTPBroker.endpointURL(base: base, endpoint: bad), bad)
+        }
+    }
     private func syntheticReview() throws -> WorkflowReportReview {
         let stored = try WorkflowSyntheticFixture.photo()
         defer { try? PhotoEvidenceStore().discardUnreferencedImport(stored) }

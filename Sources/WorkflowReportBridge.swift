@@ -30,7 +30,7 @@ struct WorkflowReportFields: Equatable {
               locationDescription.count <= 1000,
               !text.contains("\u{FFFD}"), !locationDescription.contains("\u{FFFD}"),
               (200_000...240_000).contains(coordinateX), (610_000...650_000).contains(coordinateY),
-              houseNumber.isEmpty || (houseNumber.count <= 16 && matches(houseNumber, "^[0-9]+[\\w /-]*$")) else {
+              houseNumber.isEmpty || (houseNumber.count <= 16 && matches(houseNumber, "^[0-9]+[\\p{L}0-9 /-]*$")) else {
             throw WorkflowBridgeError.reviewRequired
         }
         if let plateClass = plateClass {
