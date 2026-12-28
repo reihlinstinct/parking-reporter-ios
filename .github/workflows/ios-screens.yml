@@ -22,6 +22,11 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      # A main push used to ask for three macOS jobs at once (this matrix plus
+      # continuous-demo) and whichever lost the queue was cancelled without ever
+      # getting a runner (runs 52261450066, 52238668244, 52363159200). On a push the
+      # matrix now takes one slot at a time; on a pull request the two run together.
+      max-parallel: ${{ github.event_name == 'push' && 1 || 2 }}
       matrix:
         include:
           - { runner: macos-15, label: macos15 }
@@ -125,7 +130,10 @@ jobs:
           retention-days: 7
 
   continuous-demo:
-    if: github.event.repository.private == false
+    # The demo recording is not part of what a merge has to prove, and on a push it
+    # competed with the screens matrix for the same macOS pool. It keeps running on
+    # pull requests and on manual dispatch.
+    if: github.event.repository.private == false && github.event_name != 'push'
     runs-on: macos-26
     timeout-minutes: 40
     steps:
