@@ -208,6 +208,8 @@ final class WorkflowReceiptImporterTests: XCTestCase {
         // The cap is inclusive and matches the parser's own 32-level limit.
         XCTAssertTrue(WorkflowReceiptImporter.same(nested(32), nested(32)))
         XCTAssertFalse(WorkflowReceiptImporter.same(nested(33), nested(33)))
+    }
+
     func testComparisonStackIsBoundedForWideCollections() {
         // Depth alone would let a wide collection at the depth limit grow the stack without
         // bound, so the pair budget bounds it instead.
@@ -216,5 +218,4 @@ final class WorkflowReceiptImporterTests: XCTestCase {
         XCTAssertFalse(WorkflowReceiptImporter.same(.array(wide), .array(wide)))
         XCTAssertTrue(WorkflowReceiptImporter.same(.array([.string("x")]), .array([.string("x")])))
     }
-}
 }
