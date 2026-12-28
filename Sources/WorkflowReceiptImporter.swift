@@ -188,13 +188,18 @@ struct WorkflowReceiptImporter {
             for child in children { try unique(child) }
         } else if case .double(let number) = value, !number.isFinite { throw WorkflowBridgeError.invalidReceipt }
     }
-    private static func same(_ left: PyValue, _ right: PyValue) -> Bool {
+    /// Bounded structural comparison. Parsed receipts are already capped at 32 levels
+    /// of nesting, but a value reaching this comparison from any other source must not
+    /// be able to drive unbounded recursion, so the depth is capped here as well.
+    static let maximumComparisonDepth = 32
+    static func same(_ left: PyValue, _ right: PyValue, depth: Int = 0) -> Bool {
+        guard depth <= maximumComparisonDepth else { return false }
         if case .object(let a) = left, case .object(let b) = right {
             guard a.count == b.count else { return false }
-            return a.allSatisfy { entry in right.value(entry.0).map { same(entry.1, $0) } == true }
+            return a.allSatisfy { entry in right.value(entry.0).map { same(entry.1, $0, depth: depth + 1) } == true }
         }
         if case .array(let a) = left, case .array(let b) = right {
-            return a.count == b.count && zip(a, b).allSatisfy { same($0.0, $0.1) }
+            return a.count == b.count && zip(a, b).allSatisfy { same($0.0, $0.1, depth: depth + 1) }
         }
         return left == right
     }

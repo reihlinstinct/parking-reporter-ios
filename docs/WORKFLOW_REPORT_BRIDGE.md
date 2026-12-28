@@ -4,7 +4,7 @@ Current source has two separate paths: native in-app Send and dormant protected-
 
 ## Selected contract
 
-Use the existing generic approved-report workflow, not mobile PRPKG2 public issue intake. Reference implementation is `parking-reporter-app/scripts/approved_report.py` at `6d8772a6f59b722e8ddc211f35da46b507c6f4ca`.
+Use the existing generic approved-report workflow, not mobile PRPKG2 public issue intake. Reference implementation is `parking-reporter-app/scripts/approved_report.py` at `91ac9228d1845522e4e3810b882531389eecb0fb`.
 
 The app prepares exactly `trial.json`, one byte-exact JPEG/PNG original and one separately reviewed JPEG. The manifest has schemaVersion1, report and originals. Report fields match the existing generic contract, including confirmed ITM integers and numeric municipal subject code. No API/GitHub token, CI data key, reporter secret or private-repository locator belongs in this export API.
 
@@ -41,7 +41,7 @@ The follow-up composes existing sent-history/journal sources from PR114 (includi
 
 The workflow composition is an orchestration core, not a deployed broker. Its production configuration has no broker/receipt verifier. The receipt Import control is disabled, importCompleted has no production app caller, and uncertain workflow recovery remains manual and out of band. None of this is claimed as production workflow E2E. Native Send is separate and does not use this broker. Ten additional native tests cover the receipt/history path and actual review/journal/export/synthetic-broker/receipt/history composition; they are unrun until exact-head native CI.
 
-`verify_native_workflow_export.py` is a synthetic-only host diagnostic for the native test attachments. It reads the actual scripts from pinned Android commit6d8772a6f59b722e8ddc211f35da46b507c6f4ca, packages the export, runs actual approved_report.validate_package and execute with only a synthetic API, checks on-disk creating/attaching intent before each fake write and refuses a second execution. It emits a synthetic primary-claim fixture for independent native importer checks. It never loads a key, calls the city or dispatches anything. Its source guard admits only the fixed synthetic report ID/text. A host-generated synthetic fixture passed this diagnostic locally; actual Swift-produced files remain to be checked after native CI.
+`verify_native_workflow_export.py` is a synthetic-only host diagnostic for the native test attachments. It reads the actual scripts from pinned Android commit91ac9228d1845522e4e3810b882531389eecb0fb, packages the export, runs actual approved_report.validate_package and execute with only a synthetic API, checks on-disk creating/attaching intent before each fake write and refuses a second execution. It emits a synthetic primary-claim fixture for independent native importer checks. It never loads a key, calls the city or dispatches anything. Its source guard admits only the fixed synthetic report ID/text. A host-generated synthetic fixture passed this diagnostic locally; actual Swift-produced files remain to be checked after native CI.
 
 The follow-up also synchronizes both the claim file and containing directory before handoff, bounds claim reads at1024bytes, refuses a symlinked workflow directory, and uses create-only publication for imported history so an already-created state cannot be silently replaced in a check/write race. These protections are native-unrun until CI; failure to confirm durability refuses the effect.
 
@@ -173,10 +173,16 @@ the real outgoing-JPEG preparation and the protected exporter, prints
 `WORKFLOW_EXPORT_OK <package>`, and exits before any UI or network. It is compiled only in
 debug builds and a release binary ignores the arguments.
 
+The packer also enforces the broker's admission shape: one original and one reviewed
+JPEG (well under the five-photos-per-case cap), stored members only, no empty members and
+a bounded expanded size.
+
 `.github/workflows/ios-workflow-export.yml` drives that seam in a simulator, takes the
 photo from the private evidence repository at an immutable commit and a pinned SHA-256,
 packs the exact three-file export with `scripts/pack_workflow_export.py`, records the
-manifest/original/outgoing pins in the run summary and uploads the package as an
-artifact. It is dispatch-only, owner-only, main-only, holds no filing credential, has no
+outer, manifest, original and outgoing pins in the run summary and stages the package in
+the private evidence repository at an immutable commit. Photo bytes never enter this
+public repository's artifacts; the only artifact is the export log, and the broker fetches
+the package by commit sha with the outer SHA-256 pin binding the bytes. It is dispatch-only, owner-only, main-only, holds no filing credential, has no
 VPN and never contacts the municipality. Filing and the authenticated receipt belong to
 the protected Android approved-report lane, not to this workflow.

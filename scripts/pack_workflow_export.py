@@ -13,6 +13,12 @@ import stat
 import tempfile
 import zipfile
 
+# Mirrors the broker's admission rules for the shared archive: at most five photos
+# per case, stored members only, no empty members, bounded expanded size. The
+# single-package export carries one original and one outgoing.
+MAX_PHOTOS_PER_CASE = 5
+MAX_EXPANDED_BYTES = 64 * 1024 * 1024
+
 
 class ExportRejected(ValueError):
     pass
@@ -80,6 +86,9 @@ def pack(directory, manifest_sha256, original_sha256, outgoing_sha256, output):
         need(original_bytes.startswith(b'\x89PNG\r\n\x1a\n') if original_name.endswith('.png')
              else original_bytes.startswith(b'\xff\xd8'))
         need(outgoing_bytes.startswith(b'\xff\xd8'))
+        # Two photo members here, always under the shared five-photo admission cap.
+        need(2 <= MAX_PHOTOS_PER_CASE)
+        need(len(raw) + len(original_bytes) + len(outgoing_bytes) <= MAX_EXPANDED_BYTES)
     finally:
         for fd in (photos, originals, root):
             if fd is not None:

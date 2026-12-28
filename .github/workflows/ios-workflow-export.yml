@@ -2,8 +2,13 @@ name: iOS workflow-bridge export (no city call)
 
 # CI export seam for docs/WORKFLOW_REPORT_BRIDGE.md: run the app in a simulator, export the
 # three-file package for one already-reviewed report, pack it with the offline host packer
-# and upload the artifact. This workflow never contacts the municipality, holds no filing
-# credential and has no VPN. Filing is the protected Android approved-report lane's job.
+# and stage the package in the private evidence repository at an immutable commit. This
+# workflow never contacts the municipality, holds no filing credential and has no VPN.
+# Filing is the protected Android approved-report lane's job.
+#
+# Photo bytes are never uploaded to this public repository's artifacts: the only artifact
+# here is the export log. The package itself is staged privately and the broker fetches it
+# by commit sha, with the outer SHA-256 pin binding the bytes independently of transport.
 
 on:
   workflow_dispatch:
@@ -12,8 +17,12 @@ on:
         description: 'Type EXPORT_ONLY to run. Local package export; no municipal request is sent.'
         required: true
         type: string
+      evidence_repo:
+        description: 'Private evidence repository (owner/name) holding the photo and receiving the package'
+        required: true
+        type: string
       evidence_ref:
-        description: 'Immutable commit in the private evidence repository that holds the photo'
+        description: 'Immutable commit in that repository that holds the photo'
         required: true
         type: string
       evidence_path:
@@ -42,6 +51,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 40
     env:
+      EVIDENCE_REPO: ${{ github.event.inputs.evidence_repo }}
       EVIDENCE_REF: ${{ github.event.inputs.evidence_ref }}
       EVIDENCE_PATH: ${{ github.event.inputs.evidence_path }}
       EVIDENCE_SHA256: ${{ github.event.inputs.evidence_sha256 }}
@@ -56,6 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_REF" = refs/heads/main
+          [[ "$EVIDENCE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
           [[ "$EVIDENCE_REF" =~ ^[0-9a-f]{40}$ ]]
           [[ "$EVIDENCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
           case "$EVIDENCE_PATH" in
@@ -75,10 +86,11 @@ jobs:
           # Fail closed: the private evidence repository is the only admitted photo source.
           test -n "${EVIDENCE_TOKEN:-}" || { echo "WORKFLOW_EVIDENCE_TOKEN is not configured"; exit 1; }
           mkdir -p "$RUNNER_TEMP/evidence"
+          ENCODED=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$EVIDENCE_PATH")
           curl -fsSL \
             -H "Authorization: Bearer $EVIDENCE_TOKEN" \
             -H "Accept: application/vnd.github.raw" \
-            "https://api.github.com/repos/reihlinstinct/parking-evidence/contents/$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$EVIDENCE_PATH")?ref=$EVIDENCE_REF" \
+            "https://api.github.com/repos/$EVIDENCE_REPO/contents/$ENCODED?ref=$EVIDENCE_REF" \
             -o "$RUNNER_TEMP/evidence/photo"
           printf '%s  %s\n' "$EVIDENCE_SHA256" "$RUNNER_TEMP/evidence/photo" | shasum -a 256 -c -
           file "$RUNNER_TEMP/evidence/photo"
@@ -136,23 +148,56 @@ jobs:
             --original-sha256 "$ORIGINAL_SHA" \
             --outgoing-sha256 "$OUTGOING_SHA" \
             --output "$RUNNER_TEMP/package.zip"
-          shasum -a 256 "$RUNNER_TEMP/package.zip"
+          OUTER_SHA=$(shasum -a 256 "$RUNNER_TEMP/package.zip" | awk '{print $1}')
+          {
+            echo "MANIFEST_SHA=$MANIFEST"
+            echo "ORIGINAL_SHA=$ORIGINAL_SHA"
+            echo "OUTGOING_SHA=$OUTGOING_SHA"
+            echo "OUTER_SHA=$OUTER_SHA"
+          } >> "$GITHUB_ENV"
+
+      - name: Stage the package in the private evidence repository
+        env:
+          EVIDENCE_TOKEN: ${{ secrets.WORKFLOW_EVIDENCE_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "${EVIDENCE_TOKEN:-}" || { echo "WORKFLOW_EVIDENCE_TOKEN is not configured"; exit 1; }
+          STAGE_PATH="workflow-exports/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/package-${OUTER_SHA}.zip"
+          ENCODED=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$STAGE_PATH")
+          jq -n --arg message "iOS workflow export ${GITHUB_RUN_ID} (${OUTER_SHA})" \
+                --arg content "$(base64 < "$RUNNER_TEMP/package.zip" | tr -d '\n')" \
+                --arg branch main '{message:$message, content:$content, branch:$branch}' > "$RUNNER_TEMP/stage.json"
+          code=$(curl -sS -o "$RUNNER_TEMP/stage-out.json" -w '%{http_code}' -X PUT \
+            -H "Authorization: Bearer $EVIDENCE_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$EVIDENCE_REPO/contents/$ENCODED" \
+            -d @"$RUNNER_TEMP/stage.json")
+          test "$code" = 201 || { echo "staging failed with HTTP $code"; cat "$RUNNER_TEMP/stage-out.json"; exit 1; }
+          COMMIT=$(jq -r '.commit.sha' "$RUNNER_TEMP/stage-out.json")
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "staging returned no commit sha"; exit 1; }
+          {
+            echo "EVIDENCE_STAGE_COMMIT=$COMMIT"
+            echo "EVIDENCE_STAGE_PATH=$STAGE_PATH"
+          } >> "$GITHUB_ENV"
+
+      - name: Record the package pins for the broker
+        run: |
+          set -euo pipefail
           {
             echo "### Workflow-bridge export"
-            echo "- package: $(shasum -a 256 "$RUNNER_TEMP/package.zip" | awk '{print $1}')"
-            echo "- manifest: $MANIFEST"
+            echo "- staged: $EVIDENCE_REPO@$EVIDENCE_STAGE_COMMIT $EVIDENCE_STAGE_PATH"
+            echo "- outer zip: $OUTER_SHA"
+            echo "- manifest: $MANIFEST_SHA"
             echo "- original: $ORIGINAL_SHA"
             echo "- outgoing: $OUTGOING_SHA"
-            echo "- evidence: $EVIDENCE_REF $EVIDENCE_PATH ($EVIDENCE_SHA256)"
+            echo "- source photo: $EVIDENCE_REPO@$EVIDENCE_REF $EVIDENCE_PATH ($EVIDENCE_SHA256)"
             echo "- no municipal request, no filing credential, no VPN in this job"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: workflow-export
-          path: |
-            ${{ runner.temp }}/package.zip
-            ${{ runner.temp }}/export.log
+          name: workflow-export-log
+          path: ${{ runner.temp }}/export.log
           retention-days: 7
 
       - name: State the proof limit

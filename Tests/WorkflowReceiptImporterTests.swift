@@ -191,4 +191,19 @@ final class WorkflowReceiptImporterTests: XCTestCase {
             .importCompleted(review: review, runID: "7", source: refused))
         XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
     }
+
+    func testDeepNestedComparisonIsBoundedInsteadOfRecursing() {
+        // Deeper than the parser's own 32-level cap, so the comparison must refuse rather
+        // than recurse. Two identical deep values are refused too: depth is a limit, not a
+        // match rule.
+        func nested(_ depth: Int) -> PyValue {
+            var value = PyValue.string("x")
+            for _ in 0..<depth { value = .array([value]) }
+            return value
+        }
+        XCTAssertFalse(WorkflowReceiptImporter.same(nested(200), nested(200)))
+        XCTAssertFalse(WorkflowReceiptImporter.same(nested(200), nested(199)))
+        XCTAssertTrue(WorkflowReceiptImporter.same(nested(3), nested(3)))
+        XCTAssertFalse(WorkflowReceiptImporter.same(nested(3), nested(4)))
+    }
 }

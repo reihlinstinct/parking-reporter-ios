@@ -17,7 +17,7 @@ import tempfile
 
 from pack_workflow_export import pack
 
-PINNED_SOURCE = '6d8772a6f59b722e8ddc211f35da46b507c6f4ca'
+PINNED_SOURCE = '91ac9228d1845522e4e3810b882531389eecb0fb'
 
 
 def need(value):
