@@ -3,6 +3,23 @@ import Vision
 import AVFoundation
 
 @main struct ReporterApp: App {
+    init() {
+        #if DEBUG
+        // CI export seam for the workflow bridge: the real import, preparation and protected
+        // exporter run, then the process exits before any UI or network. Debug builds only.
+        if WorkflowExportFixture.requestedDirectory() != nil {
+            do {
+                let package = try WorkflowExportFixture.run()
+                print("WORKFLOW_EXPORT_OK \(package.path)")
+                exit(0)
+            } catch {
+                print("WORKFLOW_EXPORT_FAILED \(error)")
+                exit(1)
+            }
+        }
+        #endif
+    }
+
     var body: some Scene { WindowGroup {
         if ProcessInfo.processInfo.arguments.contains("--preview-history-detail") {
             let language = ReviewLanguage.resolve(arguments: ProcessInfo.processInfo.arguments, preferred: Locale.preferredLanguages)
@@ -118,11 +135,25 @@ struct ContentView: View {
             _captureTime = State(initialValue: wall.string(from: Date()))
         }
     }
+    /// Preview/demo runs (UI tests, screenshots) never touch the network: only the bundled
+    /// index and already-cached shards may answer, so a missing shard reports unavailable.
+    static func previewAddressFetcher() -> AddressShardFetcher {
+        { _ in throw AddressError.unavailable("Preview builds do not fetch address data") }
+    }
+
+    /// The one place that decides which fetcher a launch gets. Kept separate from
+    /// `makeRepository` so a test can assert the preview selection through a repository
+    /// instead of trusting a private call path.
+    static func addressFetcher(preview: Bool) -> AddressShardFetcher {
+        preview ? previewAddressFetcher() : AddressRepository.liveFetcher()
+    }
+
     private static func makeRepository(preview: Bool) -> AddressRepository? {
         guard let indexData = try? AddressRepository.bundledIndexData(),
               let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
                 .appendingPathComponent("address-cache", isDirectory: true) else { return nil }
-        return try? AddressRepository(directory: dir, indexData: indexData, fetcher: AddressRepository.liveFetcher())
+        return try? AddressRepository(directory: dir, indexData: indexData,
+                                      fetcher: addressFetcher(preview: preview))
     }
     var body: some View {
         NavigationView {
@@ -343,6 +374,7 @@ struct ContentView: View {
                         }
                     }
                     Text(language.text("בדקו את סוג הדיווח, המיקום ומועד הצילום. נתוני התמונה הם הצעה, לא הוכחה לעבירה.", "Check the category, location and photo time. Photo metadata is a suggestion, not proof of an offence.")).font(.caption).foregroundColor(.secondary)
+                        .accessibilityIdentifier("review-photo-metadata-guidance")
                     Button { addAnother = true } label: {
                         Label(language.text("דיווח נוסף", "Add another report"), systemImage: "plus.circle")
                     }.frame(minHeight: 44).accessibilityIdentifier("add-another-report")
@@ -372,7 +404,7 @@ struct ContentView: View {
             if field == .category {
                 Button { topicPicker = true } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel(language.text("תיקון סוג דיווח", "Correct category")).accessibilityIdentifier("open-topic-picker")
             } else if field == .location {
-                Button { addressEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title).accessibilityIdentifier("open-address-editor")
+                Button { addressEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ") + language.text("מיקום", "Location")).accessibilityIdentifier("open-address-editor")
             } else {
                 Button { detailEditor = field } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title)
             }

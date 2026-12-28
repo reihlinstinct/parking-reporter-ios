@@ -68,7 +68,8 @@ final class SharedMockServerTests: XCTestCase {
         /// Per-endpoint request counts, to assert "no retry".
         func stats() async throws -> [String: Int] {
             let object = try await call("GET", "/__mock/stats")
-            return (object["requests"] as? [String: Int]) ?? [:]
+            return try XCTUnwrap(object["requests"] as? [String: Int],
+                                 "Mock stats did not contain request counters")
         }
     }
 
@@ -77,6 +78,7 @@ final class SharedMockServerTests: XCTestCase {
     private var control: SharedMockControl!
     private var client: URLSessionMunicipalClient!
 
+    /// Both source channels are validated as loopback before any request.
     /// The env var wins when set (local runs). In the preview workflow the mock
     /// step records its URL in a ready file, and that file is the reliable channel:
     /// SIMCTL_CHILD_ variables never reached the simulator test process, so this
@@ -91,9 +93,16 @@ final class SharedMockServerTests: XCTestCase {
     }
 
     override func setUp() async throws {
-        guard let base = mockBaseURL(),
-              let control = SharedMockControl(baseURL: base) else {
+        guard let base = mockBaseURL() else {
             throw XCTSkip("shared municipal mock not running (MOCK_MUNICIPAL_BASE_URL unset and no ready file)")
+        }
+        let loopback = "127.0.0.1"
+        guard let url = URLComponents(string: base), url.scheme == "http", url.host == loopback,
+              let port = url.port, (1...65535).contains(port),
+              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
+              let control = SharedMockControl(baseURL: base) else {
+            XCTFail("Shared municipal mock requires the pinned local loopback origin")
+            throw URLError(.badURL)
         }
         self.control = control
         // protocolClasses: [] means no URLProtocol stubs: real networking
@@ -144,6 +153,105 @@ final class SharedMockServerTests: XCTestCase {
         XCTAssertEqual(stats["createupdatecontact"], 1)
         XCTAssertEqual(stats["CreateCase"], 1)
         XCTAssertEqual(stats["AddFileToCase"], 1)
+    }
+
+    /// Single-report acceptance, the simulator CI E2E milestone: one vehicle
+    /// through the production wiring (BatchSubmitter.live over a real file
+    /// store) against the loopback mock, then the history read path. A fresh
+    /// SentReportsLog over the same submissions directory must surface the
+    /// report identified by its receipt, proving the receipt persists across
+    /// a reopen. Synthetic values only; the mock never talks to the real city.
+    func testSingleReportThroughReceiptAndHistory() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let submissions = dir.appendingPathComponent("submissions", isDirectory: true)
+        let submitter = BatchSubmitter.live(client: client) { name in
+            try! FileSubmissionStateStore.forReport(submissionsDir: submissions, stableId: name)
+        }
+        let vehicle = BatchVehicle(journalName: "single-report", contact: contact, report: report, jpeg: jpeg)
+        let outcomes = await submitter.run(vehicles: [vehicle])
+        guard case .submitted(let receipt)? = outcomes.first else {
+            return XCTFail("single report held: \(outcomes)")
+        }
+        // The receipt is attachable exactly as the mock's fixture contract
+        // returns it (the same literals the happy-path test asserts).
+        let pair = try MunicipalCaseReference.requireAttachable(receipt)
+        XCTAssertEqual(pair.crm, "mock-case-1")
+        XCTAssertEqual(pair.web, "mock-web-1")
+        guard let number = receipt.value("CaseNumberInCRM")?.stringValue else {
+            return XCTFail("receipt carries no displayed case number: \(receipt)")
+        }
+        // Independent format check: the municipal case-number shape is four
+        // digits, a hyphen, seven digits - a pattern, never a literal
+        // instance, so the fixture value itself is the expected data.
+        XCTAssertNotNil(number.range(of: "^[0-9]{4}-[0-9]{7}$", options: .regularExpression),
+                        "unexpected case-number shape: \(number)")
+        // Reopen: a brand-new history reader over the same directory shows
+        // the report, identified by the receipt's own displayed number -
+        // history reflects the returned receipt, never an invented value.
+        let inventory = SentReportsLog(submissionsDir: submissions).scan()
+        XCTAssertFalse(inventory.incomplete)
+        XCTAssertEqual(inventory.entries.map(\.stableId), ["single-report"])
+        XCTAssertEqual(inventory.entries.map(\.identifier), [number])
+        let stats = try await control.stats()
+        XCTAssertEqual(stats["Login"], 1)
+        XCTAssertEqual(stats["CreateCase"], 1)
+        XCTAssertEqual(stats["AddFileToCase"], 1)
+    }
+
+    /// A queued receipt is accepted without a display number. Exercise the
+    /// confirm boundary, exact same-case attachment, durable history fallback
+    /// and no second HTTP request, all against the pinned loopback mock.
+    @MainActor
+    func testQueuedReceiptSurvivesReopenWithoutAnotherSubmission() async throws {
+        try await control.scenario("queued_case", endpoint: "CreateCase", count: 1)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let stableID = "synthetic-queued-report"
+        let initialStore = try FileSubmissionStateStore.forReport(submissionsDir: directory, stableId: stableID)
+        let submitter = BatchSubmitter.live(client: client) { _ in initialStore }
+        let coordinator = LiveSendCoordinator(submitter: submitter)
+        let vehicle = BatchVehicle(journalName: stableID, contact: contact, report: report, jpeg: jpeg)
+        try coordinator.prepare([vehicle])
+        let beforeConfirm = try await control.stats()
+        // The control endpoint is not counted; every recorded municipal
+        // endpoint must be idle, including endpoints added to the mock later.
+        XCTAssertTrue(beforeConfirm.values.allSatisfy { $0 == 0 },
+                      "Preparing must not make any municipal request")
+        let outcomes = try await coordinator.confirm()
+        guard case .submitted(let receipt)? = outcomes.first else {
+            return XCTFail("Queued receipt did not complete same-case attachment")
+        }
+        XCTAssertEqual(outcomes.count, 1)
+        let reference = try MunicipalCaseReference.requireAttachable(receipt)
+        XCTAssertNotEqual(reference.crm, reference.web)
+        XCTAssertTrue(reference.web.hasPrefix("mock-web-"))
+        XCTAssertNil(receipt.value("CaseNumberInCRM")?.stringValue)
+
+        // New readers over the existing directory, not the returned outcome.
+        let store = try FileSubmissionStateStore.forReport(submissionsDir: directory, stableId: stableID)
+        let state = try XCTUnwrap(try store.read())
+        XCTAssertEqual(state.value("status")?.stringValue, "complete")
+        let persisted = try XCTUnwrap(state.value("case"))
+        for field in ["CaseIdInCRM", "WebCaseIdInCRM", "CaseNumberInCRM"] {
+            XCTAssertEqual(persisted.value(field), receipt.value(field))
+        }
+        let history = SentReportsLog(submissionsDir: directory).scan()
+        XCTAssertFalse(history.incomplete)
+        XCTAssertEqual(history.entries.map(\.stableId), [stableID])
+        XCTAssertEqual(history.entries.map(\.identifier), [reference.web])
+
+        let completed = try await control.stats()
+        XCTAssertEqual(completed["Login"], 1)
+        XCTAssertEqual(completed["createupdatecontact"], 1)
+        XCTAssertEqual(completed["CreateCase"], 1)
+        XCTAssertEqual(completed["AddFileToCase"], 1)
+        let reopened = LiveSendCoordinator(submitter: .live(client: client) { _ in store })
+        try reopened.prepare([vehicle])
+        let repeated = try await reopened.confirm()
+        XCTAssertEqual(repeated, [.alreadySubmitted(persisted)])
+        let afterReopen = try await control.stats()
+        XCTAssertEqual(afterReopen, completed, "The durable receipt must prevent every network call on reopen")
     }
 
     func testSubjectCatalogOverRealHTTP() async throws {

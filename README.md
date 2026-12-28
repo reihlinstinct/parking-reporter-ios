@@ -43,7 +43,7 @@ no runners are started for individual issue events.
 
 Install Xcode and XcodeGen (`brew install xcodegen`), then run `xcodegen generate`. Open `ParkingReporter.xcodeproj` and choose the ParkingReporter scheme. Select your iPhone, enable signing for your local build and choose your own Personal Team. No paid developer enrollment is required for a local test. Free provisioning expires after 7 days. Do not commit signing identities or local project state.
 
-CI builds a simulator app, not an installable signed iPhone package. Camera, permissions, iOS 15 performance and profile persistence require physical-device testing. The UI is currently English; Hebrew localization is a next milestone.
+CI builds a simulator app, not an installable signed iPhone package. Camera, permissions, iOS 15 performance and profile persistence require physical-device testing. The UI includes Hebrew and English. Arabic, Russian, Amharic and French text is machine-translated and still needs native-speaker review. Language support in source does not establish physical-device validation or full Android parity.
 
 ## Status
 
@@ -83,7 +83,8 @@ python3 scripts/check_repository.py
 
 This checks selected text patterns only. It is not a complete secret detector,
 privacy audit, app test or evidence that a build works. Human review is still
-required. There is no app build command for the current default branch.
+required. This check does not generate or build the Xcode project. Use the
+XcodeGen and Xcode instructions above for a local build.
 
 The manual signing workflow creates an isolated empty test commit; it is not an
 app build or a documentation validation step and should not be dispatched for
@@ -92,7 +93,19 @@ not general README or app correctness.
 
 ## CI
 
-Every workflow ends with a `Run summary` job that writes a summary to the top of the run page: which jobs ran, their result and duration, what was skipped and why, the commits and files the run changed, and which checks cover those changes (`.github/ci-coverage-map.json` declares the coverage; files matching no mapping are flagged). The script is `scripts/ci/run_summary.py`.
+Open a workflow run to see its jobs, check results and logs. Not every
+workflow has a dedicated `Run summary` job.
+
+- `signing-safety.yml` and `manual-gpg-signing.yml` use the shared
+  `scripts/ci/run_summary.py` script to report job outcomes, changed files
+  and which checks cover them. `.github/ci-coverage-map.json` defines those
+  mappings; unmatched files are flagged.
+- The preview job in `ios.yml` appends its runner and outcome note in a final
+  step, after the build, tests, screen capture and artifact steps. If the note
+  is missing, check the job's step history; the job may have started without
+  reaching that final step.
+- For workflows without a custom summary, use the job results and logs on
+  the run page.
 
 ## Contributing
 
