@@ -5,9 +5,12 @@ failure mode is therefore a shell-level one: the package is up to tens of
 megabytes, and macOS caps argv plus environment at about 1 MiB, so a payload
 built into an argument would fail in production and pass every pull request.
 These tests keep the payload on disk and prove the shipped snippet builds the
-request body from the file.
+request body from the file. The guard is behavioural: a payload of the size the
+workflow handles is first shown to be unexecutable as an argument on this host,
+then the shipped snippet is run with a package that size and has to succeed.
 """
 import base64
+import errno
 import json
 import os
 from pathlib import Path
@@ -44,11 +47,27 @@ def python_snippet(body):
 
 
 class StagingPayloadTest(unittest.TestCase):
-    def test_payload_never_becomes_an_argument(self):
+    # A package this workflow can see, base64-encoded: comfortably past the argv
+    # ceiling of both macOS (about 1 MiB for argv plus environment) and Linux
+    # (128 KiB for a single argument).
+    ARGV_BREAKING_PAYLOAD = 2 * 1024 * 1024
+
+    def test_payload_of_this_size_cannot_travel_through_argv(self):
+        # Behaviour, not spelling: at the size this workflow handles, a payload placed
+        # in an argument cannot be executed at all. This is the failure an argv-based
+        # staging step would hit in production and every PR would miss.
+        payload = base64.b64encode(os.urandom(self.ARGV_BREAKING_PAYLOAD)).decode('ascii')
+        with self.assertRaises(OSError) as caught:
+            subprocess.run([sys.executable, '-c', 'pass', payload], check=False)
+        self.assertEqual(caught.exception.errno, errno.E2BIG,
+                         'the host accepted a payload this size in argv, so this test cannot prove anything')
+
+    def test_staging_step_keeps_the_payload_out_of_argv(self):
+        # Belt and braces only, not the test: the shipped step must build the body from
+        # the file in-process and hand curl a file, never an argument.
         body = step_body(workflow_text())
         self.assertNotIn('$(base64', body, 'the base64 payload must not travel through argv')
         self.assertNotIn('--arg content', body, 'the base64 payload must not travel through argv')
-        self.assertIn('base64.b64encode', body, 'the body must be built from the file in-process')
         self.assertIn('-d @"$RUNNER_TEMP/stage.json"', body, 'curl must read the body from the file')
 
     def test_repo_input_rejects_dot_segments(self):
@@ -61,7 +80,7 @@ class StagingPayloadTest(unittest.TestCase):
         snippet = python_snippet(step_body(workflow_text()))
         with tempfile.TemporaryDirectory() as tmp:
             package = Path(tmp) / 'package.zip'
-            payload_bytes = os.urandom(1024) * 1536  # 1.5 MiB, well past a comfortable argv
+            payload_bytes = os.urandom(1024) * 2048  # 2 MiB, past the argv ceiling proved above
             with zipfile.ZipFile(package, 'w', compression=zipfile.ZIP_STORED) as archive:
                 archive.writestr('trial.json', b'{}')
                 archive.writestr('photos/approved-1.jpg', payload_bytes)
