@@ -22,11 +22,13 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      # A main push used to ask for three macOS jobs at once (this matrix plus
-      # continuous-demo) and whichever lost the queue was cancelled without ever
-      # getting a runner (runs 52261450066, 52238668244, 52363159200). On a push the
-      # matrix now takes one slot at a time; on a pull request the two run together.
-      max-parallel: ${{ github.event_name == 'push' && 1 || 2 }}
+      # A run used to ask for several macOS jobs at once (this matrix plus
+      # continuous-demo, alongside the compat, tink-interop and preview workflows) and
+      # whichever lost the queue was cancelled without ever getting a runner: main at
+      # 68354d5a lost screens (macos-15) on four attempts in a row while the other two
+      # jobs passed, and the same thing hit the PR run at be0dfad2. One slot at a time
+      # is slower and does not get cancelled.
+      max-parallel: 1
       matrix:
         include:
           - { runner: macos-15, label: macos15 }
