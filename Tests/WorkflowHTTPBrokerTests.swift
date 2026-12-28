@@ -24,6 +24,31 @@ final class WorkflowHTTPBrokerTests: XCTestCase {
         } catch { }
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
     }
+    func testPrimaryClaimSourceRefusesAClaimForAnotherRunWithADescriptiveError() throws {
+        let binding = WorkflowReportBinding(try syntheticReview())
+        let claim = Data("{}".utf8)
+        let source = CompanionPrimaryClaimSource(binding: binding, runID: "7", bytes: claim)
+        let matching = WorkflowReceiptExpectation(runID: "7", reportID: binding.reportID,
+            manifestSHA256: binding.manifestSHA256, originalSHA256: binding.originalSHA256,
+            outgoingSHA256: binding.outgoingSHA256)
+        XCTAssertEqual(try source.readVerifiedPrimaryClaim(expected: matching), claim)
+        let mismatched = [WorkflowReceiptExpectation(runID: "8", reportID: binding.reportID,
+                              manifestSHA256: binding.manifestSHA256, originalSHA256: binding.originalSHA256,
+                              outgoingSHA256: binding.outgoingSHA256),
+                          WorkflowReceiptExpectation(runID: "7", reportID: binding.reportID + "-other",
+                              manifestSHA256: binding.manifestSHA256, originalSHA256: binding.originalSHA256,
+                              outgoingSHA256: binding.outgoingSHA256),
+                          WorkflowReceiptExpectation(runID: "7", reportID: binding.reportID,
+                              manifestSHA256: binding.manifestSHA256, originalSHA256: binding.originalSHA256,
+                              outgoingSHA256: String(repeating: "0", count: 64))]
+        for expected in mismatched {
+            XCTAssertThrowsError(try source.readVerifiedPrimaryClaim(expected: expected)) { error in
+                guard case WorkflowBridgeError.claimSourceMismatch = error else {
+                    return XCTFail("A claim for another run must name the claim-source mismatch, got \(error)")
+                }
+            }
+        }
+    }
     private func syntheticReview() throws -> WorkflowReportReview {
         let stored = try WorkflowSyntheticFixture.photo()
         defer { try? PhotoEvidenceStore().discardUnreferencedImport(stored) }

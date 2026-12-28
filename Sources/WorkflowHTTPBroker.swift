@@ -124,7 +124,7 @@ final class WorkflowHTTPBroker: WorkflowApprovedReportBroker {
 
 /// Only the paired TLS companion's authoritative private reader response can
 /// supply claim bytes. User-selected JSON cannot construct this source.
-private struct CompanionPrimaryClaimSource: WorkflowReceiptVerifying {
+struct CompanionPrimaryClaimSource: WorkflowReceiptVerifying {
     let binding: WorkflowReportBinding
     let runID: String
     let bytes: Data
@@ -133,7 +133,7 @@ private struct CompanionPrimaryClaimSource: WorkflowReceiptVerifying {
               expected.manifestSHA256 == binding.manifestSHA256,
               expected.originalSHA256 == binding.originalSHA256,
               expected.outgoingSHA256 == binding.outgoingSHA256 else {
-            throw WorkflowBridgeError.invalidReceipt
+            throw WorkflowBridgeError.claimSourceMismatch
         }
         return bytes
     }

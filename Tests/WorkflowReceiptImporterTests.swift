@@ -205,5 +205,8 @@ final class WorkflowReceiptImporterTests: XCTestCase {
         XCTAssertFalse(WorkflowReceiptImporter.same(nested(200), nested(199)))
         XCTAssertTrue(WorkflowReceiptImporter.same(nested(3), nested(3)))
         XCTAssertFalse(WorkflowReceiptImporter.same(nested(3), nested(4)))
+        // The cap is inclusive and matches the parser's own 32-level limit.
+        XCTAssertTrue(WorkflowReceiptImporter.same(nested(32), nested(32)))
+        XCTAssertFalse(WorkflowReceiptImporter.same(nested(33), nested(33)))
     }
 }

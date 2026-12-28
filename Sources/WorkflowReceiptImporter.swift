@@ -188,19 +188,27 @@ struct WorkflowReceiptImporter {
             for child in children { try unique(child) }
         } else if case .double(let number) = value, !number.isFinite { throw WorkflowBridgeError.invalidReceipt }
     }
-    /// Bounded structural comparison. Parsed receipts are already capped at 32 levels
-    /// of nesting, but a value reaching this comparison from any other source must not
-    /// be able to drive unbounded recursion, so the depth is capped here as well.
+    /// Bounded structural comparison, walked with an explicit stack so no input can drive
+    /// recursion at all. Parsed receipts are already capped at 32 levels of nesting, and
+    /// the same cap applies here to values arriving from any other source.
     static let maximumComparisonDepth = 32
     static func same(_ left: PyValue, _ right: PyValue, depth: Int = 0) -> Bool {
-        guard depth <= maximumComparisonDepth else { return false }
-        if case .object(let a) = left, case .object(let b) = right {
-            guard a.count == b.count else { return false }
-            return a.allSatisfy { entry in right.value(entry.0).map { same(entry.1, $0, depth: depth + 1) } == true }
+        var pending: [(PyValue, PyValue, Int)] = [(left, right, depth)]
+        while let (lhs, rhs, level) = pending.popLast() {
+            guard level <= maximumComparisonDepth else { return false }
+            if case .object(let a) = lhs, case .object(let b) = rhs {
+                guard a.count == b.count else { return false }
+                for (key, value) in a {
+                    guard let other = rhs.value(key) else { return false }
+                    pending.append((value, other, level + 1))
+                }
+            } else if case .array(let a) = lhs, case .array(let b) = rhs {
+                guard a.count == b.count else { return false }
+                for pair in zip(a, b) { pending.append((pair.0, pair.1, level + 1)) }
+            } else if lhs != rhs {
+                return false
+            }
         }
-        if case .array(let a) = left, case .array(let b) = right {
-            return a.count == b.count && zip(a, b).allSatisfy { same($0.0, $0.1, depth: depth + 1) }
-        }
-        return left == right
+        return true
     }
 }

@@ -43,6 +43,9 @@ struct WorkflowReportFields: Equatable {
 
 enum WorkflowBridgeError: Error {
     case reviewRequired, unsupportedOriginal, staleApproval, unavailable, reconciliationRequired, invalidReceipt
+    /// The paired companion holds a claim for a different run, report or set of bytes than
+    /// the one this import expects, so the receipt cannot be attributed to this export.
+    case claimSourceMismatch
 }
 
 enum WorkflowDigest {
