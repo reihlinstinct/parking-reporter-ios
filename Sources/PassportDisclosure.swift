@@ -107,19 +107,32 @@ enum PassportSupport {
         "הדיווח נשלח על ידי בעל/ת דרכון שמספרו ",
         "מספר הטלפון של המדווח/ת ליצירת קשר הוא ",
     ]
-    /// Leading whitespace and Unicode format characters removed (Kotlin: dropWhile
-    /// whitespace or Character.FORMAT). Detection and comparison share this exact
-    /// normalization so an invisible prefix can neither hide a disclosure nor make a
-    /// correct one count as missing.
-    private static func stripLeadingInvisibles(_ line: String) -> String {
-        let rest = line.unicodeScalars.drop {
-            $0.properties.isWhitespace || $0.properties.generalCategory == .format
-        }
+    /// Bidi controls that can reorder or hide what a reader sees: the marks, the
+    /// embeddings and overrides, and the isolates (#132).
+    private static let bidiControls: Set<UInt32> = [
+        0x061C,                                  // ARABIC LETTER MARK
+        0x200E, 0x200F,                          // LRM, RLM
+        0x202A, 0x202B, 0x202C, 0x202D, 0x202E,  // LRE, RLE, PDF, LRO, RLO
+        0x2066, 0x2067, 0x2068, 0x2069,          // LRI, RLI, FSI, PDI
+    ]
+    /// True when the text carries a bidi control anywhere. A reviewed-disclosure check
+    /// must reject these rather than normalize them away: stripping them in comparison
+    /// let a line prefixed with them pass the gate while the text actually sent still
+    /// carried the prefix (#132).
+    static func containsBidiControls(_ text: String) -> Bool {
+        text.unicodeScalars.contains { bidiControls.contains($0.value) }
+    }
+    /// Leading whitespace removed. Only whitespace: format characters are not stripped,
+    /// because the gate rejects them (see `containsBidiControls`).
+    private static func stripLeadingWhitespace(_ line: String) -> String {
+        let rest = line.unicodeScalars.drop { $0.properties.isWhitespace }
         return String(String.UnicodeScalarView(rest))
     }
-    /// A disclosure line, ignoring leading whitespace and Unicode format characters.
+    /// A disclosure line, ignoring leading whitespace only. A line carrying bidi controls
+    /// is never a disclosure line, so a hidden prefix cannot be mistaken for one.
     static func isDisclosureLine(_ line: String) -> Bool {
-        let stripped = stripLeadingInvisibles(line)
+        guard !containsBidiControls(line) else { return false }
+        let stripped = stripLeadingWhitespace(line)
         return disclosurePrefixes.contains { stripped.hasPrefix($0) }
     }
 
@@ -158,12 +171,13 @@ enum PassportSupport {
 
     /// True only when the reviewed text already carries exactly the disclosure the
     /// payload contract needs for this profile (same lines, any order, no extras).
-    /// Lines are compared after stripLeadingInvisibles, the same normalization
-    /// detection uses; stale or extra disclosure lines still fail the exact match.
+    /// Lines are compared after leading whitespace only, the same normalization detection
+    /// uses; stale or extra disclosure lines still fail the exact match. Text carrying any
+    /// bidi control fails outright: it is rejected at admission, not normalized (#132).
     static func hasReviewedDisclosure(_ text: String, _ profile: ReporterProfile) -> Bool {
-        guard validProfile(profile) else { return false }
+        guard validProfile(profile), !containsBidiControls(text) else { return false }
         let expected = disclosure(profile).components(separatedBy: "\n").filter { !$0.isEmpty }
-        let actual = text.components(separatedBy: "\n").filter { isDisclosureLine($0) }.map(stripLeadingInvisibles)
+        let actual = text.components(separatedBy: "\n").filter { isDisclosureLine($0) }.map(stripLeadingWhitespace)
         return actual.count == expected.count && Set(actual) == Set(expected)
     }
 }
