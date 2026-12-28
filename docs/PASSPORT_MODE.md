@@ -32,11 +32,25 @@ disclosure review that keeps the payload contract honest.
 line with the placeholder). `reconcileDisclosure(_:_:)` rewrites reviewed
 text so those lines are visible BEFORE a later send; it must never run after
 the reporter confirms the text. `hasReviewedDisclosure(_:_:)` verifies the
-saved reviewed text carries exactly the current disclosure: disclosure lines
-are detected and compared after stripping leading whitespace/format
-characters (one shared normalization), so an invisible prefix neither hides
-a line nor makes a correct one count as missing, while stale or extra lines
-still fail the exact match. Send stays
+saved reviewed text carries exactly the current disclosure. Two rules apply,
+and they are deliberately not the same normalization:
+
+- Detection (which lines are disclosure lines, for reconciliation and for the
+  exact match) skips leading whitespace and Unicode format characters, so a
+  stale disclosure line is still recognised and removed whatever invisible
+  prefix it carries.
+- Admission rejects bidi controls outright (#132). Text carrying ALM
+  (U+061C), LRM/RLM (U+200E/U+200F), LRE/RLE/PDF/LRO/RLO (U+202A-U+202E) or
+  LRI/RLI/FSI/PDI (U+2066-U+2069) fails `hasReviewedDisclosure` and can never
+  reach the payload, because normalizing a bidi control away in comparison
+  would let a line pass the gate while the sent text still carried it.
+- Comparison tolerates leading whitespace only, so any other invisible prefix
+  on a current disclosure line fails the exact match closed rather than being
+  normalized away.
+
+Stale or extra lines still fail the exact match. This is stricter than
+Android, which strips every format character before comparing; the difference
+is deliberate and is the iOS side of the parity question in #132. Send stays
 disabled in this roadmap, so these functions are exercised by tests and are
 the only approved way to add a disclosure: never silently after confirmation.
 

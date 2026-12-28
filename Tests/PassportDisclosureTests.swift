@@ -114,9 +114,30 @@ final class PassportDisclosureTests: XCTestCase {
             XCTAssertTrue(PassportSupport.containsBidiControls(marked))
             XCTAssertFalse(PassportSupport.hasReviewedDisclosure("דיווח\n" + marked, passportProfile()),
                            "a bidi-prefixed disclosure line must not pass the reviewed-disclosure gate")
-            XCTAssertFalse(PassportSupport.isDisclosureLine(mark + "  " + firstLine),
-                           "a bidi-prefixed line is not a disclosure line")
+            XCTAssertTrue(PassportSupport.isDisclosureLine(mark + "  " + firstLine),
+                          "detection still recognises the line so reconciliation can remove it")
         }
+        // Detection sees through non-bidi format characters too, so a stale line carrying
+        // one is removed rather than lingering (Pally's Cf note on #277).
+        let zeroWidthJoiner = "\u{200D}"
+        let wordJoiner = "\u{2060}"
+        for cf in [zeroWidthJoiner, wordJoiner] {
+            XCTAssertTrue(PassportSupport.isDisclosureLine(cf + "  " + firstLine),
+                          "a Cf-prefixed line is still detected")
+            var stale = passportProfile(); stale.passportNumber = "OTHER-Q7R"
+            let oldDisclosure = PassportSupport.disclosure(stale)
+            let withStale = "דיווח\n" + PassportSupport.disclosure(passportProfile()) + "\n" + cf + "  " + oldDisclosure.components(separatedBy: "\n")[0]
+            let cleaned = PassportSupport.reconcileDisclosure(withStale, passportProfile())
+            XCTAssertFalse(cleaned.contains(oldDisclosure.components(separatedBy: "\n")[0]),
+                           "reconciliation removes a stale line behind a Cf prefix")
+            XCTAssertTrue(PassportSupport.hasReviewedDisclosure(cleaned, passportProfile()))
+        }
+        // A current disclosure line carrying a non-bidi Cf prefix fails closed instead of
+        // being normalized into a pass.
+        let cfMarked = disclosure.components(separatedBy: "\n").map { wordJoiner + $0 }.joined(separator: "\n")
+        XCTAssertFalse(PassportSupport.containsBidiControls(cfMarked))
+        XCTAssertFalse(PassportSupport.hasReviewedDisclosure("דיווח\n" + cfMarked, passportProfile()),
+                       "a Cf prefix on a current disclosure line fails the exact match")
         // An interior control fails too, not only a prefix.
         let interior = String(firstLine.prefix(1)) + rlo + String(firstLine.dropFirst())
         XCTAssertTrue(PassportSupport.containsBidiControls(interior))
