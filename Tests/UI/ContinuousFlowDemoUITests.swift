@@ -62,7 +62,15 @@ final class ContinuousFlowDemoUITests: XCTestCase {
         }
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let review = app.navigationBars["בדיקת דיווח"]
-        XCTAssertTrue(review.waitForExistence(timeout: 30), "Real library import and OCR must reach review")
+        // A cold import on a loaded runner has been measured at 45-50s to reach review
+        // (#279), so wait in slices and keep re-checking instead of expiring on one fixed
+        // 30s bound. The import and OCR still have to finish: nothing here shortens,
+        // fakes or presets them.
+        var reachedReview = false
+        for _ in 0..<6 where !reachedReview {
+            reachedReview = review.waitForExistence(timeout: 15)
+        }
+        XCTAssertTrue(reachedReview, "Real library import and OCR must reach review")
         pause(3)
         let picker = app.buttons["open-topic-picker"]
         for _ in 0..<5 where !picker.isHittable { app.swipeUp() }
