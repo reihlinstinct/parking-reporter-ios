@@ -15,27 +15,36 @@ final class DraftSaveReopenUITests: XCTestCase {
 
     /// #252: the review screen is taller than the iPhone SE viewport on iOS 26, so a row can sit
     /// below the fold. `isHittable` still reports true for it there, the tap is synthesized at its
-    /// off-screen point, and nothing happens, which is what kept the time editor shut. Scroll the
-    /// review screen until the element's own frame is inside the window and clear of the floating
-    /// tab bar, and say so when it never gets there instead of tapping at nothing.
+    /// off-screen point, and nothing happens, which is what kept the time editor shut.
+    ///
+    /// Two things the first attempt got wrong, both from run 52528904313 attempt 3: a full-height
+    /// `swipeUp` jumps the row straight past the visible band, and an element whose frame reads
+    /// zero was taken as "scrolled past the top", so the loop scrolled up and back down forever.
+    /// So: judge by the element's centre, never treat an empty frame as scrolled past, and move
+    /// the scroll view itself in steps of about a fifth of a screen.
     private func scrollIntoView(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         let window = app.windows.firstMatch
-        func visible() -> Bool {
+        let scroller = app.scrollViews.firstMatch
+        func onScreen() -> Bool {
             guard element.exists, window.exists else { return false }
             let frame = element.frame
+            guard frame.width > 0, frame.height > 0 else { return false }
             let bounds = window.frame
-            // The floating tab bar covers roughly the bottom 96 points on iOS 26.
-            return frame.minY >= bounds.minY && frame.maxY <= bounds.maxY - 96
+            // Keep the tap clear of the floating tab bar at the bottom of the window.
+            return frame.midY >= bounds.minY + 40 && frame.midY <= bounds.maxY - 80
         }
-        for _ in 0..<5 {
-            if visible() { return true }
-            if element.exists && element.frame.maxY < window.frame.minY {
-                app.swipeDown()
-            } else {
-                app.swipeUp()
-            }
+        func drag(up: Bool) {
+            let target = scroller.exists ? scroller : app
+            let from = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.65 : 0.45))
+            let to = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.45 : 0.65))
+            from.press(forDuration: 0.05, thenDragTo: to)
         }
-        return visible()
+        for _ in 0..<8 {
+            if onScreen() { return true }
+            let frame = element.frame
+            drag(up: !(frame.height > 0 && frame.maxY < window.frame.minY))
+        }
+        return onScreen()
     }
 
     private func importSharedPhotoIntoReview(_ app: XCUIApplication) {
