@@ -1016,6 +1016,12 @@
       "ru": "Не удалось подготовить сообщения. Ничего не отправлено.",
       "am": "ሪፖርቶችን ማዘጋጀት አልተቻለም። ምንም አልተላከም።"
     },
+    "The send failed. Check My reports for what was sent before trying again.": {
+      "fr": "L'envoi a échoué. Vérifiez dans « Mes rapports » ce qui a été envoyé avant de réessayer.",
+      "ar": "فشل الإرسال. تحقق في «بلاغاتي» مما أُرسل قبل المحاولة من جديد.",
+      "ru": "Отправка не удалась. Проверьте в «Мои отчёты», что было отправлено, прежде чем повторять попытку.",
+      "am": "መላክ አልተሳካም። እንደገና ከመሞከር በፊት የተላከውን በ«የእኔ ሪፖርቶች» ይፈትሹ።"
+    },
     "Every vehicle needs a category, description, street and house number.": {
       "fr": "Chaque véhicule nécessite une catégorie, une description, une rue et un numéro.",
       "ar": "كل مركبة تحتاج إلى فئة ووصف وشارع ورقم منزل.",
