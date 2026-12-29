@@ -263,8 +263,12 @@ struct ContentView: View {
                                     if !location.utf8.elementsEqual(value.utf8) { draft.beginManualLocation() }
                                     location = value
                                 }))
+                            .accessibilityIdentifier("detail-location-field")
                         }
-                        if field == .time { TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime) }
+                        if field == .time {
+                            TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime)
+                                .accessibilityIdentifier("detail-time-field")
+                        }
                     }.navigationTitle(language.text("עריכת פרט", "Edit detail")).toolbar { Button(language.text("סיום", "Done")) { detailEditor = nil } }
                 }.environment(\.layoutDirection, language.direction)
             }

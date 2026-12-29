@@ -70,7 +70,14 @@ final class DraftSaveReopenUITests: XCTestCase {
         let editTime = app.buttons["Edit Photo time"]
         guard editTime.waitForExistence(timeout: 10) else { return XCTFail("Photo time editor did not appear") }
         editTime.tap()
-        let timeField = app.textFields["Photo time"]
+        // #252: on the newest runtime the sheet's TextField does not always surface its
+        // placeholder as the accessibility label, so match the stable identifier first and
+        // keep the label as a fallback. The sheet itself is asserted, never assumed.
+        XCTAssertTrue(app.navigationBars["Edit detail"].waitForExistence(timeout: 10),
+                      "Photo time editor sheet did not open")
+        let timeField = app.textFields.matching(NSPredicate(
+            format: "identifier == %@ OR label == %@ OR placeholderValue == %@",
+            "detail-time-field", "Photo time", "Photo time")).firstMatch
         guard focusForTyping(timeField, in: app) else { return }
         timeField.typeText(manualTime)
         waitForTypedValue(manualTime, in: timeField)
