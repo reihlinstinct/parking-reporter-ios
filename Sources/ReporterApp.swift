@@ -663,6 +663,11 @@ struct ContentView: View {
                     outgoingPreparationFailed = prepared == nil
                 }
             }
+        } catch PhotoEvidenceStore.Failure.evidenceMismatch {
+            // The record survived but its photo no longer matches the stored digest:
+            // a different failure from a missing or unreadable draft, and the one a
+            // user can act on. Say which one it was instead of the generic message.
+            status = language.text("תמונת הטיוטה אינה תואמת עוד את הרשומה; דבר לא השתנה", "The draft's photo no longer matches its record; nothing changed")
         } catch {
             status = language.text("לא ניתן לפתוח את הטיוטה; דבר לא השתנה", "The draft could not be opened; nothing changed")
         }
