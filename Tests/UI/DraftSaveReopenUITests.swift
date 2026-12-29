@@ -69,19 +69,28 @@ final class DraftSaveReopenUITests: XCTestCase {
         let manualTime = "2026-12-01 09:07:00"
         let editTime = app.buttons["Edit Photo time"]
         guard editTime.waitForExistence(timeout: 10) else { return XCTFail("Photo time editor did not appear") }
-        editTime.tap()
-        // #252: on the newest runtime the sheet's TextField does not always surface its
-        // placeholder as the accessibility label, so match the stable identifier first and
-        // keep the label as a fallback. The sheet itself is asserted, never assumed.
-        XCTAssertTrue(app.navigationBars["Edit detail"].waitForExistence(timeout: 10),
-                      "Photo time editor sheet did not open")
+        // #252: on the newest runtime the sheet is not reliably exposed through a navigation
+        // bar, and a single tap can land while the review screen is still settling. The sheet
+        // is proven by its own field rather than by the bar's title, and the opening tap is
+        // retried while that field has not appeared. The sheet is still asserted, never assumed.
         let timeField = app.textFields.matching(NSPredicate(
             format: "identifier == %@ OR label == %@ OR placeholderValue == %@",
             "detail-time-field", "Photo time", "Photo time")).firstMatch
+        var sheetOpened = false
+        for _ in 0..<3 {
+            editTime.tap()
+            if timeField.waitForExistence(timeout: 10) { sheetOpened = true; break }
+        }
+        guard sheetOpened else { return XCTFail("Photo time editor sheet did not open") }
         guard focusForTyping(timeField, in: app) else { return }
         timeField.typeText(manualTime)
         waitForTypedValue(manualTime, in: timeField)
-        app.navigationBars["Edit detail"].buttons["Done"].tap()
+        let doneButton = app.buttons["Done"].firstMatch
+        if doneButton.waitForExistence(timeout: 5) {
+            doneButton.tap()
+        } else {
+            app.navigationBars["Edit detail"].buttons["Done"].tap()
+        }
         XCTAssertTrue(app.staticTexts[manualTime].waitForExistence(timeout: 10))
 
         let initialJPEG = app.buttons["Review outgoing JPEG"]
