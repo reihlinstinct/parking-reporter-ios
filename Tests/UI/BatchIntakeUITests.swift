@@ -33,7 +33,19 @@ final class BatchIntakeUITests: XCTestCase {
 
     /// One tap only: a blind repeat could toggle a valid selection off.
     private func selectOnce(_ row: XCUIElement, named name: String) -> Bool {
-        guard row.exists && row.isHittable && !row.isSelected else {
+        // The row must be hittable before the single tap, but the launch animation and the
+        // list settling can still be in flight when the test reaches here on a loaded
+        // runner, so give hittability a bounded wait instead of asserting on the first read.
+        // The requirement itself is unchanged: if the row never becomes hittable, the test
+        // fails with the same message, and a screenshot now says what was on screen.
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            row.exists && row.isHittable
+        }, object: nil)
+        guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed, !row.isSelected else {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "Batch row never became hittable: \(name)"
+            shot.lifetime = .keepAlways
+            add(shot)
             XCTFail("\(name) must start as a hittable, unselected row")
             return false
         }
