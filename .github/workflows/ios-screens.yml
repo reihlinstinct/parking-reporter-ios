@@ -22,6 +22,13 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      # A run used to ask for several macOS jobs at once (this matrix plus
+      # continuous-demo, alongside the compat, tink-interop and preview workflows) and
+      # whichever lost the queue was cancelled without ever getting a runner: main at
+      # 68354d5a lost screens (macos-15) on four attempts in a row while the other two
+      # jobs passed, and the same thing hit the PR run at be0dfad2. One slot at a time
+      # is slower and does not get cancelled.
+      max-parallel: 1
       matrix:
         include:
           - { runner: macos-15, label: macos15 }
@@ -125,7 +132,10 @@ jobs:
           retention-days: 7
 
   continuous-demo:
-    if: github.event.repository.private == false
+    # The demo recording is not part of what a merge has to prove, and on a push it
+    # competed with the screens matrix for the same macOS pool. It keeps running on
+    # pull requests and on manual dispatch.
+    if: github.event.repository.private == false && github.event_name != 'push'
     runs-on: macos-26
     timeout-minutes: 40
     steps:
