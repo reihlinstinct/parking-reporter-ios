@@ -13,19 +13,29 @@ final class DraftSaveReopenUITests: XCTestCase {
         return app
     }
 
-    /// #252: on iOS 26 the tab bar floats over the review screen, so a row can exist, report
-    /// itself as hittable, and still take no tap because the bar covers it. Bring the target
-    /// clear of the bar first and report when it never gets clear, so a covered row is named
-    /// rather than silently tapped at.
-    private func bringClearOfTabBar(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-        let bar = app.tabBars.firstMatch
-        func clear() -> Bool {
-            element.isHittable && (!bar.exists || element.frame.maxY <= bar.frame.minY)
+    /// #252: the review screen is taller than the iPhone SE viewport on iOS 26, so a row can sit
+    /// below the fold. `isHittable` still reports true for it there, the tap is synthesized at its
+    /// off-screen point, and nothing happens, which is what kept the time editor shut. Scroll the
+    /// review screen until the element's own frame is inside the window and clear of the floating
+    /// tab bar, and say so when it never gets there instead of tapping at nothing.
+    private func scrollIntoView(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        let window = app.windows.firstMatch
+        func visible() -> Bool {
+            guard element.exists, window.exists else { return false }
+            let frame = element.frame
+            let bounds = window.frame
+            // The floating tab bar covers roughly the bottom 96 points on iOS 26.
+            return frame.minY >= bounds.minY && frame.maxY <= bounds.maxY - 96
         }
-        for _ in 0..<4 where !clear() {
-            app.swipeUp()
+        for _ in 0..<5 {
+            if visible() { return true }
+            if element.exists && element.frame.maxY < window.frame.minY {
+                app.swipeDown()
+            } else {
+                app.swipeUp()
+            }
         }
-        return clear()
+        return visible()
     }
 
     private func importSharedPhotoIntoReview(_ app: XCUIApplication) {
@@ -93,8 +103,8 @@ final class DraftSaveReopenUITests: XCTestCase {
             "detail-time-field", "Photo time", "Photo time")).firstMatch
         var sheetOpened = false
         for _ in 0..<3 {
-            guard bringClearOfTabBar(editTime, in: app) else {
-                return XCTFail("The Photo time row never cleared the floating tab bar")
+            guard scrollIntoView(editTime, in: app) else {
+                return XCTFail("The Photo time row never came into view")
             }
             editTime.tap()
             if timeField.waitForExistence(timeout: 10) { sheetOpened = true; break }
@@ -115,17 +125,18 @@ final class DraftSaveReopenUITests: XCTestCase {
         guard initialJPEG.waitForExistence(timeout: 10) else {
             return XCTFail("Imported photo has no outgoing JPEG to review")
         }
+        _ = scrollIntoView(initialJPEG, in: app)
         initialJPEG.tap()
         let initialApproval = app.buttons["I reviewed this JPEG"]
         guard initialApproval.waitForExistence(timeout: 10) else {
             return XCTFail("Imported JPEG did not open for review")
         }
-        _ = bringClearOfTabBar(initialApproval, in: app)
+        _ = scrollIntoView(initialApproval, in: app)
         initialApproval.tap()
         XCTAssertTrue(app.buttons["JPEG reviewed"].waitForExistence(timeout: 10))
         let save = app.buttons["save-draft"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
-        _ = bringClearOfTabBar(save, in: app)
+        _ = scrollIntoView(save, in: app)
         save.tap()
         XCTAssertTrue(app.staticTexts["Draft saved on this device"].waitForExistence(timeout: 10))
         app.terminate()
