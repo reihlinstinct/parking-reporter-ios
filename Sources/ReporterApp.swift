@@ -81,6 +81,10 @@ struct ContentView: View {
     /// Photo capture time from the evidence bytes, never user-editable: it gates the device-location read.
     @State private var captureTime = ""
     @State private var detailEditor: DetailField?
+    /// The photo-time editor is presented the same way as the address editor, by a plain
+    /// Boolean: on iOS 26 the `.sheet(item:)` presentation never appeared, while the
+    /// Boolean-presented editors opened every time (compat macos-26, newest).
+    @State private var timeEditor = false
     @State private var typeLocationByHand = false
     @State private var addressEditor = false
     /// Fixed IDs of missing municipal credentials (issue #92), read from the plaintext
@@ -254,6 +258,14 @@ struct ContentView: View {
                                   typeByHand: { draft.beginManualLocation(); typeLocationByHand = true; addressEditor = false },
                                   previewFix: ProcessInfo.processInfo.arguments.contains("--preview-device-fix") ? DeviceFix(latitude: 31.78, longitude: 35.21) : nil)
             }
+            .sheet(isPresented: $timeEditor) {
+                NavigationView {
+                    Form {
+                        TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime)
+                            .accessibilityIdentifier("detail-time-field")
+                    }.navigationTitle(language.text("עריכת פרט", "Edit detail")).toolbar { Button(language.text("סיום", "Done")) { timeEditor = false } }
+                }.environment(\.layoutDirection, language.direction)
+            }
             .sheet(item: $detailEditor) { field in
                 NavigationView {
                     Form {
@@ -264,10 +276,6 @@ struct ContentView: View {
                                     location = value
                                 }))
                             .accessibilityIdentifier("detail-location-field")
-                        }
-                        if field == .time {
-                            TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime)
-                                .accessibilityIdentifier("detail-time-field")
                         }
                     }.navigationTitle(language.text("עריכת פרט", "Edit detail")).toolbar { Button(language.text("סיום", "Done")) { detailEditor = nil } }
                 }.environment(\.layoutDirection, language.direction)
@@ -447,7 +455,9 @@ struct ContentView: View {
             } else if field == .location {
                 Button { addressEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ") + language.text("מיקום", "Location")).accessibilityIdentifier("open-address-editor")
             } else {
-                Button { detailEditor = field } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ")+title)
+                Button { timeEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }
+                    .accessibilityLabel(language.text("עריכת ", "Edit ")+title)
+                    .accessibilityIdentifier("open-time-editor")
             }
         }.frame(minHeight: 56)
     }
