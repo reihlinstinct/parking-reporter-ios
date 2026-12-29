@@ -22,16 +22,15 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      # A run used to ask for several macOS jobs at once (this matrix plus
-      # continuous-demo, alongside the compat, tink-interop and preview workflows) and
-      # whichever lost the queue was cancelled without ever getting a runner: main at
-      # 68354d5a lost screens (macos-15) on four attempts in a row while the other two
-      # jobs passed, and the same thing hit the PR run at be0dfad2. One slot at a time
-      # is slower and does not get cancelled.
+      # The two runtimes live in separate workflows (this one and
+      # ios-screens-macos15.yml) because a shared run asked for several macOS jobs
+      # at once and whichever lost the queue was cancelled without ever getting a
+      # runner: main at 68354d5a lost screens (macos-15) on four attempts in a row
+      # while the other jobs passed, and main at 56dd65b4 lost it again. Separate
+      # runs mean a macos-15 capacity shortage cannot take the macos-26 leg with it.
       max-parallel: 1
       matrix:
         include:
-          - { runner: macos-15, label: macos15 }
           - { runner: macos-26, label: macos26 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
