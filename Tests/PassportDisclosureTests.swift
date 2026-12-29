@@ -98,13 +98,59 @@ final class PassportDisclosureTests: XCTestCase {
         XCTAssertFalse(PassportSupport.hasReviewedDisclosure(text, invalid), "invalid profile: false, not a crash")
     }
 
-    func testDisclosureLinesIgnoreFormatCharacters() {
+    func testBidiControlsAreRejectedNotNormalized() {
         let disclosure = PassportSupport.disclosure(passportProfile())
         let rtlMark = "\u{200F}"
-        let withMarks = disclosure.components(separatedBy: "\n").map { rtlMark + "  " + $0 }.joined(separator: "\n")
-        XCTAssertTrue(PassportSupport.hasReviewedDisclosure("דיווח\n" + withMarks, passportProfile()), "leading whitespace and format marks do not hide a disclosure line")
-        let staleWithMarks = "דיווח\n" + withMarks + "\n" + rtlMark + "  הדיווח נשלח על ידי בעל/ת דרכון שמספרו xxxxxOLD"
-        XCTAssertFalse(PassportSupport.hasReviewedDisclosure(staleWithMarks, passportProfile()), "normalization does not let a prefixed stale or extra line pass")
+        let rlo = "\u{202E}"
+        let lri = "\u{2066}"
+        let firstLine = disclosure.components(separatedBy: "\n")[0]
+        // Leading whitespace is still tolerated: it hides nothing.
+        let padded = disclosure.components(separatedBy: "\n").map { "  " + $0 }.joined(separator: "\n")
+        XCTAssertTrue(PassportSupport.hasReviewedDisclosure("דיווח\n" + padded, passportProfile()),
+                      "leading whitespace does not hide a disclosure line")
+        // #132: a bidi-prefixed line is rejected at admission, not normalized away.
+        for mark in [rtlMark, rlo, lri] {
+            let marked = disclosure.components(separatedBy: "\n").map { mark + "  " + $0 }.joined(separator: "\n")
+            XCTAssertTrue(PassportSupport.containsBidiControls(marked))
+            XCTAssertFalse(PassportSupport.hasReviewedDisclosure("דיווח\n" + marked, passportProfile()),
+                           "a bidi-prefixed disclosure line must not pass the reviewed-disclosure gate")
+            XCTAssertTrue(PassportSupport.isDisclosureLine(mark + "  " + firstLine),
+                          "detection still recognises the line so reconciliation can remove it")
+        }
+        // Detection sees through non-bidi format characters too, so a stale line carrying
+        // one is removed rather than lingering (Pally's Cf note on #277).
+        let zeroWidthJoiner = "\u{200D}"
+        let wordJoiner = "\u{2060}"
+        for cf in [zeroWidthJoiner, wordJoiner] {
+            XCTAssertTrue(PassportSupport.isDisclosureLine(cf + "  " + firstLine),
+                          "a Cf-prefixed line is still detected")
+            var stale = passportProfile(); stale.passportNumber = "OTHER-Q7R"
+            let oldDisclosure = PassportSupport.disclosure(stale)
+            let withStale = "דיווח\n" + PassportSupport.disclosure(passportProfile()) + "\n" + cf + "  " + oldDisclosure.components(separatedBy: "\n")[0]
+            let cleaned = PassportSupport.reconcileDisclosure(withStale, passportProfile())
+            XCTAssertFalse(cleaned.contains(oldDisclosure.components(separatedBy: "\n")[0]),
+                           "reconciliation removes a stale line behind a Cf prefix")
+            XCTAssertTrue(PassportSupport.hasReviewedDisclosure(cleaned, passportProfile()))
+        }
+        // A current disclosure line carrying a non-bidi Cf prefix fails closed instead of
+        // being normalized into a pass.
+        let cfMarked = disclosure.components(separatedBy: "\n").map { wordJoiner + $0 }.joined(separator: "\n")
+        XCTAssertFalse(PassportSupport.containsBidiControls(cfMarked))
+        XCTAssertFalse(PassportSupport.hasReviewedDisclosure("דיווח\n" + cfMarked, passportProfile()),
+                       "a Cf prefix on a current disclosure line fails the exact match")
+        // An interior control fails too, not only a prefix.
+        let interior = String(firstLine.prefix(1)) + rlo + String(firstLine.dropFirst())
+        XCTAssertTrue(PassportSupport.containsBidiControls(interior))
+        XCTAssertFalse(PassportSupport.hasReviewedDisclosure("דיווח\n" + interior, passportProfile()),
+                       "an interior bidi control fails the gate")
+        // The honest reconciled text still passes and carries no controls.
+        let reconciled = PassportSupport.reconcileDisclosure("דיווח", passportProfile())
+        XCTAssertFalse(PassportSupport.containsBidiControls(reconciled))
+        XCTAssertTrue(PassportSupport.hasReviewedDisclosure(reconciled, passportProfile()))
+        // A stale extra line with marks still fails.
+        let staleWithMarks = "דיווח\n" + disclosure + "\n" + rtlMark + "  הדיווח נשלח על ידי בעל/ת דרכון שמספרו xxxxxOLD"
+        XCTAssertFalse(PassportSupport.hasReviewedDisclosure(staleWithMarks, passportProfile()),
+                       "a prefixed stale or extra line does not pass")
     }
 
     func testStoreSwitchingAndExplicitDeletion() throws {

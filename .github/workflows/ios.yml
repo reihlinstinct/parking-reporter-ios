@@ -20,11 +20,13 @@ jobs:
       - run: python3 scripts/check_ios_strings.py
       - run: python3 scripts/check_device_docs.py
       - run: python3 -m unittest discover -s scripts -p "test_check_device_docs.py"
+      - run: python3 -m unittest discover -s scripts -p "test_pack_workflow_export.py"
+      - run: python3 -m unittest discover -s scripts -p "test_workflow*.py"
       - run: python3 -m unittest discover -s scripts -p "test_collect_parity_evidence.py"
       - run: python3 -m unittest discover -s scripts -p "test_check_mock_suite_ran.py"
       - run: python3 scripts/check_staged_original_calls.py
       - run: python3 -m unittest discover -s scripts -p "test_check_staged_original_calls.py"
-      - run: cd tools && python3 -m unittest test_l2tp_macos -v
+      - run: cd tools && python3 -m unittest test_l2tp_macos test_l2tp_macos_readiness_fixtures -v
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: Start the shared municipal mock (app-owned server, pinned commit)

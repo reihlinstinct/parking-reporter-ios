@@ -56,6 +56,14 @@ struct AddressReviewModel: Equatable {
 
     func isCurrent(_ token: Int) -> Bool { token == generation }
 
+    /// Refocusing the house field can write back its current text. Only a
+    /// real edit should clear the lookup result or invalidate its token.
+    mutating func updateHouse(_ value: String) {
+        guard value != house else { return }
+        house = value
+        invalidateLookups()
+    }
+
     /// Any edit to street/house/cross, or a category/report change, cancels shown and in-flight
     /// lookups. Warnings are untouched: a no-op edit never clears confirmation.
     mutating func invalidateLookups() {

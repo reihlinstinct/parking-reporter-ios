@@ -123,7 +123,7 @@ struct AddressEditorView: View {
                                 .frame(minHeight: 44)
                                 .accessibilityIdentifier("street-suggestion")
                         }
-                        TextField(language.text("מספר בית", "House number"), text: Binding(get: { model.house }, set: { model.house = $0; model.invalidateLookups() }))
+                        TextField(language.text("מספר בית", "House number"), text: Binding(get: { model.house }, set: { model.updateHouse($0) }))
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("address-house")
                         Button {
