@@ -85,6 +85,9 @@ struct ContentView: View {
     /// Boolean: on iOS 26 the `.sheet(item:)` presentation never appeared, while the
     /// Boolean-presented editors opened every time (compat macos-26, newest).
     @State private var timeEditor = false
+    /// The inline time editor takes keyboard focus when it opens, so the field is editable without
+    /// a second tap on every runtime (compat macos-15, oldest: the tap landed but no keyboard came).
+    @FocusState private var timeEditorFocused: Bool
     @State private var typeLocationByHand = false
     @State private var addressEditor = false
     /// Fixed IDs of missing municipal credentials (issue #92), read from the plaintext
@@ -370,11 +373,13 @@ struct ContentView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime)
                                 .textFieldStyle(.roundedBorder)
+                                .focused($timeEditorFocused)
                                 .accessibilityIdentifier("detail-time-field")
-                            Button(language.text("סיום", "Done")) { timeEditor = false }
+                            Button(language.text("סיום", "Done")) { timeEditorFocused = false; timeEditor = false }
                                 .accessibilityIdentifier("close-time-editor")
                         }.padding(.horizontal, 14).padding(.vertical, 10)
                         .background(Color(.secondarySystemGroupedBackground)).cornerRadius(14)
+                        .onAppear { timeEditorFocused = true }
                     }
                     let hints = CategorySuggestions.visible(
                         CategorySuggestions.safely(StubCategorySuggester(), SuggestionInput(topics: catalog?.subjects ?? [], recentCodes: recents.recents())),
