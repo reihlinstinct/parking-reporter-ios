@@ -43,6 +43,12 @@
       "ru": "Подсказки",
       "am": "ጥቆማዎች"
     },
+    "The draft's photo no longer matches its record; nothing changed": {
+      "fr": "La photo de ce brouillon ne correspond plus à sa fiche ; rien n'a changé",
+      "ar": "لم تعد صورة هذه المسودة تطابق سجلها؛ لم يتغير شيء",
+      "ru": "Фотография этого черновика больше не совпадает с записью; ничего не изменилось",
+      "am": "የዚህ ረቂቅ ፎቶ ከመዝገቡ ጋር ከእንግዲህ አይመሳሰልም፤ ምንም አልተለወጠም"
+    },
     "Use current location": {
       "fr": "Utiliser la position actuelle",
       "ar": "استخدام الموقع الحالي",
