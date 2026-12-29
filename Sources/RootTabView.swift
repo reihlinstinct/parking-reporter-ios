@@ -1,5 +1,12 @@
 import SwiftUI
 
+/// A request to reopen a saved draft in the report screen; the nonce lets a
+/// repeated reopen of the same draft re-trigger (the EntrySignal pattern).
+struct DraftReopenSignal: Equatable {
+    let stableId: String
+    let nonce: Int
+}
+
 struct RootTabView: View {
     @StateObject private var settings = AppSettings()
     @StateObject private var authGate: AuthenticationGate
@@ -8,6 +15,16 @@ struct RootTabView: View {
     @State private var tab: Int
     /// Latest external entry request; the nonce lets a repeated entry re-trigger.
     @State private var entrySignal: EntrySignal?
+    /// A draft the history screen asked to reopen; the nonce lets a repeated
+    /// reopen of the same draft re-trigger. Consumed by ContentView.
+    @State private var draftReopen: DraftReopenSignal?
+    /// The drafts ledger (#84): the history screen reads it and the report
+    /// screen saves/reopens through it. Under `--preview-draft-store` both the
+    /// ledger and the photo-evidence store point at a scratch directory so UI
+    /// tests never touch the real stores (same isolation as the batch-history
+    /// journal preview).
+    private let draftLedger: FileReportDraftLedger
+    private let photoStore: PhotoEvidenceStore
     @State private var pendingSharedPhoto: String?
     @State private var offerSharedPhoto = false
     /// Entry requests wait until onboarding finishes; nothing runs in the background.
@@ -22,6 +39,19 @@ struct RootTabView: View {
         let provider: DeviceAuthenticating = arguments.contains("--preview-no-passcode")
             ? PreviewNoPasscodeAuthentication() : authentication
         _authGate = StateObject(wrappedValue: AuthenticationGate(provider: provider))
+        // Each test owns an isolated directory; relaunch uses the same UUID.
+        let prefix = "--preview-draft-store="
+        let testStoreID = arguments.first { $0.hasPrefix(prefix) }
+            .flatMap { UUID(uuidString: String($0.dropFirst(prefix.count))) }
+        let scratchDrafts = testStoreID.map {
+            FileManager.default.temporaryDirectory
+                .appendingPathComponent("preview-draft-stores", isDirectory: true)
+                .appendingPathComponent($0.uuidString, isDirectory: true)
+        }
+        let evidence = PhotoEvidenceStore(directory: scratchDrafts.map { $0.appendingPathComponent("evidence", isDirectory: true) })
+        photoStore = evidence
+        draftLedger = FileReportDraftLedger(directory: scratchDrafts.map { $0.appendingPathComponent("drafts", isDirectory: true) },
+                                            evidence: evidence)
         seedSyntheticBatchHistoryIfRequested()
     }
     var body: some View {
@@ -145,9 +175,15 @@ struct RootTabView: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            ContentView(language: language, entry: $entrySignal, sharedContainer: sharedContainer)
+            ContentView(language: language, entry: $entrySignal, sharedContainer: sharedContainer,
+                          draftLedger: draftLedger, photoStore: photoStore, draftReopen: $draftReopen)
                 .tabItem { Label(language.text("דיווח", "Report"), systemImage: "camera.fill") }.tag(0)
-            HistoryView(language: language, log: previewBatchJournalDir.map { SentReportsLog(submissionsDir: $0) } ?? SentReportsLog.appDefault())
+            HistoryView(language: language, ledger: draftLedger,
+                        log: previewBatchJournalDir.map { SentReportsLog(submissionsDir: $0) } ?? SentReportsLog.appDefault(),
+                        open: { record in
+                            tab = 0
+                            draftReopen = DraftReopenSignal(stableId: record.stableId, nonce: (draftReopen?.nonce ?? 0) + 1)
+                        })
                 .tabItem { Label(language.text("הדיווחים שלי", "My reports"), systemImage: "list.bullet.rectangle") }.tag(1)
             SettingsView(language: language, settings: settings, gate: authGate)
                 .id(settingsResetNonce)

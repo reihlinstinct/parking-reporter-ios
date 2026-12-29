@@ -11,7 +11,10 @@ jobs:
     name: ${{ matrix.check_name }}
     if: github.event.repository.private == false
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    # The oldest runtime on the Intel image needs longer than the newest one: a full build plus
+    # the 42 UI tests took 45 minutes there and was killed by the limit with the suite already
+    # finished (run 52497059505, job 162410018815). The newest runtime needs about 16 minutes.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
