@@ -17,32 +17,36 @@ final class DraftSaveReopenUITests: XCTestCase {
     /// below the fold. `isHittable` still reports true for it there, the tap is synthesized at its
     /// off-screen point, and nothing happens, which is what kept the time editor shut.
     ///
-    /// Two things the first attempt got wrong, both from run 52528904313 attempt 3: a full-height
-    /// `swipeUp` jumps the row straight past the visible band, and an element whose frame reads
-    /// zero was taken as "scrolled past the top", so the loop scrolled up and back down forever.
-    /// So: judge by the element's centre, never treat an empty frame as scrolled past, and move
-    /// the scroll view itself in steps of about a fifth of a screen.
+    /// Two rounds of evidence shaped this. Run 52528904313 attempt 3 showed the first version's
+    /// full-height `swipeUp` jumping the row past the visible band, and a zero frame being read as
+    /// "scrolled past the top", so the loop oscillated. Run 52546452914 then showed the row on
+    /// screen but the tap still doing nothing, because the review screen keeps a fixed bottom bar
+    /// (Send, then the tab bar) over roughly its lower third and a row whose centre lands there
+    /// takes the tap on the bar. So: judge by the centre, never treat an empty frame as scrolled
+    /// past, move the scroll view in steps, and park the row in the upper half of the window.
     private func scrollIntoView(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         let window = app.windows.firstMatch
         let scroller = app.scrollViews.firstMatch
+        let bounds = window.frame
+        let bandTop = bounds.minY + 60
+        let bandBottom = bounds.minY + 300
         func onScreen() -> Bool {
             guard element.exists, window.exists else { return false }
             let frame = element.frame
             guard frame.width > 0, frame.height > 0 else { return false }
-            let bounds = window.frame
-            // Keep the tap clear of the floating tab bar at the bottom of the window.
-            return frame.midY >= bounds.minY + 40 && frame.midY <= bounds.maxY - 80
+            return frame.midY >= bandTop && frame.midY <= bandBottom
         }
         func drag(up: Bool) {
             let target = scroller.exists ? scroller : app
-            let from = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.65 : 0.45))
-            let to = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.45 : 0.65))
-            from.press(forDuration: 0.05, thenDragTo: to)
+            let from = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.68 : 0.48))
+            let to = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.48 : 0.68))
+            from.press(forDuration: 0.1, thenDragTo: to)
         }
         for _ in 0..<8 {
             if onScreen() { return true }
             let frame = element.frame
-            drag(up: !(frame.height > 0 && frame.maxY < window.frame.minY))
+            let known = frame.width > 0 && frame.height > 0
+            drag(up: !known || frame.midY > bandBottom)
         }
         return onScreen()
     }
