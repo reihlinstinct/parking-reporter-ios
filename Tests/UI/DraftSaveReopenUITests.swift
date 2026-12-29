@@ -13,6 +13,21 @@ final class DraftSaveReopenUITests: XCTestCase {
         return app
     }
 
+    /// #252: on iOS 26 the tab bar floats over the review screen, so a row can exist, report
+    /// itself as hittable, and still take no tap because the bar covers it. Bring the target
+    /// clear of the bar first and report when it never gets clear, so a covered row is named
+    /// rather than silently tapped at.
+    private func bringClearOfTabBar(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        let bar = app.tabBars.firstMatch
+        func clear() -> Bool {
+            element.isHittable && (!bar.exists || element.frame.maxY <= bar.frame.minY)
+        }
+        for _ in 0..<4 where !clear() {
+            app.swipeUp()
+        }
+        return clear()
+    }
+
     private func importSharedPhotoIntoReview(_ app: XCUIApplication) {
         XCTAssertTrue(app.alerts["Shared photo waiting"].waitForExistence(timeout: 20))
         app.alerts.buttons["Import and start a new report"].tap()
@@ -78,6 +93,9 @@ final class DraftSaveReopenUITests: XCTestCase {
             "detail-time-field", "Photo time", "Photo time")).firstMatch
         var sheetOpened = false
         for _ in 0..<3 {
+            guard bringClearOfTabBar(editTime, in: app) else {
+                return XCTFail("The Photo time row never cleared the floating tab bar")
+            }
             editTime.tap()
             if timeField.waitForExistence(timeout: 10) { sheetOpened = true; break }
         }
@@ -102,10 +120,12 @@ final class DraftSaveReopenUITests: XCTestCase {
         guard initialApproval.waitForExistence(timeout: 10) else {
             return XCTFail("Imported JPEG did not open for review")
         }
+        _ = bringClearOfTabBar(initialApproval, in: app)
         initialApproval.tap()
         XCTAssertTrue(app.buttons["JPEG reviewed"].waitForExistence(timeout: 10))
         let save = app.buttons["save-draft"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
+        _ = bringClearOfTabBar(save, in: app)
         save.tap()
         XCTAssertTrue(app.staticTexts["Draft saved on this device"].waitForExistence(timeout: 10))
         app.terminate()
