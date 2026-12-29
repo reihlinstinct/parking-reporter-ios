@@ -258,14 +258,6 @@ struct ContentView: View {
                                   typeByHand: { draft.beginManualLocation(); typeLocationByHand = true; addressEditor = false },
                                   previewFix: ProcessInfo.processInfo.arguments.contains("--preview-device-fix") ? DeviceFix(latitude: 31.78, longitude: 35.21) : nil)
             }
-            .sheet(isPresented: $timeEditor) {
-                NavigationView {
-                    Form {
-                        TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime)
-                            .accessibilityIdentifier("detail-time-field")
-                    }.navigationTitle(language.text("עריכת פרט", "Edit detail")).toolbar { Button(language.text("סיום", "Done")) { timeEditor = false } }
-                }.environment(\.layoutDirection, language.direction)
-            }
             .sheet(item: $detailEditor) { field in
                 NavigationView {
                     Form {
@@ -374,6 +366,16 @@ struct ContentView: View {
                         Divider()
                         detailRow(language.text("מועד הצילום", "Photo time"), value: reportTime, field: .time)
                     }.padding(.horizontal, 14).background(Color(.secondarySystemGroupedBackground)).cornerRadius(14)
+                    if timeEditor {
+                        VStack(alignment: .leading, spacing: 8) {
+                            TextField(language.text("מועד הצילום", "Photo time"), text: $reportTime)
+                                .textFieldStyle(.roundedBorder)
+                                .accessibilityIdentifier("detail-time-field")
+                            Button(language.text("סיום", "Done")) { timeEditor = false }
+                                .accessibilityIdentifier("close-time-editor")
+                        }.padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(Color(.secondarySystemGroupedBackground)).cornerRadius(14)
+                    }
                     let hints = CategorySuggestions.visible(
                         CategorySuggestions.safely(StubCategorySuggester(), SuggestionInput(topics: catalog?.subjects ?? [], recentCodes: recents.recents())),
                         topics: catalog?.subjects ?? [], selectedCode: draft.municipalSubjectCode)
