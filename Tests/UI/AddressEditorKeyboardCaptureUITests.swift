@@ -55,6 +55,10 @@ final class AddressEditorKeyboardCaptureUITests: XCTestCase {
         // same Hebrew word is a navigation-bar static text, not a text field.
         let manual = app.textFields["detail-location-field"]
         XCTAssertTrue(manual.waitForExistence(timeout: 10))
+        // Keep the localized-placeholder assertion the identifier query replaced (#166 review):
+        // the identifier proves this is the manual location input, the placeholder proves its
+        // label is still translated.
+        XCTAssertEqual(manual.placeholderValue, lang == "he" ? "מיקום" : "Location")
         XCTAssertFalse(app.textFields["address-street"].exists)
         // Acceptance on #166: a manual entry typed in Hebrew reaches the review page.
         focus(manual)
