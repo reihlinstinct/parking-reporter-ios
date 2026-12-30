@@ -101,7 +101,7 @@ final class WorkflowHTTPBrokerTests: XCTestCase {
         XCTAssertEqual(WorkflowHTTPBroker.origin(try XCTUnwrap(URL(string: "https://example.com:8443/"))),
                        "https://example.com:8443")
         XCTAssertNil(WorkflowHTTPBroker.origin(try XCTUnwrap(URL(string: "ftp://example.com/"))),
-                     "A scheme with no known default port has no comparable origin")
+                     "Only http and https get a default port here; another scheme has no comparable origin")
         XCTAssertNil(WorkflowHTTPBroker.origin(nil))
     }
     func testEndpointJoinRefusesSlashesTraversalAndQueries() throws {
