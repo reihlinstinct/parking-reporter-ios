@@ -330,8 +330,18 @@ private extension URLError {
 /// refused in the delegate, matching the Android OkHttp configuration
 /// (followRedirects(false), retryOnConnectionFailure(false)).
 enum BoundedTransport {
+    /// A response the caller refused before any of its body was read. Distinct
+    /// from a network failure so the caller can map it to its own trust error
+    /// instead of reporting a transport problem.
+    enum Rejection: Error { case responseNotAccepted }
+
+    /// - Parameter acceptResponse: evaluated as soon as the response headers
+    ///   arrive. Returning false cancels the load before the body is requested,
+    ///   so a response from an unexpected origin is never read into memory.
     static func perform(_ request: URLRequest, maxBytes: Int, timeoutSeconds: TimeInterval,
-                        protocolClasses: [AnyClass]? = nil) async throws -> ([UInt8], HTTPURLResponse) {
+                        protocolClasses: [AnyClass]? = nil,
+                        acceptResponse: ((HTTPURLResponse) -> Bool)? = nil)
+        async throws -> ([UInt8], HTTPURLResponse) {
         let box = TaskBox()
         return try await withTaskCancellationHandler(operation: {
             try await withCheckedThrowingContinuation { continuation in
@@ -339,7 +349,8 @@ enum BoundedTransport {
                 config.timeoutIntervalForRequest = timeoutSeconds
                 config.timeoutIntervalForResource = timeoutSeconds
                 if let protocolClasses = protocolClasses { config.protocolClasses = protocolClasses }
-                let delegate = Delegate(maxBytes: maxBytes, continuation: continuation)
+                let delegate = Delegate(maxBytes: maxBytes, acceptResponse: acceptResponse,
+                                     continuation: continuation)
                 let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
                 let task = session.dataTask(with: request)
                 box.set(task: task, session: session)
@@ -372,14 +383,17 @@ enum BoundedTransport {
     /// Internal (not private) only so a unit test can call the redirect refusal directly.
     final class Delegate: NSObject, URLSessionDataDelegate {
         private let maxBytes: Int
+        private let acceptResponse: ((HTTPURLResponse) -> Bool)?
         private var buffer = Data()
         private var response: HTTPURLResponse?
         private var continuation: CheckedContinuation<([UInt8], HTTPURLResponse), Error>?
         private var terminal: Error?
         private let lock = NSLock()
 
-        init(maxBytes: Int, continuation: CheckedContinuation<([UInt8], HTTPURLResponse), Error>) {
+        init(maxBytes: Int, acceptResponse: ((HTTPURLResponse) -> Bool)? = nil,
+             continuation: CheckedContinuation<([UInt8], HTTPURLResponse), Error>) {
             self.maxBytes = maxBytes
+            self.acceptResponse = acceptResponse
             self.continuation = continuation
         }
 
@@ -394,10 +408,18 @@ enum BoundedTransport {
 
         func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                         completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+            let http = response as? HTTPURLResponse
+            // Evaluated outside the lock: the check is caller-supplied, and a
+            // caller that blocked here would hold the delegate's lock while it
+            // did, with the session waiting on this callback.
+            let accepted = http.map { acceptResponse?($0) ?? true } ?? true
             lock.lock()
-            self.response = response as? HTTPURLResponse
+            self.response = http
+            // Refusing the response here cancels the load before the body is
+            // requested, so an unexpected origin never gets its bytes read.
+            if !accepted { terminal = Rejection.responseNotAccepted }
             lock.unlock()
-            completionHandler(.allow)
+            completionHandler(accepted ? .allow : .cancel)
         }
 
         func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {

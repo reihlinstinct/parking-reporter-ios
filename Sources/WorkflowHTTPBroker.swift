@@ -86,8 +86,24 @@ final class WorkflowHTTPBroker: WorkflowApprovedReportBroker {
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
-        let (bytes, response) = try await BoundedTransport.perform(request,
-            maxBytes: 1_048_576, timeoutSeconds: 90)
+        // Status and origin are both checked when the response headers arrive,
+        // so a response we would discard is never read into memory at all. The
+        // base URL is hoisted so the stored closure captures a value, not the
+        // broker.
+        let pairedBase = configuration.baseURL
+        let result: ([UInt8], HTTPURLResponse)
+        do {
+            result = try await BoundedTransport.perform(request,
+                maxBytes: 1_048_576, timeoutSeconds: 90,
+                acceptResponse: {
+                    $0.statusCode == 200 && Self.isExpectedResponseURL($0.url, for: pairedBase)
+                })
+        } catch BoundedTransport.Rejection.responseNotAccepted {
+            throw WorkflowBridgeError.unavailable
+        }
+        let (bytes, response) = result
+        // Kept as a second statement of the same two rules, so the trust path
+        // reads in one place without depending on the transport callback.
         guard response.statusCode == 200,
               Self.isExpectedResponseURL(response.url,
                                          for: configuration.baseURL) else { throw WorkflowBridgeError.unavailable }
