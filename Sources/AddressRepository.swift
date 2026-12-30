@@ -16,7 +16,9 @@ final class AddressRepository {
     private let lock = NSLock()
     private var cachedIndex: AddressShardIndex?
     private let importPin: String
-    private lazy var imported = try! AddressFileCache(directory: directory, expectedSha256: importPin)
+    /// Eager and throwing (#232): a malformed import pin must fail construction
+    /// instead of trapping on first use, and a stored `let` has no lazy-init race.
+    private let imported: AddressFileCache
 
     /// - Parameter indexData: exact bytes of the bundled address-index.json.
     ///   In the app, load it from the app bundle; tests pass their own.
@@ -39,6 +41,7 @@ final class AddressRepository {
         values.isExcludedFromBackup = true
         var cacheDirectory = directory
         try? cacheDirectory.setResourceValues(values)
+        self.imported = try AddressFileCache(directory: directory, expectedSha256: importPin)
     }
 
     /// Bundled pinned index bytes of the shipped app.
