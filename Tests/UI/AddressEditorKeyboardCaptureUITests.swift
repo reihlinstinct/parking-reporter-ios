@@ -50,10 +50,27 @@ final class AddressEditorKeyboardCaptureUITests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
         byHand.tap()
-        // Source: ReporterApp.swift line 192, TextField(language.text("מיקום", "Location")). The editor
-        // title with the same Hebrew text is a navigation-bar static text, not a text field.
-        XCTAssertTrue(app.textFields[lang == "he" ? "מיקום" : "Location"].waitForExistence(timeout: 10))
+        // The plain manual location field lives in the "Edit detail" sheet
+        // (ReporterApp.swift, identifier detail-location-field). The editor title with the
+        // same Hebrew word is a navigation-bar static text, not a text field.
+        let manual = app.textFields["detail-location-field"]
+        XCTAssertTrue(manual.waitForExistence(timeout: 10))
+        // Keep the localized-placeholder assertion the identifier query replaced (#166 review):
+        // the identifier proves this is the manual location input, the placeholder proves its
+        // label is still translated.
+        XCTAssertEqual(manual.placeholderValue, lang == "he" ? "מיקום" : "Location")
         XCTAssertFalse(app.textFields["address-street"].exists)
+        // Acceptance on #166: a manual entry typed in Hebrew reaches the review page.
+        focus(manual)
+        manual.typeText("ליד בית הספר")
+        waitForTypedValue("ליד בית הספר", in: manual)
+        app.buttons[done].tap()
+        // The review row sits behind the sheet, so require the sheet to close before
+        // asserting it: otherwise the assertion can pass against an obscured element.
+        let sheetClosed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: manual)
+        XCTAssertEqual(XCTWaiter().wait(for: [sheetClosed], timeout: 10), .completed,
+                       "the detail sheet did not close after Done")
+        XCTAssertTrue(app.staticTexts["ליד בית הספר"].waitForExistence(timeout: 10))
     }
     func testEnglishKeyboardUp() throws { try run("en", done: "Done") }
     func testHebrewKeyboardUp() throws { try run("he", done: "סיום") }
