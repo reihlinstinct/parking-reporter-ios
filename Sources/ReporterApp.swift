@@ -702,6 +702,9 @@ struct ContentView: View {
             // user can act on. Say which one it was instead of the generic message.
             status = language.text("תמונת הטיוטה אינה תואמת עוד את הרשומה; דבר לא השתנה", "The draft's photo no longer matches its record; nothing changed")
         } catch {
+            // The user still sees one sentence, but the reason is recorded so a
+            // storage fault does not look like a missing file afterwards (#287).
+            DraftOpenDiagnostics.record(error, draftID: signal.stableId)
             status = language.text("לא ניתן לפתוח את הטיוטה; דבר לא השתנה", "The draft could not be opened; nothing changed")
         }
     }
