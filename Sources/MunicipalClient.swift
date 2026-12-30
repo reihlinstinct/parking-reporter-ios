@@ -337,9 +337,9 @@ enum BoundedTransport {
 
     /// - Parameter acceptResponse: evaluated as soon as the response headers
     ///   arrive. Returning false cancels the load before the body is requested,
-    ///   so a refused response is never read into memory. The closure may refuse
-    ///   a response for any reason it chooses; the broker's own two rules are an
-    ///   unexpected origin and a status other than 200.
+    ///   so a refused response is never read into memory. The closure may
+    ///   refuse a response for any reason it chooses; the broker's own two
+    ///   rules are an unexpected origin and a status other than 200.
     static func perform(_ request: URLRequest, maxBytes: Int, timeoutSeconds: TimeInterval,
                         protocolClasses: [AnyClass]? = nil,
                         acceptResponse: ((HTTPURLResponse) -> Bool)? = nil)
@@ -418,7 +418,7 @@ enum BoundedTransport {
             lock.lock()
             self.response = http
             // Refusing the response here cancels the load before the body is
-            // requested, so an unexpected origin never gets its bytes read.
+            // requested, so a refused response never gets its bytes read.
             if !accepted { terminal = Rejection.responseNotAccepted }
             lock.unlock()
             completionHandler(accepted ? .allow : .cancel)
