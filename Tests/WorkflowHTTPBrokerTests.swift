@@ -69,6 +69,30 @@ final class WorkflowHTTPBrokerTests: XCTestCase {
         XCTAssertFalse(WorkflowHTTPBroker.isExpectedResponseURL(nil, for: base),
                        "A response without a URL is never the paired origin")
     }
+    func testResponseOriginComparesAnExplicitNonDefaultPairedPort() throws {
+        // The pairing contract accepts a base that carries a port, so the
+        // response check has to compare that port rather than the scheme
+        // default: a companion on :8443 must not accept :443, and the http
+        // form of the same host and port is a different transport (#296).
+        let base = try XCTUnwrap(URL(string: "https://companion.example.com:8443"))
+        _ = try WorkflowCompanionConfiguration(baseURL: base,
+            bearer: { "synthetic-companion-session" })
+        for raw in ["https://companion.example.com:8443/v1/reports/preflight",
+                    "HTTPS://Companion.Example.COM:8443/v1/reports/preflight"] {
+            let url = try XCTUnwrap(URL(string: raw))
+            XCTAssertTrue(WorkflowHTTPBroker.isExpectedResponseURL(url, for: base), raw)
+        }
+        for raw in ["https://companion.example.com/v1/reports/preflight",
+                    "https://companion.example.com:443/v1/reports/preflight",
+                    "https://companion.example.com:8444/v1/reports/preflight",
+                    "http://companion.example.com:8443/v1/reports/preflight",
+                    "http://companion.example.com:80/v1/reports/preflight",
+                    "https://other.example.com:8443/v1/reports/preflight"] {
+            let url = try XCTUnwrap(URL(string: raw))
+            XCTAssertFalse(WorkflowHTTPBroker.isExpectedResponseURL(url, for: base), raw)
+        }
+        XCTAssertEqual(WorkflowHTTPBroker.origin(base), "https://companion.example.com:8443")
+    }
     func testOriginDefaultsThePortFromTheScheme() throws {
         XCTAssertEqual(WorkflowHTTPBroker.origin(try XCTUnwrap(URL(string: "https://example.com/"))),
                        "https://example.com:443")
