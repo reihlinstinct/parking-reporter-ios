@@ -40,6 +40,30 @@ final class WorkflowHTTPBroker: WorkflowApprovedReportBroker {
     private func matches(_ object: [String: Any], _ binding: WorkflowReportBinding) -> Bool {
         fields(binding).allSatisfy { (object[$0.key] as? String) == ($0.value as? String) }
     }
+    /// Default port for a scheme the broker will compare. Any other scheme has
+    /// no comparable origin and is refused rather than assumed.
+    private static func defaultPort(for scheme: String) -> Int? {
+        switch scheme {
+        case "https": return 443
+        case "http": return 80
+        default: return nil
+        }
+    }
+    /// The full origin of a URL: scheme, host and port, with the port defaulted
+    /// from the scheme. Two URLs share an origin only when all three agree.
+    static func origin(_ url: URL?) -> String? {
+        guard let url = url, let rawScheme = url.scheme, let host = url.host else { return nil }
+        let scheme = rawScheme.lowercased()
+        guard let port = url.port ?? defaultPort(for: scheme) else { return nil }
+        return scheme + "://" + host.lowercased() + ":" + String(port)
+    }
+    /// A response is trusted only from the paired origin. A response over http,
+    /// or from another port on the correct host, is not the paired transport,
+    /// even though its host matches.
+    static func isExpectedResponseURL(_ url: URL?, for baseURL: URL) -> Bool {
+        guard let actual = origin(url), let expected = origin(baseURL) else { return false }
+        return actual == expected
+    }
     /// Explicit join against a paired base whose own path is empty or "/". The endpoint
     /// must be a plain relative path, so a leading, trailing or doubled slash, a query,
     /// a fragment or traversal can never change which companion resource is called.
@@ -65,7 +89,8 @@ final class WorkflowHTTPBroker: WorkflowApprovedReportBroker {
         let (bytes, response) = try await BoundedTransport.perform(request,
             maxBytes: 1_048_576, timeoutSeconds: 90)
         guard response.statusCode == 200,
-              response.url?.host == configuration.baseURL.host else { throw WorkflowBridgeError.unavailable }
+              Self.isExpectedResponseURL(response.url,
+                                         for: configuration.baseURL) else { throw WorkflowBridgeError.unavailable }
         let data = Data(bytes)
         // Enforce duplicate-key rejection before Foundation converts the object.
         _ = try WorkflowReceiptImporter.strictJSON(data)

@@ -49,6 +49,37 @@ final class WorkflowHTTPBrokerTests: XCTestCase {
             }
         }
     }
+    func testResponseOriginMustMatchSchemeHostAndPort() throws {
+        let base = try XCTUnwrap(URL(string: "https://companion.example.com"))
+        for raw in ["https://companion.example.com/v1/reports/preflight",
+                    "https://companion.example.com:443/v1/reports/preflight",
+                    "HTTPS://Companion.Example.COM/v1/reports/preflight"] {
+            let url = try XCTUnwrap(URL(string: raw))
+            XCTAssertTrue(WorkflowHTTPBroker.isExpectedResponseURL(url, for: base), raw)
+        }
+        for raw in ["http://companion.example.com/v1/reports/preflight",
+                    "http://companion.example.com:443/v1/reports/preflight",
+                    "https://companion.example.com:8443/v1/reports/preflight",
+                    "https://other.example.com/v1/reports/preflight",
+                    "https://companion.example.com.evil.test/v1/reports/preflight",
+                    "ftp://companion.example.com/v1/reports/preflight"] {
+            let url = try XCTUnwrap(URL(string: raw))
+            XCTAssertFalse(WorkflowHTTPBroker.isExpectedResponseURL(url, for: base), raw)
+        }
+        XCTAssertFalse(WorkflowHTTPBroker.isExpectedResponseURL(nil, for: base),
+                       "A response without a URL is never the paired origin")
+    }
+    func testOriginDefaultsThePortFromTheScheme() throws {
+        XCTAssertEqual(WorkflowHTTPBroker.origin(try XCTUnwrap(URL(string: "https://example.com/"))),
+                       "https://example.com:443")
+        XCTAssertEqual(WorkflowHTTPBroker.origin(try XCTUnwrap(URL(string: "http://example.com/"))),
+                       "http://example.com:80")
+        XCTAssertEqual(WorkflowHTTPBroker.origin(try XCTUnwrap(URL(string: "https://example.com:8443/"))),
+                       "https://example.com:8443")
+        XCTAssertNil(WorkflowHTTPBroker.origin(try XCTUnwrap(URL(string: "ftp://example.com/"))),
+                     "A scheme with no known default port has no comparable origin")
+        XCTAssertNil(WorkflowHTTPBroker.origin(nil))
+    }
     func testEndpointJoinRefusesSlashesTraversalAndQueries() throws {
         let base = try XCTUnwrap(URL(string: "https://example.com"))
         let slashBase = try XCTUnwrap(URL(string: "https://example.com/"))
