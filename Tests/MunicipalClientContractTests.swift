@@ -120,6 +120,38 @@ final class MunicipalClientContractTests: XCTestCase {
         XCTAssertEqual(diagnostics.last?.errorClass, "ConnectFailure")
     }
 
+    /// #293: a caller that refuses a response gets it refused at the headers, so
+    /// the body of a response from an unexpected origin is never read.
+    func testTransportRefusesAnUnacceptedResponseBeforeItsBodyIsRead() async throws {
+        MockMunicipalServer.enqueue("synthetic-body-that-must-not-be-read")
+        let url = try XCTUnwrap(URL(string: baseURL + "login"))
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        do {
+            _ = try await BoundedTransport.perform(request, maxBytes: 1_048_576, timeoutSeconds: 10,
+                                                  protocolClasses: [MockMunicipalServer.self],
+                                                  acceptResponse: { _ in false })
+            XCTFail("A refused response must not be returned to the caller")
+        } catch BoundedTransport.Rejection.responseNotAccepted {
+            // Expected: the load is cancelled at the response, before any body byte.
+        }
+    }
+
+    /// The same call with an accepting check still returns the body, so the
+    /// refusal above comes from the check and not from the mock.
+    func testTransportReturnsTheBodyWhenTheResponseIsAccepted() async throws {
+        MockMunicipalServer.enqueue("synthetic-accepted-body")
+        let url = try XCTUnwrap(URL(string: baseURL + "login"))
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        let (bytes, response) = try await BoundedTransport.perform(
+            request, maxBytes: 1_048_576, timeoutSeconds: 10,
+            protocolClasses: [MockMunicipalServer.self],
+            acceptResponse: { $0.statusCode == 200 })
+        XCTAssertEqual(response.statusCode, 200)
+        XCTAssertEqual(String(decoding: bytes, as: UTF8.self), "synthetic-accepted-body")
+    }
+
     /// Exercises the real delegate callback the final-302 mock never reaches: a redirect is
     /// refused (completion handler called once with nil) for GET and POST, so no second request
     /// and no forwarded headers can result.
