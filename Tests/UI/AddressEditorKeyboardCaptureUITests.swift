@@ -61,6 +61,11 @@ final class AddressEditorKeyboardCaptureUITests: XCTestCase {
         manual.typeText("ליד בית הספר")
         waitForTypedValue("ליד בית הספר", in: manual)
         app.buttons[done].tap()
+        // The review row sits behind the sheet, so require the sheet to close before
+        // asserting it: otherwise the assertion can pass against an obscured element.
+        let sheetClosed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: manual)
+        XCTAssertEqual(XCTWaiter().wait(for: [sheetClosed], timeout: 10), .completed,
+                       "the detail sheet did not close after Done")
         XCTAssertTrue(app.staticTexts["ליד בית הספר"].waitForExistence(timeout: 10))
     }
     func testEnglishKeyboardUp() throws { try run("en", done: "Done") }
