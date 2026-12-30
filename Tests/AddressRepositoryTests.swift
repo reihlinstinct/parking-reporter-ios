@@ -191,6 +191,19 @@ final class AddressRepositoryTests: XCTestCase {
         _ = try wrong.loadForStreets(["רחוב הנביאים"])
     }
 
+    func testMalformedImportPinFailsConstruction() throws {
+        let fixture = try makeFixture()
+        // #232: the import cache is built eagerly, so a bad pin is a thrown
+        // error at construction rather than a try! trap on first use.
+        XCTAssertThrowsError(try AddressRepository(directory: root, indexData: fixture.indexData,
+                                                   expectedIndexSha256: fixture.indexPin,
+                                                   importPin: "not-a-pin") { id -> Data in
+            id == "a" ? fixture.regionA : fixture.regionB
+        }) { error in
+            XCTAssertEqual(error as? AddressError, .invalidInput("Malformed address cache pin."))
+        }
+    }
+
     func testBundledIndexMatchesProductionPin() throws {
         let data = try AddressRepository.bundledIndexData()
         XCTAssertEqual(AddressDataPin.sha256Hex(data), AddressDataPin.expectedIndexSha256)
