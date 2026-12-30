@@ -40,8 +40,11 @@ final class WorkflowHTTPBroker: WorkflowApprovedReportBroker {
     private func matches(_ object: [String: Any], _ binding: WorkflowReportBinding) -> Bool {
         fields(binding).allSatisfy { (object[$0.key] as? String) == ($0.value as? String) }
     }
-    /// Default port for a scheme the broker will compare. Any other scheme has
-    /// no comparable origin and is refused rather than assumed.
+    /// Default port for a scheme the broker compares. Only http and https are
+    /// resolved: the paired transport is TLS over one of those two, so every
+    /// other scheme has no comparable origin here and its response is refused
+    /// rather than assumed. This is a rule about the broker, not a claim that
+    /// the scheme has no default port of its own - ftp, for instance, has 21.
     private static func defaultPort(for scheme: String) -> Int? {
         switch scheme {
         case "https": return 443
