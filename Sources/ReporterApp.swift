@@ -704,7 +704,7 @@ struct ContentView: View {
         } catch {
             // The user still sees one sentence, but the reason is recorded so a
             // storage fault does not look like a missing file afterwards (#287).
-            DraftOpenDiagnostics.record(error)
+            DraftOpenDiagnostics.record(error, draftID: signal.stableId)
             status = language.text("לא ניתן לפתוח את הטיוטה; דבר לא השתנה", "The draft could not be opened; nothing changed")
         }
     }

@@ -14,8 +14,42 @@ final class DraftOpenDiagnosticsTests: XCTestCase {
         for (failure, reason) in expected {
             XCTAssertEqual(DraftOpenDiagnostics.reason(for: failure), reason)
         }
-        // The reasons are distinct, so the log can tell the cases apart.
         XCTAssertEqual(Set(expected.map { $0.1 }).count, expected.count)
+    }
+
+    func testEachLedgerFailureHasItsOwnFixedReason() {
+        let expected: [(FileReportDraftLedger.Failure, String)] = [
+            (.unsafeDirectory, "ledger-unsafe-directory"),
+            (.invalidStableId, "ledger-invalid-id"),
+            (.missingRecord, "ledger-missing-record"),
+            (.staleRevision, "ledger-stale-revision"),
+            (.duplicateEvidence, "ledger-duplicate-evidence"),
+            (.unsupportedVersion, "ledger-unsupported-version"),
+            (.corruptRecord, "ledger-corrupt-record"),
+        ]
+        for (failure, reason) in expected {
+            XCTAssertEqual(DraftOpenDiagnostics.reason(for: failure), reason)
+        }
+        XCTAssertEqual(Set(expected.map { $0.1 }).count, expected.count)
+    }
+
+    func testPreviewFailuresAreNamed() {
+        XCTAssertEqual(DraftOpenDiagnostics.reason(for: PhotoEvidenceImage.Failure.previewUnavailable),
+                       "preview-unavailable")
+        XCTAssertEqual(DraftOpenDiagnostics.reason(for: PhotoEvidenceImage.Failure.encodingFailed),
+                       "preview-encoding-failed")
+    }
+
+    func testNestedFailuresOfTheSameNameDoNotCollapse() {
+        // Every one of these types nests an enum called Failure. A reason built
+        // from the short type name would render all of them as "unexpected:Failure".
+        let store = DraftOpenDiagnostics.reason(for: OutgoingEvidence.Failure.invalidOutput)
+        let image = DraftOpenDiagnostics.reason(for: PhotoEvidenceImage.Failure.encodingFailed)
+        XCTAssertTrue(store.hasPrefix("unexpected:"), store)
+        XCTAssertNotEqual(store, "unexpected:Failure")
+        XCTAssertNotEqual(image, "unexpected:Failure")
+        XCTAssertNotEqual(store, image)
+        XCTAssertTrue(store.contains("OutgoingEvidence.Failure"), store)
     }
 
     func testAnUnexpectedErrorIsNamedByTypeWithoutItsPayload() {
@@ -29,7 +63,7 @@ final class DraftOpenDiagnosticsTests: XCTestCase {
 
     func testRecordingIsSafeToCallForAnyError() {
         // record() only writes the debug log; it must not throw or change state.
-        DraftOpenDiagnostics.record(PhotoEvidenceStore.Failure.cannotOpen)
-        DraftOpenDiagnostics.record(NSError(domain: "synthetic", code: 1))
+        DraftOpenDiagnostics.record(PhotoEvidenceStore.Failure.cannotOpen, draftID: "synthetic-draft")
+        DraftOpenDiagnostics.record(NSError(domain: "synthetic", code: 1), draftID: nil)
     }
 }
