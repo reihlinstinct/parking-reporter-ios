@@ -56,6 +56,7 @@ final class DraftOpenDiagnosticsTests: XCTestCase {
         for (failure, reason) in expected {
             XCTAssertEqual(DraftOpenDiagnostics.reason(for: failure), reason)
         }
+        XCTAssertEqual(Set(expected.map { $0.1 }).count, expected.count)
     }
 
     /// The real error types the reopen path throws all nest an enum called
@@ -79,9 +80,14 @@ final class DraftOpenDiagnosticsTests: XCTestCase {
     }
 
     func testAnUnmappedErrorKeepsItsQualifiedTypeAndNoPayload() {
-        let reason = DraftOpenDiagnostics.reason(for: OutgoingEvidence.Failure.invalidOutput)
-        XCTAssertEqual(reason, "unexpected:" + String(reflecting: OutgoingEvidence.Failure.self))
-        XCTAssertTrue(reason.contains("OutgoingEvidence.Failure"), reason)
+        // OutgoingEvidencePreparer.Failure is a real app type this mapping does
+        // not cover, so it takes the unexpected branch.
+        let reason = DraftOpenDiagnostics.reason(for: OutgoingEvidencePreparer.Failure.invalidOutput)
+        XCTAssertEqual(reason, "unexpected:" + String(reflecting: OutgoingEvidencePreparer.Failure.self))
+        // Spelled out, so the test fails if the reason ever stops naming the
+        // enclosing type: a bare "Failure" is what #287 had to stop.
+        XCTAssertTrue(reason.contains("OutgoingEvidencePreparer.Failure"), reason)
+        XCTAssertNotEqual(reason, "unexpected:Failure")
         XCTAssertFalse(reason.contains("/synthetic"), reason)
 
         struct LedgerReadFailure: Error { let path: String }
