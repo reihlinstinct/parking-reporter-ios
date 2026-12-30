@@ -472,7 +472,7 @@ struct ContentView: View {
             if field == .category {
                 Button { topicPicker = true } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel(language.text("תיקון סוג דיווח", "Correct category")).accessibilityIdentifier("open-topic-picker")
             } else if field == .location {
-                Button { addressEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת ", "Edit ") + language.text("מיקום", "Location")).accessibilityIdentifier("open-address-editor")
+                Button { addressEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }.accessibilityLabel(language.text("עריכת מיקום", "Edit Location")).accessibilityIdentifier("open-address-editor")
             } else {
                 Button { timeEditor = true } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }
                     .accessibilityLabel(language.text("עריכת ", "Edit ")+title)
