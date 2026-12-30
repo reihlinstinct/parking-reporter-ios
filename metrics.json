@@ -2,16 +2,16 @@
   "schema": 1,
   "repository": "reihlinstinct/parking-reporter-ios",
   "platform": "ios",
-  "revision": "5cd4dcce30da727926770d4103311812a33bfab5",
-  "updated_at": "2026-12-30T07:23:06Z",
+  "revision": "81ab1566584ed7108d2538fe4c96bed3389b18fa",
+  "updated_at": "2026-12-30T09:30:21Z",
   "source": {
-    "application": 10988,
-    "tests": 10279
+    "application": 10989,
+    "tests": 10289
   },
   "source_scope": "cloc 2.08: Sources Swift; tests Tests Swift; tracked code only; excludes comments/blank/data/debug/tools/config/docs",
   "issues": {
-    "open": 69,
-    "closed": 64
+    "open": 67,
+    "closed": 66
   },
   "coverage": null,
   "history": [
@@ -305,11 +305,11 @@
     },
     {
       "date": "2026-12-30",
-      "revision": "5cd4dcce30da727926770d4103311812a33bfab5",
-      "application": 10988,
-      "tests": 10279,
-      "issues_open": 69,
-      "issues_closed": 64
+      "revision": "81ab1566584ed7108d2538fe4c96bed3389b18fa",
+      "application": 10989,
+      "tests": 10289,
+      "issues_open": 67,
+      "issues_closed": 66
     }
   ]
 }
