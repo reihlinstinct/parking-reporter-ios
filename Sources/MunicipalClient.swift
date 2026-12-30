@@ -409,11 +409,14 @@ enum BoundedTransport {
         func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                         completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
             let http = response as? HTTPURLResponse
+            // Evaluated outside the lock: the check is caller-supplied, and a
+            // caller that blocked here would hold the delegate's lock while it
+            // did, with the session waiting on this callback.
+            let accepted = http.map { acceptResponse?($0) ?? true } ?? true
             lock.lock()
             self.response = http
             // Refusing the response here cancels the load before the body is
             // requested, so an unexpected origin never gets its bytes read.
-            let accepted = http.map { acceptResponse?($0) ?? true } ?? true
             if !accepted { terminal = Rejection.responseNotAccepted }
             lock.unlock()
             completionHandler(accepted ? .allow : .cancel)
