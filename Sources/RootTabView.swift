@@ -131,7 +131,13 @@ struct RootTabView: View {
             ("standalone-1", complete("2000-0000103", "web-103")),
         ]
         for (name, state) in files {
-            _ = try? FileSubmissionStateStore(file: dir.appendingPathComponent("\(name).json")).write(state)
+            do {
+                try FileSubmissionStateStore(file: dir.appendingPathComponent("\(name).json")).write(state)
+            } catch {
+                // The seed only runs under --preview-history-batch. A silent failure here showed up
+                // as an unexplained "history-batch-0 not found" in BatchHistoryUITests, so fail loudly.
+                assertionFailure("preview history batch seed could not write \(name): \(error)")
+            }
         }
     }
     private func seedSyntheticShareIfRequested() {
