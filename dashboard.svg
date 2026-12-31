@@ -3,23 +3,23 @@
 <rect width="900" height="650" rx="12" fill="#ffffff"/>
 <g font-family="Arial, sans-serif">
 <text x="28" y="38" font-size="24" fill="#251f21" font-weight="600">Repository dashboard / IOS</text>
-<text x="28" y="64" font-size="14" fill="#585254" font-weight="400">Main fd89026ddc | Snapshot 2026-12-30 23:17:06Z</text>
+<text x="28" y="64" font-size="14" fill="#585254" font-weight="400">Main 3057d40646 | Snapshot 2026-12-31 00:14:11Z</text>
 <path d="M28 82H872" stroke="#eae9ea"/>
 <text x="28" y="112" font-size="18" fill="#251f21" font-weight="600">Source size</text>
-<text x="28" y="145" font-size="22" fill="#251f21" font-weight="600">10,989 production code lines</text>
+<text x="28" y="145" font-size="22" fill="#251f21" font-weight="600">10,993 production code lines</text>
 <text x="28" y="170" font-size="14" fill="#585254" font-weight="400">10,309 test lines</text>
 <text x="28" y="194" font-size="13" fill="#585254" font-weight="400">cloc 2.08: excludes blank lines and comment-only lines.</text>
 <text x="28" y="214" font-size="13" fill="#585254" font-weight="400">Sources Swift only; excludes data, tools and extensions.</text>
 <text x="28" y="250" font-size="18" fill="#251f21" font-weight="600">Source trend</text>
 <path d="M70 275V375H825" stroke="#eae9ea" fill="none"/>
-<polyline fill="none" stroke="#251f21" stroke-width="3" points="70.0,351.2 91.0,347.4 111.9,347.4 132.9,347.4 153.9,347.4 174.9,347.4 195.8,347.4 216.8,347.4 237.8,347.3 258.8,347.3 279.7,343.6 300.7,343.5 321.7,343.5 342.6,343.3 363.6,334.9 384.6,334.7 405.6,334.5 426.5,334.5 447.5,334.5 468.5,334.5 489.4,334.5 510.4,334.5 531.4,331.0 552.4,331.0 573.3,331.0 594.3,331.0 615.3,331.0 636.2,330.0 657.2,330.0 678.2,330.0 699.2,330.0 720.1,330.0 741.1,330.0 762.1,330.0 783.1,326.2 804.0,323.8 825.0,323.4"/>
+<polyline fill="none" stroke="#251f21" stroke-width="3" points="70.0,351.2 90.4,347.4 110.8,347.4 131.2,347.4 151.6,347.4 172.0,347.4 192.4,347.4 212.8,347.4 233.2,347.3 253.6,347.3 274.1,343.6 294.5,343.5 314.9,343.5 335.3,343.4 355.7,335.0 376.1,334.8 396.5,334.5 416.9,334.5 437.3,334.5 457.7,334.5 478.1,334.5 498.5,334.5 518.9,331.0 539.3,331.0 559.7,331.0 580.1,331.0 600.5,331.0 620.9,330.0 641.4,330.0 661.8,330.0 682.2,330.0 702.6,330.0 723.0,330.0 743.4,330.0 763.8,326.2 784.2,323.8 804.6,323.4 825.0,323.4"/>
 <circle cx="825.0" cy="323.4" r="4" fill="#251f21"/>
-<polyline fill="none" stroke="#73a89a" stroke-width="3" points="70.0,354.1 91.0,351.0 111.9,350.0 132.9,350.0 153.9,350.0 174.9,350.0 195.8,350.0 216.8,350.0 237.8,349.7 258.8,349.7 279.7,346.9 300.7,346.5 321.7,346.1 342.6,345.6 363.6,340.2 384.6,339.7 405.6,339.3 426.5,339.0 447.5,339.0 468.5,339.0 489.4,339.0 510.4,338.8 531.4,336.2 552.4,336.2 573.3,336.1 594.3,336.1 615.3,336.1 636.2,333.9 657.2,333.9 678.2,333.9 699.2,333.7 720.1,333.7 741.1,333.7 762.1,333.2 783.1,330.2 804.0,327.5 825.0,326.6"/>
+<polyline fill="none" stroke="#73a89a" stroke-width="3" points="70.0,354.1 90.4,351.0 110.8,350.0 131.2,350.0 151.6,350.0 172.0,350.0 192.4,350.0 212.8,350.0 233.2,349.7 253.6,349.7 274.1,346.9 294.5,346.5 314.9,346.1 335.3,345.6 355.7,340.2 376.1,339.7 396.5,339.3 416.9,339.0 437.3,339.0 457.7,339.0 478.1,339.0 498.5,338.8 518.9,336.2 539.3,336.2 559.7,336.1 580.1,336.1 600.5,336.1 620.9,333.9 641.4,333.9 661.8,333.9 682.2,333.7 702.6,333.7 723.0,333.7 743.4,333.2 763.8,330.2 784.2,327.5 804.6,326.6 825.0,326.6"/>
 <circle cx="825.0" cy="326.6" r="4" fill="#73a89a"/>
-<text x="28" y="283" font-size="11" fill="#585254" font-weight="400">21,298</text>
+<text x="28" y="283" font-size="11" fill="#585254" font-weight="400">21,302</text>
 <text x="49" y="379" font-size="11" fill="#585254" font-weight="400">0</text>
 <text x="70" y="398" font-size="12" fill="#585254" font-weight="400">2026-11-23</text>
-<text x="730" y="398" font-size="12" fill="#585254" font-weight="400">2026-12-30</text>
+<text x="730" y="398" font-size="12" fill="#585254" font-weight="400">2026-12-31</text>
 <text x="70" y="422" font-size="13" fill="#251f21" font-weight="400">Production</text>
 <text x="190" y="422" font-size="13" fill="#588577" font-weight="400">Tests</text>
 <text x="260" y="422" font-size="13" fill="#585254" font-weight="400">Daily snapshots; history begins at first collection.</text>
@@ -29,10 +29,10 @@
 <text x="28" y="536" font-size="13" fill="#585254" font-weight="400">No verified line-coverage report available.</text>
 <text x="28" y="558" font-size="13" fill="#585254" font-weight="400">Not 0%. Test counts do not measure coverage.</text>
 <text x="560" y="472" font-size="18" fill="#251f21" font-weight="600">Issues / excludes pull requests</text>
-<text x="560" y="510" font-size="24" fill="#251f21" font-weight="600">61 open</text>
-<text x="720" y="510" font-size="24" fill="#251f21" font-weight="600">72 closed</text>
+<text x="560" y="510" font-size="24" fill="#251f21" font-weight="600">60 open</text>
+<text x="720" y="510" font-size="24" fill="#251f21" font-weight="600">73 closed</text>
 <rect x="560" y="526" width="300" height="12" rx="4" fill="#eae9ea"/>
-<rect x="560" y="526" width="162.4" height="12" rx="4" fill="#73a89a"/>
+<rect x="560" y="526" width="164.7" height="12" rx="4" fill="#73a89a"/>
 <text x="560" y="564" font-size="13" fill="#585254" font-weight="400">Current state, not a release-readiness score.</text>
 <text x="28" y="638" font-size="12" fill="#585254" font-weight="400">Automatic snapshots from main and existing reports. No app tests or live reports are started.</text>
 </g></svg>
